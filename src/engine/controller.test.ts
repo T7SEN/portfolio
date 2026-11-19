@@ -105,6 +105,9 @@ function stubRuntimes(outcomes: readonly Outcome[] = []) {
       playEgg(egg) {
         stub.log.push(`egg ${egg}`);
       },
+      ripple() {
+        stub.log.push("ripple");
+      },
       setAudio(levels) {
         stub.log.push(`audio ${JSON.stringify(levels)}`);
       },
@@ -277,13 +280,14 @@ afterEach(async () => {
 });
 
 describe("commands and events", () => {
-  test("REQ-ENG-03 REQ-ENG-09 REQ-NAV-05 REQ-SND-03 the engine offers ten commands, on and dispose", () => {
+  test("REQ-ENG-03 REQ-ENG-09 REQ-NAV-05 REQ-SND-03 REQ-FORM-05 the engine offers eleven commands, on and dispose", () => {
     const { engine } = mount({});
 
     expect(Object.keys(engine).sort()).toEqual([
       "dispose",
       "on",
       "playEgg",
+      "ripple",
       "setAudio",
       "setCalm",
       "setPasses",
@@ -651,6 +655,75 @@ describe("commands and events", () => {
     await settle();
     engine.playEgg("gg");
     expect(stubs.built).toHaveLength(1);
+  });
+
+  test("REQ-FORM-05 ripple reaches the running field on tier 1 and on tier 2, once a call, and is never sent to a new runtime", async () => {
+    const first = await startTier1();
+    first.runtime.frame();
+    first.engine.ripple();
+    expect(count(first.runtime.log, "ripple")).toBe(1);
+
+    const { engine, stubs, runtime } = await startTier2();
+    runtime.frame();
+    engine.ripple();
+    // The runtime decides whether one already plays; the engine passes each
+    // call on to the field it has.
+    engine.ripple();
+    expect(count(runtime.log, "ripple")).toBe(2);
+
+    engine.setTier(2);
+    await settle();
+    expect(nth(stubs.built, 1).log).not.toContain("ripple");
+  });
+
+  test("REQ-FORM-05 REQ-A11Y-03 ripple is ignored before a tier is settled, on tier 3, while calm, while the field is paused and after dispose", async () => {
+    const stubs = stubRuntimes();
+    const { engine } = mount({
+      environment: facts(),
+      loadRuntime: stubs.loadRuntime,
+    });
+    engine.ripple();
+    void engine.start();
+    await settle();
+    // The probe runs unseen: nothing of the field is on screen yet.
+    const probing = nth(stubs.built, 0);
+    engine.ripple();
+    await playProbe(probing, 10);
+    expect(probing.log).not.toContain("ripple");
+
+    engine.setCalm(true);
+    engine.ripple();
+    engine.setCalm(false);
+    setHidden(true);
+    engine.ripple();
+    setHidden(false);
+    expect(probing.log).not.toContain("ripple");
+
+    engine.ripple();
+    expect(count(probing.log, "ripple")).toBe(1);
+
+    engine.setTier(3);
+    await settle();
+    engine.ripple();
+    expect(stubs.built).toHaveLength(1);
+    expect(count(probing.log, "ripple")).toBe(1);
+
+    const live = await startTier2();
+    live.runtime.frame();
+    await live.engine.dispose();
+    live.engine.ripple();
+    expect(live.runtime.log).not.toContain("ripple");
+  });
+
+  test("REQ-FORM-05 REQ-ENG-08 a runtime that throws on the ripple is treated as lost, not thrown at the page", async () => {
+    const { engine, events, runtime } = await startTier2();
+    runtime.frame();
+    runtime.ripple = () => {
+      throw new Error("the context is gone");
+    };
+    expect(() => engine.ripple()).not.toThrow();
+    await settle();
+    expect(events.at(-1)).toEqual({ type: "ready", tier: 3, particles: 0 });
   });
 
   test("REQ-TIER-04 setTier(null) after a forced tier runs the decision table and the probe again, with the decision's own reason", async () => {

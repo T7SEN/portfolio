@@ -105,6 +105,7 @@ function createFakeEngine(host: HTMLElement, options?: EngineOptions) {
     setSky: vi.fn(),
     setPointer: vi.fn(),
     playEgg: vi.fn(),
+    ripple: vi.fn(),
     setAudio: vi.fn(),
     setCalm: vi.fn(),
     on: (listener) => {
@@ -382,6 +383,7 @@ describe("engine session", () => {
       setSky: vi.fn(),
       setPointer: vi.fn(),
       playEgg: vi.fn(),
+      ripple: vi.fn(),
       setAudio: vi.fn(),
       setVeil: vi.fn(),
     };
@@ -570,6 +572,30 @@ describe("engine session", () => {
     bridge.setAudio(null);
     expect(engine.playEgg).toHaveBeenCalledExactlyOnceWith("flip");
     expect(engine.setAudio).toHaveBeenLastCalledWith(null);
+  });
+
+  it("REQ-FORM-05 a ripple reaches the live engine; one sent before it exists goes nowhere and is never played late", async () => {
+    const { bridge, session } = setUp();
+    bridge.ripple();
+    session.request();
+    await passFirstContent();
+
+    const engine = engines[0];
+    if (engine === undefined) throw new Error("No engine was created");
+    expect(engine.ripple).not.toHaveBeenCalled();
+
+    bridge.ripple();
+    expect(engine.ripple).toHaveBeenCalledTimes(1);
+  });
+
+  it("REQ-ENG-08 REQ-FORM-05 when the engine cannot load, a ripple is dropped", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.loadEngine.mockRejectedValue(new Error("chunk failed"));
+    const { bridge, session } = setUp();
+    session.request();
+    await passFirstContent();
+    expect(() => bridge.ripple()).not.toThrow();
+    expect(engines).toHaveLength(0);
   });
 
   it("REQ-ENG-08 REQ-NAV-05 when the engine cannot load, eggs and sound levels are dropped", async () => {

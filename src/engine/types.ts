@@ -209,6 +209,16 @@ export interface Engine {
    */
   playEgg(egg: EggId): void;
   /**
+   * Sends one ripple across the field from the middle of the screen
+   * (REQ-FORM-05): a ring that pushes each particle outward a little and
+   * lifts its light as it passes, gone in under 2 s, after which the field
+   * is exactly what the story shows. Only a live tier with calm off plays
+   * it; tier 3, calm and a paused field ignore it, and so does a call while
+   * one still plays. Nothing comes back: the page reads the tier and calm
+   * from its own stores before it sends one.
+   */
+  ripple(): void;
+  /**
    * The sound's band levels while sound is on (REQ-SND-03), sent on every
    * frame by the page's sound module; null when sound is off. The about
    * chapter's strands follow them; calm and tier 3 ignore them.
@@ -306,6 +316,7 @@ export interface Runtime {
   setPasses(cards: readonly PassCard[] | null): void;
   setSky(view: SkyView | null): void;
   playEgg(egg: EggId): void;
+  ripple(): void;
   setAudio(levels: AudioLevels | null): void;
   dispose(): Promise<void>;
 }

@@ -37,6 +37,9 @@ function recorder() {
     playEgg: vi.fn((egg: EggId) => {
       calls.push(`egg ${egg}`);
     }),
+    ripple: vi.fn(() => {
+      calls.push("ripple");
+    }),
     setAudio: vi.fn((levels: AudioLevels | null) => {
       calls.push(`audio ${levels === null ? "none" : levels.join(",")}`);
     }),
@@ -357,6 +360,26 @@ describe("story bridge", () => {
 
     const second = recorder();
     bridge.connect(second.target);
+    expect(second.calls).toEqual([]);
+  });
+
+  it("REQ-FORM-05 a ripple reaches the target connected now, once a call, and is never replayed to a later one", () => {
+    const bridge = createStoryBridge();
+    bridge.ripple();
+    const first = recorder();
+    bridge.connect(first.target);
+    expect(first.calls).toEqual([]);
+
+    bridge.ripple();
+    expect(first.calls).toEqual(["ripple"]);
+
+    const second = recorder();
+    bridge.connect(second.target);
+    expect(second.calls).toEqual([]);
+
+    bridge.reset();
+    bridge.ripple();
+    expect(first.calls).toEqual(["ripple"]);
     expect(second.calls).toEqual([]);
   });
 

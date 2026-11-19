@@ -18,6 +18,7 @@ import {
   traceProgress,
 } from "@/engine/sky/sky";
 import { EGG_SECONDS } from "@/engine/runtime/eggs";
+import { RIPPLE_SECONDS } from "@/engine/runtime/ripple";
 import { EGGS, PASSES, type EggId, type PassId } from "@/engine/story";
 import type {
   AudioLevels,
@@ -176,6 +177,8 @@ function readOptions(search: string) {
     hasPasses: params.get("passes") === "1",
     wholePass,
     egg,
+    // ?ripple=1 sends one ripple on the first ready of a live tier.
+    hasRipple: params.get("ripple") === "1",
     audio: readAudio(params.get("audio")),
     sky: {
       at: Number.isFinite(when) ? when : Date.now(),
@@ -345,6 +348,8 @@ export function EngineView() {
   const sendLayoutRef = useRef<(() => void) | null>(null);
   // Plays an egg and mirrors it as data-egg; set by the effect.
   const playEggRef = useRef<((egg: EggId) => void) | null>(null);
+  // Sends a ripple and mirrors it as data-ripple; set by the effect.
+  const rippleRef = useRef<(() => void) | null>(null);
 
   const sendStoryNow = () => {
     const view = viewRef.current;
@@ -387,14 +392,18 @@ export function EngineView() {
       wholePass,
       sky,
       egg,
+      hasRipple,
       audio,
     } = readOptions(window.location.search);
     let engine: Engine | null = null;
     let isCancelled = false;
     let eggTimer: ReturnType<typeof setTimeout> | null = null;
+    let rippleTimer: ReturnType<typeof setTimeout> | null = null;
     let wave: number | null = null;
     // ?egg plays once, on the first ready of a live tier.
     let eggPending = egg;
+    // ?ripple=1 too.
+    let ripplePending = hasRipple;
     let events = 0;
     let renderers = 0;
     let probes = 0;
@@ -440,6 +449,21 @@ export function EngineView() {
       }, EGG_SECONDS[id] * 1000);
     };
     playEggRef.current = playEgg;
+    // data-ripple says "playing" while a ripple plays, for its length, and
+    // only where the engine plays one, as data-egg does: a second press
+    // while one plays is ignored by the engine and changes nothing here.
+    const ripple = () => {
+      if (engine === null) return;
+      engine.ripple();
+      const live = view.dataset.status === "running" && !isPressed(calm);
+      if (!live || view.dataset.ripple !== "") return;
+      view.dataset.ripple = "playing";
+      rippleTimer = setTimeout(() => {
+        view.dataset.ripple = "";
+        rippleTimer = null;
+      }, RIPPLE_SECONDS * 1000);
+    };
+    rippleRef.current = ripple;
     // The faces follow the layout, so a new window size measures them again.
     window.addEventListener("resize", send);
 
@@ -464,6 +488,7 @@ export function EngineView() {
       makingOf: "",
       sky: "",
       egg: "",
+      ripple: "",
       audio: audio === null ? "" : JSON.stringify(audio),
     });
     // A bare view covers the window, so the page under it must not scroll:
@@ -505,6 +530,10 @@ export function EngineView() {
             const id = eggPending;
             eggPending = null;
             playEgg(id);
+          }
+          if (ripplePending && event.tier !== 3) {
+            ripplePending = false;
+            ripple();
           }
           break;
         // The loading signals (REQ-LOAD-01): data-backend is the backend of
@@ -572,9 +601,12 @@ export function EngineView() {
       engineRef.current = null;
       sendLayoutRef.current = null;
       playEggRef.current = null;
+      rippleRef.current = null;
       if (eggTimer !== null) clearTimeout(eggTimer);
+      if (rippleTimer !== null) clearTimeout(rippleTimer);
       if (wave !== null) cancelAnimationFrame(wave);
       view.dataset.egg = "";
+      view.dataset.ripple = "";
       window.removeEventListener("resize", send);
       delete view.dataset.bare;
       root.style.overflow = rootOverflow;
@@ -609,6 +641,7 @@ export function EngineView() {
       data-making-of=""
       data-sky=""
       data-egg=""
+      data-ripple=""
       data-audio=""
       className="group mt-4"
     >
@@ -668,6 +701,13 @@ export function EngineView() {
             Play {id}
           </button>
         ))}
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => rippleRef.current?.()}
+        >
+          Ripple
+        </button>
         <label className="inline-flex min-h-11 items-center gap-2 font-mono text-sm">
           Chapter
           <select

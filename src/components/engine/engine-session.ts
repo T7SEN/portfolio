@@ -144,7 +144,7 @@ export function createEngineSession(
 
   // Before the engine exists, and when it cannot load, the chapter is still
   // mirrored, so the wrapper says where the story is on every tier. An egg
-  // sent then has no field to reach and is dropped; the bridge keeps the
+  // or a ripple sent then has no field to reach and is dropped; the bridge keeps the
   // latest sound levels and hands them to the engine once it connects.
   const mirrorOnly: StoryTarget = {
     setStory: (chapter) => mirrorChapter(chapter),
@@ -153,13 +153,15 @@ export function createEngineSession(
     setSky: () => undefined,
     setPointer: () => undefined,
     playEgg: () => undefined,
+    ripple: () => undefined,
     setAudio: () => undefined,
     setVeil,
   };
 
   // The engine keeps the latest story, stage, passes, sky and pointer itself,
   // tier 3 included, and hands them to a GPU tier that a later setTier
-  // brings back. Tier 3 and calm ignore eggs and sound levels by themselves.
+  // brings back. Tier 3 and calm ignore eggs, ripples and sound levels by
+  // themselves.
   function forwardTo(live: Engine): StoryTarget {
     return {
       setStory(chapter, progress) {
@@ -171,6 +173,7 @@ export function createEngineSession(
       setSky: (view) => live.setSky(view),
       setPointer: (x, y, active) => live.setPointer(x, y, active),
       playEgg: (egg) => live.playEgg(egg),
+      ripple: () => live.ripple(),
       setAudio: (levels) => live.setAudio(levels),
       setVeil,
     };

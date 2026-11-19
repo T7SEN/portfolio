@@ -61,6 +61,7 @@ import {
 } from "./halftone-rules";
 import { copyCards, layoutCards, sameCards, tierOf } from "./pass-rules";
 import { createPasses } from "./passes";
+import { RIPPLE_SECONDS } from "./ripple";
 import { createSkyField } from "./sky-field";
 import {
   FIELD_MARGIN,
@@ -330,6 +331,9 @@ function startRuntime(
   // white leans to the formation's by held and its light to the egg's by lit.
   let egg: { id: EggId; seconds: number } | null = null;
   const eggLook = { held: 0, lit: 0, light: 1 };
+  // How long the ripple has played, in the field's own time (ripple.ts);
+  // null while none does.
+  let rippleClock: number | null = null;
   // The sound's levels as last sent, as eased toward on each step, and each
   // about strand's wave phase (eggs.ts); silence until the page sends any.
   let audioTarget: Levels = [...SILENT];
@@ -637,6 +641,26 @@ function startRuntime(
     simulation.applyEgg(EGG_REST, 0, 1);
   };
 
+  /** Ends the ripple at once: every particle is drawn where it is. */
+  const endRipple = () => {
+    rippleClock = null;
+    simulation.rippleSeconds.value = 0;
+  };
+
+  /**
+   * One step of the ripple's clock, which each particle reads where it is
+   * drawn (simulation.ts rippleFor). It ends on 0, where nothing is moved.
+   */
+  const stepRipple = (seconds: number) => {
+    if (rippleClock === null) return;
+    rippleClock += seconds;
+    if (rippleClock >= RIPPLE_SECONDS) {
+      endRipple();
+      return;
+    }
+    simulation.rippleSeconds.value = rippleClock;
+  };
+
   /**
    * One step of the egg's clock: its moment, its shape's band and scale for
    * the frame as it is now, and the share and light of its formation. It
@@ -737,6 +761,7 @@ function startRuntime(
     stepTrail(seconds);
     stepStream(seconds);
     stepEgg(seconds);
+    stepRipple(seconds);
     stepAudio(seconds);
     // A still holds the dot at rest (REQ-A11Y-03).
     simulation.pulse.value = still
@@ -1056,6 +1081,9 @@ function startRuntime(
           endEgg();
           seatPending = true;
         }
+        // Calm ends a ripple at once too. It moved no particle, only where
+        // each was drawn, so the still needs no new seat for it.
+        endRipple();
         applyPointer();
         // The still pays what the field owes, so the microtask finds nothing.
         // It draws the pass cards with it.
@@ -1188,6 +1216,14 @@ function startRuntime(
       if (disposal !== null || loss.message !== null) return;
       if (!running || still || egg !== null || !isEgg(id)) return;
       egg = { id, seconds: 0 };
+    },
+    ripple() {
+      // Only a running field plays one; a still, calm's, ignores it. A call
+      // while one plays is ignored as well: starting again would snap the
+      // ring back to the middle of the screen (types.ts, Engine.ripple).
+      if (disposal !== null || loss.message !== null) return;
+      if (!running || still || rippleClock !== null) return;
+      rippleClock = 0;
     },
     setAudio(levels) {
       if (disposal !== null || loss.message !== null) return;

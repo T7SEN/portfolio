@@ -325,8 +325,8 @@ export function createEngine(
     // so that seat already puts the dot and the shapes where the page wants
     // them. The pass cards, the sky and the sound come last: they change
     // only what is drawn, where the contact chapter's stars sit and how the
-    // about strands move. An easter egg is never sent again: it played on
-    // the field it was sent to.
+    // about strands move. An easter egg and a ripple are never sent again:
+    // each played on the field it was sent to.
     const heard = attempt(target, (live) => {
       if (stages !== null) live.setStage(stages);
       if (story !== null) live.setStory(...story);
@@ -623,6 +623,14 @@ export function createEngine(
       if (disposed || calm || !running) return;
       const target = listening();
       if (target !== null) attempt(target, (runtime) => runtime.playEgg(egg));
+    },
+
+    ripple() {
+      // As an easter egg: only a running field with calm off plays one, and
+      // nothing is kept, so a ripple is never played late on a new runtime.
+      if (disposed || calm || !running) return;
+      const target = listening();
+      if (target !== null) attempt(target, (runtime) => runtime.ripple());
     },
 
     setAudio(levels) {

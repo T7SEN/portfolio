@@ -12,7 +12,7 @@ import type {
 
 /**
  * What the page drives: the engine's story, stage, passes, sky, pointer,
- * egg and audio commands, and the veil, which the engine session lays over
+ * egg, ripple and audio commands, and the veil, which the engine session lays over
  * the field (it never reaches the engine). A veil of null is the session's
  * own default.
  */
@@ -24,6 +24,7 @@ export type StoryTarget = Pick<
   | "setSky"
   | "setPointer"
   | "playEgg"
+  | "ripple"
   | "setAudio"
 > & {
   setVeil(veil: number | null): void;
@@ -58,6 +59,11 @@ export type StoryBridge = {
    * is dropped.
    */
   playEgg(egg: EggId): void;
+  /**
+   * One ripple across the field (REQ-FORM-05), handed to the target
+   * connected now and to no later one: a moment, as an egg is.
+   */
+  ripple(): void;
   /**
    * The sound's band levels while sound is on, null when it is off
    * (REQ-SND-03). Each level is clamped to 0 to 1, and one that is not a
@@ -187,6 +193,10 @@ export function createStoryBridge(): StoryBridge {
 
     playEgg(egg) {
       if (EGGS.includes(egg)) target?.playEgg(egg);
+    },
+
+    ripple() {
+      target?.ripple();
     },
 
     setAudio(next) {

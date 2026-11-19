@@ -21,6 +21,7 @@ import {
 } from "./eggs";
 import { viewFor } from "./field";
 import { sprinkle } from "./halftone-rules";
+import { RIPPLE_SECONDS } from "./ripple";
 import {
   DOT_SWELL,
   dotSwell,
@@ -77,6 +78,8 @@ const fakes = vi.hoisted(() => {
       dotSeed: { value: vector() },
       rankScale: { value: Math.SQRT1_2 },
       shapeCentre: { value: vector() },
+      // Seconds since the ripple began, as the runtime last set them.
+      rippleSeconds: { value: 0 },
     },
     /** Each advanceFlow call: the step's seconds and the release it ran with. */
     flows: [] as Array<[number, number]>,
@@ -2575,6 +2578,126 @@ describe("the easter eggs", () => {
 
     runFor(EGG_SECONDS.mark, clock);
     expect(state.light.value).toBeCloseTo(before, 6);
+  });
+});
+
+describe("the ripple", () => {
+  /** Runs frames of the fake timer's step until the field's time reaches seconds. */
+  function runFor(seconds: number, from = { time: 0 }) {
+    const frames = Math.ceil(seconds / state.delta);
+    for (let index = 0; index < frames; index += 1) {
+      from.time += 16;
+      state.loop?.(from.time);
+    }
+    return from;
+  }
+
+  test("REQ-FORM-05 one ripple runs its clock from the start to its length, ends on 0 and leaves the story, the light and every particle's seat as they were", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("contact", 0.5);
+    runtime.run();
+    const clock = runFor(1);
+    expect(story.rippleSeconds.value).toBe(0);
+    const light = state.light.value;
+    const applied = state.applied.length;
+    state.computes.length = 0;
+    state.eggs.length = 0;
+
+    runtime.ripple();
+    runFor(0.5, clock);
+    expect(story.rippleSeconds.value).toBeCloseTo(0.5, 6);
+    runFor(1, clock);
+    expect(story.rippleSeconds.value).toBeCloseTo(1.5, 6);
+    expect(story.rippleSeconds.value).toBeLessThan(RIPPLE_SECONDS);
+
+    runFor(RIPPLE_SECONDS - 1.5 + 0.1, clock);
+    expect(story.rippleSeconds.value).toBe(0);
+    // Only where each particle is drawn changed: no reseat, no new targets,
+    // no egg, and the light is the story's own.
+    expect(state.computes.every((reseat) => reseat === 0)).toBe(true);
+    expect(state.applied).toHaveLength(applied);
+    expect(state.eggs).toHaveLength(0);
+    expect(state.light.value).toBeCloseTo(light, 6);
+  });
+
+  test("REQ-FORM-05 a second ripple while one plays is ignored, so the ring never snaps back to the middle; one sent after it ends plays", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("contact", 0.5);
+    runtime.run();
+    const clock = runFor(0.2);
+
+    runtime.ripple();
+    runFor(1, clock);
+    runtime.ripple();
+    runFor(0.1, clock);
+    expect(story.rippleSeconds.value).toBeCloseTo(1.1, 6);
+
+    runFor(RIPPLE_SECONDS, clock);
+    expect(story.rippleSeconds.value).toBe(0);
+    runtime.ripple();
+    runFor(0.25, clock);
+    expect(story.rippleSeconds.value).toBeCloseTo(0.25, 6);
+  });
+
+  test("REQ-FORM-05 a ripple plays over an easter egg and the flow clock keeps running under it", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("about", 0.5);
+    runtime.run();
+    const clock = runFor(1);
+
+    runtime.ripple();
+    runFor(0.5, clock);
+    expect(state.flows.at(-1)?.[0]).toBe(1 / 60);
+
+    runtime.playEgg("flip");
+    runFor(0.5, clock);
+    expect(story.rippleSeconds.value).toBeCloseTo(1, 6);
+    expect(state.eggs.at(-1)?.frame.rain).toBeGreaterThan(0);
+  });
+
+  test("REQ-FORM-05 REQ-A11Y-03 a paused field and a still ignore a ripple, and calm ends one at once with no new seat", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("contact", 0.5);
+
+    // Never run: nothing is on screen to ripple.
+    runtime.ripple();
+    runtime.run();
+    const clock = runFor(0.5);
+    expect(story.rippleSeconds.value).toBe(0);
+
+    runtime.ripple();
+    runFor(0.5, clock);
+    expect(story.rippleSeconds.value).toBeGreaterThan(0);
+
+    runtime.pause();
+    state.computes.length = 0;
+    await runtime.drawStill();
+    expect(story.rippleSeconds.value).toBe(0);
+    expect(state.computes).not.toContain(1);
+
+    runtime.ripple();
+    runtime.setStory("contact", 0.6);
+    await settled();
+    expect(story.rippleSeconds.value).toBe(0);
+
+    // Back from calm, the ripple that calm ended does not come back.
+    runtime.run();
+    runFor(0.5, clock);
+    expect(story.rippleSeconds.value).toBe(0);
+  });
+
+  test("REQ-FORM-05 REQ-ENG-07 a disposed runtime ignores a ripple", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.run();
+    state.loop?.(16);
+    await runtime.dispose();
+    expect(() => runtime.ripple()).not.toThrow();
+    expect(story.rippleSeconds.value).toBe(0);
   });
 });
 

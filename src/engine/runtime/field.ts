@@ -268,7 +268,7 @@ export function createField(
     float(rainLight(look)),
     rainLit,
   );
-  const weight = share.mul(seen).mul(arrived).mul(flight);
+  const ownWeight = share.mul(seen).mul(arrived).mul(flight);
 
   // The drawn place: formed particles carried by the stage follow's offset,
   // then every particle turned about the pointer (halftone-rules swirlTurn).
@@ -283,9 +283,16 @@ export function createField(
     .clamp(0, 1);
   const left = streamed.oneMinus();
   const toGo = left.mul(left).mul(left);
-  const carried = rainsFrom.xy
+  const placed = rainsFrom.xy
     .add(drawOffset.add(streamFrom.mul(toGo)).mul(traits.carry.mul(leaving)))
     .add(vec2(0, rain.x));
+  // The ripple (ripple.ts rippleAt): each particle drawn a little outward
+  // from the middle of the screen and a little brighter while the ring
+  // passes it. Only the drawn place and light change, so the field is the
+  // story's own again the moment the ripple ends (REQ-FORM-05).
+  const ripple = simulation.rippleFor(vec3(placed, rainsFrom.z));
+  const carried = placed.add(ripple.xy);
+  const weight = ownWeight.mul(ripple.z.add(1));
   const around = carried.sub(swirlCentre);
   const reach = around.length().div(SWIRL_RADIUS);
   const closeness = exp(reach.mul(reach).negate()).mul(swirl);

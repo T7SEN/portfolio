@@ -83,6 +83,14 @@ import {
   shareStarts,
   type StoryTargets,
 } from "./story";
+import {
+  RIPPLE_FADE_FROM,
+  RIPPLE_LIFT,
+  RIPPLE_PUSH,
+  RIPPLE_REACH,
+  RIPPLE_SECONDS,
+  RIPPLE_WIDTH,
+} from "./ripple";
 import { SKY_PICKS, SKY_TEXTURE_WIDTH, type SkyField } from "./sky-field";
 
 // The ambient field: every particle has a home inside the camera's view and
@@ -419,6 +427,9 @@ export function createSimulation(
   // its wave's phase, one component per strand in STRANDS order.
   const strandLift = uniform(new Vector3(1, 1, 1));
   const strandPhase = uniform(new Vector3());
+  // Seconds since the ripple began (ripple.ts); 0 while none plays, when the
+  // field is the story's alone.
+  const rippleSeconds = uniform(0);
 
   const texelAt = (texture: DataTexture, index: Node<"int">) =>
     textureLoad(
@@ -905,6 +916,7 @@ export function createSimulation(
     shapeCentre,
     eggShown,
     eggRain,
+    rippleSeconds,
     atlas,
     update,
 
@@ -1034,6 +1046,56 @@ export function createSimulation(
             .mul(smoothstep(0, RAIN_STILL, height));
           out.assign(
             vec2(height.mul(risen).mul(settled.oneMinus()).mul(unit), lit),
+          );
+        });
+        return out;
+      })();
+    },
+
+    /**
+     * The ripple on one particle (ripple.ts rippleAt), from the place it is
+     * drawn at, read in the vertex stage: x and y, how far outward from the
+     * middle of the screen it is drawn, in world units; z, the share of its
+     * own light it gains. All 0 while no ripple plays, when it costs one
+     * test of a uniform. Its distance is its place on the screen over the
+     * frame's half diagonal at its depth, so the ring is round on the screen
+     * whatever the depth. Nothing but the particle's own place and the
+     * clock is read, so it is the same on both backends (REQ-ENG-05).
+     */
+    rippleFor(position: Node<"vec3">) {
+      return Fn(() => {
+        const out = vec3(0, 0, 0).toVar();
+        If(rippleSeconds.greaterThan(0), () => {
+          const depth = float(view.cameraDistance)
+            .add(focusZ)
+            .sub(position.z)
+            .div(view.cameraDistance);
+          const across = position.xy.div(depth);
+          const reach = across.length();
+          const distance = reach.div(frame.length());
+          const front = rippleSeconds
+            .div(RIPPLE_SECONDS)
+            .clamp(0, 1)
+            .mul(RIPPLE_REACH + 2 * RIPPLE_WIDTH)
+            .sub(RIPPLE_WIDTH);
+          const crest = smoothstep(
+            0,
+            RIPPLE_WIDTH,
+            abs(distance.sub(front)),
+          ).oneMinus();
+          const strength = smoothstep(
+            RIPPLE_FADE_FROM,
+            RIPPLE_REACH,
+            distance,
+          ).oneMinus();
+          const wave = crest.mul(strength);
+          // The middle itself has no way out, and the ring is at rest there.
+          const outward = across.div(reach.max(1e-4));
+          out.assign(
+            vec3(
+              outward.mul(wave.mul(RIPPLE_PUSH).mul(frame.y).mul(depth)),
+              wave.mul(RIPPLE_LIFT),
+            ),
           );
         });
         return out;

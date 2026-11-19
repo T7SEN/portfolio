@@ -6,18 +6,31 @@ import { fullStudies, studies, studyHref } from "../src/content";
 import { about } from "../src/content/about";
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
 import { pages } from "../src/content/pages";
+import { site } from "../src/content/site";
 import {
   LOADER_ATTRIBUTE,
   LOADER_OFF_ATTRIBUTE,
 } from "../src/components/loader/loader-config";
+import {
+  cardSettled,
+  interceptAnalytics,
+  withCardAnswered,
+} from "./support/analytics";
 import { expectNoAxeViolations } from "./support/axe";
-import { menuButton, waitForHydration } from "./support/interface";
+import { stubTurnstile } from "./support/contact";
+import {
+  menuButton,
+  transitionsDone,
+  waitForHydration,
+  withSoundHintSeen,
+} from "./support/interface";
 import {
   COVER,
   holdEngine,
   LIFT_TIMEOUT_MS,
   reachOf,
   waitForLift,
+  withCalmKey,
   withoutLoader,
 } from "./support/loader";
 import { ROUTES, SHORT_STUDIES } from "./support/routes";
@@ -39,9 +52,15 @@ async function boxOf(locator: Locator) {
 // opens its pages with the loader's inline script emptied (withoutLoader),
 // as a blocked script leaves them, so the home page shows no cover, as with
 // calm mode or reduced motion; a test that opens a tab of its own gets the
-// cover.
-test.beforeEach(async ({ page }) => {
+// cover. From P6 no tab sends anything to the analytics service
+// (interceptAnalytics answers it), and the security check's script is a
+// stand-in, so no test here waits on Cloudflare (e2e/contact.spec.ts and
+// e2e/security.spec.ts load the real one). Each tab is a first visit, so the
+// analytics card shows, as it does for a new visitor.
+test.beforeEach(async ({ page, context }) => {
   await withoutLoader(page);
+  await interceptAnalytics(context, { mode: "quiet" });
+  await stubTurnstile(context);
 });
 
 test.describe("without JavaScript", () => {
@@ -222,6 +241,34 @@ test.describe("on a short phone screen", () => {
   });
 });
 
+// A home page with no cover whose motion is on exists only in a test: a
+// visitor's page either holds the cover until the field is in, or is calm
+// and shows none. So the first click a visitor can make on Skip intro is
+// checked in calm mode, where the page jumps, and after the cover's lift in
+// the test above and in e2e/story.spec.ts, where it glides.
+test("REQ-NAV-01 REQ-A11Y-04 on the home page in calm mode, which shows no cover, Skip intro is in view from the first frame and moves to the work section in one click", async ({
+  page,
+}) => {
+  await withCalmKey(page);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(COVER)).toBeHidden();
+  const skipIntro = page.getByRole("link", {
+    name: HERO.cornerControl,
+    exact: true,
+  });
+
+  await expect(skipIntro).toBeInViewport({ ratio: 1, timeout: FIRST_FRAME_MS });
+  await skipIntro.click();
+
+  await expect(page).toHaveURL(/#work$/);
+  await expect(page.locator("#work")).toBeInViewport();
+});
+
+// Found at P6: a click that lands after the hero has hydrated and before
+// the scroll story has started began the browser's own smooth scroll, which
+// the story's first measurement (ScrollTrigger.refresh) cut short near the
+// top. The section scroller now aims a glide cut short again at its
+// scrollend (scroll-to-section.ts, D-197).
 test("REQ-NAV-01 on the home page with no cover (the loader's script emptied), Skip intro is in view from the first frame and moves to the work section in one click", async ({
   page,
 }) => {
@@ -378,6 +425,8 @@ test("REQ-CNT-08 /about offers the CV on request, and no page links to a CV file
   ).toHaveAttribute("href", about.cv.link.href);
 
   const cvLinks: string[] = [];
+  // Every route is opened in turn, eleven from P6: room for a busy machine.
+  test.setTimeout(90_000);
   for (const route of ROUTES) {
     await page.goto(route.path);
     const anchors = await page.locator("a").evaluateAll((elements) =>
@@ -402,9 +451,16 @@ for (const route of ROUTES) {
   }, testInfo) => {
     // Above the wait for the field, so a slow field fails on that bound.
     if (route.hasField) test.setTimeout(ENGINE_TIMEOUT_MS + 30_000);
+    // The sound hint comes and goes by its own clock, and a scan that lands
+    // in one of its fades reads it at part strength.
+    await withSoundHintSeen(page);
     await page.goto(route.path);
     // The scan and the screenshot are of the page with its field in place.
     if (route.hasField) await waitForFieldShown(page);
+    // And of a first visit, so with the analytics card once it has faded
+    // in; on the home page it gives way to the hero and is unseen at the top.
+    await cardSettled(page);
+    await transitionsDone(page);
     await expectNoAxeViolations(page);
 
     const overflow = await page.evaluate(
@@ -462,8 +518,14 @@ test("REQ-A11Y-02 the focus ring is glow from its first frame on every focusable
     const ring = await page.evaluate(() => {
       const element = document.activeElement;
       if (element === null || element === document.body) return null;
-      const style = getComputedStyle(element);
-      const fading = element
+      // A role pill of the contact form draws its radio's ring round the
+      // whole pill, which is the radio's label.
+      const drawn =
+        element instanceof HTMLInputElement && element.type === "radio"
+          ? (element.closest("label") ?? element)
+          : element;
+      const style = getComputedStyle(drawn);
+      const fading = drawn
         .getAnimations()
         .filter(
           (animation) =>
@@ -472,7 +534,7 @@ test("REQ-A11Y-02 the focus ring is glow from its first frame on every focusable
               animation.transitionProperty === "outline"),
         ).length;
       return {
-        name: `${element.tagName.toLowerCase()} ${(element.textContent ?? "").trim().slice(0, 40)}`,
+        name: `${element.tagName.toLowerCase()} ${(drawn.textContent ?? "").trim().slice(0, 40)}`,
         colour: style.outlineColor,
         style: style.outlineStyle,
         width: style.outlineWidth,
@@ -560,18 +622,28 @@ const FAILED_HELD_MS = 6_000;
 test.describe("the /contact address", () => {
   const { address } = pages.contact;
 
+  // The address block: the mail link, the Copy button and the line that
+  // says what a press did. From P6 the page also holds the message form,
+  // with status regions of its own and, with scripts off, the address
+  // again, so each test looks inside this block.
+  const addressBlock = (page: Page) =>
+    page.locator('main div:has(> p[role="status"])').filter({
+      has: page.getByRole("link", { name: address.email, exact: true }),
+    });
+
   test("REQ-A11Y-01 REQ-A11Y-05 Copy puts the address on the clipboard, says so politely and clears the line again", async ({
     page,
     context,
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/contact");
-    const main = page.locator("main");
+    const block = addressBlock(page);
+    await expect(block).toHaveCount(1);
 
     await expect(
-      main.getByRole("link", { name: address.email, exact: true }),
+      block.getByRole("link", { name: address.email, exact: true }),
     ).toHaveAttribute("href", address.href);
-    const button = main.getByRole("button", {
+    const button = block.getByRole("button", {
       name: address.copy.name,
       exact: true,
     });
@@ -580,7 +652,7 @@ test.describe("the /contact address", () => {
     const box = await boxOf(button);
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    const status = main.getByRole("status");
+    const status = block.getByRole("status");
     await expect(status).toHaveText("");
 
     await button.click();
@@ -611,12 +683,12 @@ test.describe("the /contact address", () => {
       });
     });
     await page.goto("/contact");
-    const main = page.locator("main");
-    const button = main.getByRole("button", {
+    const block = addressBlock(page);
+    const button = block.getByRole("button", {
       name: address.copy.name,
       exact: true,
     });
-    const status = main.getByRole("status");
+    const status = block.getByRole("status");
 
     await button.click();
     await expect(status).toHaveText(address.copy.failed);
@@ -632,13 +704,65 @@ test.describe("the /contact address", () => {
       page,
     }) => {
       await page.goto("/contact");
-      const main = page.locator("main");
       await expect(
-        main.getByRole("link", { name: address.email, exact: true }),
+        addressBlock(page).getByRole("link", {
+          name: address.email,
+          exact: true,
+        }),
       ).toHaveAttribute("href", address.href);
-      await expect(main.getByRole("button")).toHaveCount(0);
+      // Neither the Copy button nor the form's Send: both need a script.
+      await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     });
   });
+});
+
+for (const route of ROUTES) {
+  test(`REQ-PRIV-07 ${route.path} links to the privacy page from its footer`, async ({
+    page,
+  }) => {
+    // A visitor who has answered the analytics card: until then it lies
+    // over this corner of the footer, and holds a Privacy link of its own
+    // (e2e/consent.spec.ts).
+    await withCardAnswered(page);
+    await page.goto(route.path);
+    const link = page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: site.privacy.label, exact: true });
+    await expect(link).toHaveAttribute("href", site.privacy.href);
+    expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
+    if (route.path === site.privacy.href) return;
+
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${site.privacy.href}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      pages.privacy.heading,
+    );
+  });
+}
+
+test("REQ-PRIV-07 the privacy page's contents mark the part being read, none at the top, and follow the scroll", async ({
+  page,
+}) => {
+  await withCardAnswered(page);
+  await page.goto(site.privacy.href);
+  const contents = page.getByRole("navigation", { name: "On this page" });
+  const marked = contents.locator('a[aria-current="location"]');
+  await expect(contents.getByRole("link")).toHaveCount(7);
+  await expect(marked).toHaveCount(0);
+
+  await page.locator("#storage").scrollIntoViewIfNeeded();
+  await page.evaluate(() =>
+    document.getElementById("storage")?.scrollIntoView({ block: "start" }),
+  );
+  await expect(marked).toHaveText("Your browser");
+
+  await contents.getByRole("link", { name: "Common questions" }).click();
+  await expect(marked).toHaveText("Common questions");
+  // At the page's end the last part is the one being read.
+  await page.evaluate(() =>
+    window.scrollTo({ top: document.documentElement.scrollHeight }),
+  );
+  await expect(marked).toHaveText("Questions");
 });
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

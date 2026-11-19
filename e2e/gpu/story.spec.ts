@@ -29,6 +29,15 @@ import {
   type CellStats,
   type Lattice,
 } from "./pixels";
+import { quietServices } from "../support/quiet";
+
+// The development page sits in the root layout, so the analytics card would
+// show over the field being measured: it counts as answered here, and
+// PostHog's hosts and Cloudflare's script are answered in the page (P6,
+// D-204).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The chapters' choreography on a real GPU, headed, on the development page:
 // each chapter state drawn on forced tier 1 (1,000,000 particles, WebGPU)

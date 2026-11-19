@@ -10,7 +10,7 @@ describe("the contact sky's message (D-146)", () => {
     expect(countWords("Hi,\nthere")).toEqual({ words: 2, letters: 5 });
   });
 
-  it("REQ-SCR-08 D-146 holds the words and when Send was pressed, telling listeners only of a change", () => {
+  it("REQ-SCR-08 D-146 holds the words and when the send was confirmed, telling listeners only of a change", () => {
     let clock = 100;
     const store = createSkyMessage(() => clock);
     const listener = vi.fn();

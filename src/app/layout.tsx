@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
+import { AnalyticsIsland } from "@/components/consent/analytics-island";
+import { ConsentCard } from "@/components/consent/consent-card";
 import { EngineHost } from "@/components/engine/engine-host";
 import { InterfaceKeys } from "@/components/interface/interface-keys";
 import { Overlays } from "@/components/interface/overlays";
@@ -57,6 +59,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             holds no Tab stop. */}
         <LoaderCover />
         <SkipLink />
+        {/* The analytics notice: nothing in the static HTML but an empty
+            status region, and a card fixed to the screen's foot once the
+            browser's state is read. After the skip link, so that stays the
+            first focus stop and the card's buttons come before the bar. */}
+        <ConsentCard />
         <SiteHeader />
         {/* Focusable so the skip link moves focus here, not only the scroll
             position; it is not a control, so it shows no ring. */}
@@ -77,6 +84,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* The interface sounds on every press, dialog and hover; renders
             nothing, and plays nothing until the visitor turns them on. */}
         <InterfaceTicks />
+        {/* Analytics, asked for only after first content and only while
+            the visitor has not turned them off; renders nothing. */}
+        <AnalyticsIsland />
       </body>
     </html>
   );

@@ -16,6 +16,7 @@ import {
   tierChangeHint,
   tierLabel,
 } from "@/content/hero";
+import { contactFormCopy } from "@/content/contact-form";
 import { isMarker } from "@/content/markers";
 import { pages } from "@/content/pages";
 import { passViewer } from "@/content/passes";
@@ -1328,20 +1329,40 @@ describe("ContactSection", () => {
     }
   });
 
-  it("REQ-CNT-05 REQ-SCR-05 its panel, which stands in front of the field's sky, leads to /contact until the form arrives, with no fields", () => {
+  it("REQ-FORM-01 REQ-SCR-05 its panel, which stands in front of the field's sky, holds the message form in the static HTML", () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key-stand-in");
     const contact = section();
+    vi.unstubAllEnvs();
     const heading = contact?.querySelector("h2");
     expect(heading?.textContent).toBe(pages.home.contact.title);
     expect(heading?.hasAttribute("data-story-title")).toBe(true);
     const panels = contact?.querySelectorAll('[data-stage="contact"]') ?? [];
     expect(panels).toHaveLength(1);
-    const link = panels[0]?.querySelector("a");
-    expect(link?.getAttribute("href")).toBe("/contact");
-    expect(linkName(link as Element)).toBe(
-      pages.home.contact.panel.action.label,
+    const form = panels[0]?.querySelector("form");
+    expect(form?.getAttribute("aria-label")).toBe(contactFormCopy.name);
+    expect(
+      [...(form?.querySelectorAll("input, textarea") ?? [])].map((field) =>
+        field.getAttribute("name"),
+      ),
+    ).toEqual(["role", "role", "role", "name", "email", "message"]);
+    // Send waits for the island: the static button cannot be pressed.
+    expect(form?.querySelector('button[type="submit"]')).toHaveProperty(
+      "disabled",
+      true,
     );
-    expect(panels[0]?.textContent).toContain(pages.contact.form);
-    expect(contact?.querySelectorAll("form, input, textarea")).toHaveLength(0);
+    // The form is here, so the panel no longer sends the visitor elsewhere.
+    expect(panels[0]?.querySelector('a[href="/contact"]')).toBeNull();
+  });
+
+  it("REQ-FORM-01 with no site key the panel says the form is not set up and gives the address, with no fields", () => {
+    const panel = section()?.querySelector('[data-stage="contact"]');
+    expect(panel?.querySelectorAll("form, input, textarea")).toHaveLength(0);
+    expect(panel?.textContent).toContain(
+      contactFormCopy.failures["not-configured"].text,
+    );
+    expect(
+      panel?.querySelector('a[href^="mailto:"]')?.getAttribute("href"),
+    ).toBe(pages.contact.address.href);
   });
 
   it("REQ-SCR-01 the last chapter is as tall as its words, with no room above them", () => {

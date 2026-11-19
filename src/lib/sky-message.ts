@@ -1,15 +1,20 @@
 // What the visitor has written in the contact form, for the contact sky's
 // trace (D-146): how many words, how far into the one being typed, and when
-// Send was pressed. The form arrives at P6 and calls setText and send; until
-// then nothing writes here and the sky traces nothing. Plain numbers, no
-// engine code, so the form can import it at no cost.
+// the message was sent. The contact form writes here: setText as the visitor
+// types, and send only once the server has confirmed the send, never on the
+// press, so the sky lights nothing for a message that did not go
+// (REQ-FORM-04). Plain numbers, no engine code, so the form can import it at
+// no cost.
 
 export type SkyMessage = {
   /** Words written, the one being typed among them. */
   words: number;
   /** Letters of the word being typed; 0 after a space. */
   letters: number;
-  /** When Send was last pressed, on the performance clock; null before. */
+  /**
+   * When the server last confirmed a send, on the performance clock; null
+   * before, and after a failed send.
+   */
   sentAt: number | null;
 };
 
@@ -17,7 +22,7 @@ export type SkyMessageStore = {
   getSnapshot(): SkyMessage;
   /** The text of the fields the trace counts (the name and the message). */
   setText(text: string): void;
-  /** Send was pressed. */
+  /** The server confirmed the send. A press alone never calls this. */
   send(): void;
   reset(): void;
   subscribe(listener: () => void): () => void;

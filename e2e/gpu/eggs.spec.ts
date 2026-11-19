@@ -10,6 +10,15 @@ import { EGGS, type EggId } from "../../src/engine/story";
 import { compareImages } from "./cards";
 import { PASS_MEDIAN_MS, watchErrors } from "./frame-times";
 import { LIT_CELL_LUMINANCE } from "./pixels";
+import { quietServices } from "../support/quiet";
+
+// The development page sits in the root layout, so the analytics card would
+// show over the field being measured: it counts as answered here, and
+// PostHog's hosts and Cloudflare's script are answered in the page (P6,
+// D-204).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The easter eggs (REQ-NAV-05) and the about strands' answer to the sound
 // (REQ-SND-03) on the development page, headed, on this machine's GPU: tier

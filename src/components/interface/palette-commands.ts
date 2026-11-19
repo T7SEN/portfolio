@@ -1,4 +1,5 @@
 import { studies, studyHref } from "@/content";
+import { consentCopy } from "@/content/consent";
 import {
   type PaletteSection,
   type PaletteTierChoice,
@@ -22,12 +23,12 @@ export type PaletteRow = {
 
 export type GoRow = PaletteRow & { target: GoTarget };
 
-export type SettingId = "background" | "ticks" | "tier" | "calm";
+// REQ-PRIV-06: analytics is a setting beside Calm mode, On or Off, so the
+// choice stays in reach after the card has closed ([T7SEN, 14 Nov 2026] "At
+// P6, with analytics"; in Settings [T7SEN, 19 Nov 2026] "B · A setting").
+export type SettingId = "background" | "ticks" | "tier" | "calm" | "analytics";
 export type SettingRow = PaletteRow & { id: SettingId };
 
-// REQ-PRIV-06: the analytics opt-out joins the actions at P6, with analytics
-// ([T7SEN, 14 Nov 2026] "At P6, with analytics"): a new id here, its row
-// below and its case in the dialog's runAction.
 export type ActionId = "copy-email" | "cv";
 export type ActionRow = PaletteRow & { id: ActionId };
 
@@ -47,6 +48,9 @@ const PAGE_KEYWORDS: Record<string, readonly string[]> = {
   "/about": ["bio", "streamer", "developer", "software", "architect"],
   "/contact": ["message", "email", "hire"],
   "/v1": ["old", "previous", "version", "first site"],
+  // Not "analytics", "tracking" or "posthog": those find the analytics
+  // setting alone, so Enter on them still turns analytics off or on.
+  "/privacy": ["cookies", "data", "policy", "personal data"],
 };
 
 const SECTIONS: readonly PaletteSection[] = [
@@ -107,6 +111,24 @@ export const SETTING_ROWS: readonly SettingRow[] = [
     value: "setting:calm",
     label: paletteCopy.settings.calm,
     keywords: ["motion", "reduced motion", "animation", "still"],
+  },
+  // Found by its name, by the press it offers either way, and by what
+  // analytics do here.
+  {
+    id: "analytics",
+    value: "setting:analytics",
+    label: consentCopy.palette.label,
+    keywords: [
+      consentCopy.palette.turnOff,
+      consentCopy.palette.turnOn,
+      "privacy",
+      "tracking",
+      "opt out",
+      "opt in",
+      "replays",
+      "recording",
+      "posthog",
+    ],
   },
 ];
 

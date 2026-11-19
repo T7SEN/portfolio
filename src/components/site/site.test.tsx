@@ -671,6 +671,40 @@ describe("SiteFooter", () => {
     expect(toggle?.textContent).toBe("Calm mode off");
     expect(spokenText(toggle)).toBe("Calm mode");
   });
+
+  it("REQ-PRIV-06 the footer holds the analytics switch beside the Calm pill, hidden with scripts off", () => {
+    const footer = render(<SiteFooter year={2027} />);
+    const control = footer.querySelector('[data-part="analytics-control"]');
+
+    expect(control?.tagName).toBe("BUTTON");
+    expect(control?.getAttribute("role")).toBe("switch");
+    // The static HTML assumes the default, analytics on.
+    expect(control?.getAttribute("aria-checked")).toBe("true");
+    expect(control?.textContent).toBe("Analytics on");
+    expect(
+      control?.previousElementSibling?.previousElementSibling?.textContent,
+    ).toBe("Calm mode off");
+    expect(classesOf(control)).toEqual(
+      expect.arrayContaining(["noscript:hidden", "min-h-11", "min-w-11"]),
+    );
+  });
+
+  it("REQ-PRIV-07 REQ-A11Y-02 the copyright row ends with the Privacy link, a 44 px target that works with scripts off", () => {
+    const footer = render(<SiteFooter year={2027} />);
+    const link = footer.querySelector('a[href="/privacy"]');
+
+    expect(wordsOf(link)?.textContent).toBe(site.privacy.label);
+    expect(classesOf(wordsOf(link))).toContain("underline");
+    expect(classesOf(link)).toEqual(
+      expect.arrayContaining(["min-h-11", "text-muted", "sm:justify-self-end"]),
+    );
+    expect(classesOf(link)).not.toContain("noscript:hidden");
+    expect(link?.parentElement?.firstElementChild?.textContent).toBe(
+      "© 2027 T7SEN",
+    );
+    // Not one of the site links the bar's Menu points at with scripts off.
+    expect(link?.closest("nav")).toBeNull();
+  });
 });
 
 describe("TextLink", () => {

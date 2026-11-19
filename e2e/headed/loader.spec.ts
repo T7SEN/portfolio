@@ -16,6 +16,12 @@ import {
   withoutLoader,
 } from "../support/loader";
 import { asTier2, CANVAS, FIELD } from "../support/tiers";
+import { quietServices } from "../support/quiet";
+
+// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The home page's loader cover on the production build, headed, on this
 // machine's GPU (pnpm e2e:gpu, after pnpm build; phase P4.5, REQ-LOAD-01).

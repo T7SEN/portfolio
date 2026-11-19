@@ -48,6 +48,12 @@ import {
   STILL,
   withoutAnyGpu,
 } from "./support/tiers";
+import { quietServices } from "./support/quiet";
+
+// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The home page's loader cover in the production build, headless, at 1280
 // and 375 (phase P4.5, REQ-LOAD-01). The cover shows on every full load of

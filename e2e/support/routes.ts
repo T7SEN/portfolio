@@ -51,6 +51,12 @@ export const ROUTES: readonly SiteRoute[] = [
     body: pages.contact.intro,
   },
   { path: "/v1", name: "v1", h1: pages.v1.title, body: pages.v1.intro },
+  {
+    path: "/privacy",
+    name: "privacy",
+    h1: pages.privacy.heading,
+    body: pages.privacy.intro,
+  },
 ];
 
 export const SHORT_STUDIES: readonly ShortStudy[] = studies.filter(

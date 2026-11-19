@@ -217,9 +217,22 @@ function MenuBody({ pathname }: { pathname: string | null }) {
             </ul>
           </nav>
           {/* Calm in the menu too [T7SEN, 15 Nov 2026], the hero's corner
-              switch, so it is one press away from every page's bar. */}
-          <div className="mt-6 sm:mt-8">
+              switch, so it is one press away from every page's bar. Beside
+              it, small, the privacy page [T7SEN, 19 Nov 2026]: in mono, as
+              the footer's copyright row has it, not among the main pages. */}
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 sm:mt-8">
             <CalmToggle variant="pill" />
+            <SiteAnchor
+              href={site.privacy.href}
+              data-part="menu-privacy"
+              aria-current={site.privacy.href === pathname ? "page" : undefined}
+              className={cx(
+                "inline-flex min-h-11 items-center font-mono text-xs tracking-[0.04em] text-muted underline underline-offset-2 aria-[current=page]:text-glow",
+                LINK_HOVER,
+              )}
+            >
+              {site.privacy.label}
+            </SiteAnchor>
           </div>
         </div>
         {shown !== undefined && <ProjectPreview row={shown} />}

@@ -3,6 +3,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
+  type Request,
 } from "@playwright/test";
 
 import { ENGINE_MARKER } from "../../scripts/budget-lib.mjs";
@@ -43,6 +44,19 @@ const EMPTY_SCRIPT = "<script></script>";
 // request, so other requests never wait on the test.
 const PAGE_URL = /^https?:\/\/[^/]+(?:\/(?!_next\/)[^?#.]*)?(?:[?#].*)?$/;
 
+// A page of the site is the document of a tab, never of a frame inside one:
+// the security check's frame comes from Cloudflare (P6), matches the same
+// pattern and holds no loader script, so it passes through untouched.
+function isPageDocument(request: Request): boolean {
+  if (request.resourceType() !== "document") return false;
+  try {
+    return request.frame().parentFrame() === null;
+  } catch {
+    // Only a tab's first document is asked for before its frame exists.
+    return true;
+  }
+}
+
 /**
  * Loads every page of the target as a browser that never ran the loader's
  * inline script, as a content security policy that blocks it would (D-136,
@@ -62,7 +76,7 @@ export async function withoutLoader(
 ): Promise<void> {
   await target.route(PAGE_URL, async (route) => {
     const request = route.request();
-    if (request.resourceType() !== "document") {
+    if (!isPageDocument(request)) {
       await route.fallback();
       return;
     }

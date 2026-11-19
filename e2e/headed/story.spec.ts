@@ -40,12 +40,14 @@ import {
   type StoryPlace,
 } from "../support/story";
 import { FIELD, HOST, setFieldVeil } from "../support/tiers";
+import { quietServices } from "../support/quiet";
 
 // Every tab opens the home page with no loader cover: withoutLoader
 // serves each page with its inline script emptied, as a blocked script
 // leaves it. e2e/headed/loader.spec.ts covers the cover (REQ-LOAD-01).
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await quietServices(context);
 });
 
 // The scroll story on the production home page, headed, on this machine's
@@ -1024,6 +1026,8 @@ test("REQ-SCR-06 REQ-SCR-02 on a touch screen a finger stirs the field while the
     deviceScaleFactor: 1,
     viewport: { width: 375, height: 812 },
   });
+  // This test's own context gets the stand-ins too (P6).
+  await quietServices(context);
   const page = await context.newPage();
   await withoutLoader(page);
   try {

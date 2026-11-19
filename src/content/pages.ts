@@ -52,8 +52,6 @@ export type Pages = {
       title: Text;
       /** The mono label over the services. */
       servicesLabel: Text;
-      /** Until the form arrives (P6), the panel leads to /contact. */
-      panel: { text: Text; action: Link & { href: "/contact" } };
     };
   };
   work: RouteCopy & {
@@ -79,9 +77,10 @@ export type Pages = {
       };
     };
     hiring: Panel;
-    form: Marker;
   };
   v1: PageCopy & { archive: Marker };
+  /** The page's sections are in privacy.ts. */
+  privacy: RouteCopy;
 };
 
 /** The words of every study page's interface: the study's own words are in its file. */
@@ -162,10 +161,6 @@ export const pages = {
     contact: {
       title: "Send a message.",
       servicesLabel: "What I take on",
-      panel: {
-        text: "Tell me what you are building, and I will reply by email.",
-        action: { label: "Open the contact page", href: "/contact" },
-      },
     },
   },
   work: {
@@ -209,7 +204,7 @@ export const pages = {
     title: "Contact",
     label: ["Contact"],
     heading: "Tell me what you are building.",
-    // The form arrives with P6; until then the intro promises only a reply.
+    // The intro promises only a reply; the form beside it says the rest.
     intro: "Tell me what you are building, and I will reply by email.",
     address: {
       email: site.email,
@@ -225,12 +220,18 @@ export const pages = {
       title: "Hiring?",
       text: "My CV is sent on request. Say which role it is for and I will email it.",
     },
-    form: "[FILL: the message form, built at P6]",
   },
   v1: {
     title: "v1 archive",
     intro: v1Intro,
     archive: "[FILL: v1 screenshots and a short before and after, built at P8]",
+  },
+  privacy: {
+    title: "Privacy",
+    label: ["Privacy"],
+    heading: "Privacy",
+    intro:
+      "What this site counts, what it keeps in your browser, and what happens to a message you send.",
   },
 } satisfies Pages;
 

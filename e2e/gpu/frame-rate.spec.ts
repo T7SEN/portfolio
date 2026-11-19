@@ -10,6 +10,15 @@ import {
   readSurface,
   watchErrors,
 } from "./frame-times";
+import { quietServices } from "../support/quiet";
+
+// The development page sits in the root layout, so the analytics card would
+// show over the field being measured: it counts as answered here, and
+// PostHog's hosts and Cloudflare's script are answered in the page (P6,
+// D-204).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The real engine on the development page, headed, on this machine's GPU:
 // 1280 x 800 at a device pixel ratio of 1, with the host filling the window.

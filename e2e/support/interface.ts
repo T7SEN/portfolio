@@ -1,5 +1,11 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
+import { HINT_KEY } from "../../src/components/sound/hint-moment";
 import { menuCopy } from "../../src/content/menu";
 import { paletteCopy } from "../../src/content/palette";
 import { site } from "../../src/content/site";
@@ -128,6 +134,25 @@ export async function transitionsDone(page: Page): Promise<void> {
         .map((animation) => animation.finished.catch(() => undefined)),
     ).then(() => undefined),
   );
+}
+
+/**
+ * A visitor who has seen the first-visit sound hint, so it never shows. The
+ * hint fades in about 1.5 s after the page settles and out again some
+ * seconds later, and an accessibility scan that lands in either fade reads
+ * its words at part strength: a spec that scans or measures a page over
+ * several seconds, and is not about the hint, calls this before page.goto.
+ */
+export async function withSoundHintSeen(
+  target: Page | BrowserContext,
+): Promise<void> {
+  await target.addInitScript((key) => {
+    try {
+      window.localStorage.setItem(key, "seen");
+    } catch {
+      // A document with no storage of its own (about:blank) shows no hint.
+    }
+  }, HINT_KEY);
 }
 
 /** The longest wait for a dialog's code on its first open. */

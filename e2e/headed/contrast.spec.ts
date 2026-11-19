@@ -11,6 +11,12 @@ import { colors } from "../../src/tokens/colors";
 import { pixelStats, type Box } from "../gpu/pixels";
 import { withoutLoader } from "../support/loader";
 import { setFieldVeil } from "../support/tiers";
+import { quietServices } from "../support/quiet";
+
+// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // Text over the field keeps 4.5 to 1 against the brightest pixel behind it
 // (REQ-A11Y-06). Measured on the production build, headed, from screenshots
@@ -142,6 +148,8 @@ for (const { name, viewport, tier, setup } of CASES) {
         : {}),
       viewport,
     });
+    // This test's own context gets the stand-ins too (P6).
+    await quietServices(context);
     const page = await context.newPage();
     await withoutLoader(page);
     try {
@@ -529,6 +537,8 @@ for (const { name, viewport, tier, setup } of CHAPTER_CASES) {
         : {}),
       viewport,
     });
+    // This test's own context gets the stand-ins too (P6).
+    await quietServices(context);
     const page = await context.newPage();
     await withoutLoader(page);
     try {

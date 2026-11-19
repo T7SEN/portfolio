@@ -240,6 +240,9 @@ export async function scriptsHolding(
 ): Promise<string[]> {
   const urls: string[] = [];
   for (const response of scripts) {
+    // A redirect has no body to read: the security check's script answers
+    // with one (P6), and the script it leads to is collected by itself.
+    if (response.status() >= 300 && response.status() < 400) continue;
     const source = await response.text();
     if (findDeferredLibraries(source).includes(library)) {
       urls.push(response.url());

@@ -21,6 +21,15 @@ import {
   type FrameSummary,
 } from "./frame-times";
 import { pixelStats } from "./pixels";
+import { quietServices } from "../support/quiet";
+
+// The development page sits in the root layout, so the analytics card would
+// show over the field being measured: it counts as answered here, and
+// PostHog's hosts and Cloudflare's script are answered in the page (P6,
+// D-204).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The making-of pass viewer on a real GPU, headed, on the development page
 // (REQ-ENG-09): the field forms the T7 mark inside the middle card's face,

@@ -1,4 +1,5 @@
-// Budget check for every gate (REQ-PERF-04, REQ-PERF-05). Reads the production
+// Budget check for every gate (REQ-PERF-04, REQ-PERF-05), with the scan for
+// secret names in client files (REQ-FORM-01). Reads the production
 // build in .next, so run `pnpm build` first. Writes a dated table to
 // docs/results/ and prints one summary line for docs/test-log.md.
 // The files it reads (app-path-routes-manifest.json, prerender-manifest.json,
@@ -14,13 +15,17 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
+  ANALYTICS_LIBRARIES,
   ENGINE_MARKER,
   FIRST_LOAD_LIMIT_BYTES,
+  FORM_LIBRARIES,
   MOTION_LIBRARIES,
   OVERLAY_LIBRARIES,
   chunkFiles,
   engineChunkBytes,
   findDeferredLibraries,
+  findSecretNames,
+  firstLoadBreaches,
   firstLoadScripts,
   formatKb,
   gzipBytes,
@@ -28,21 +33,28 @@ import {
   missingDeferred,
   pageRoutes,
   payloadFailures,
+  secretNameFailures,
   soundCheck,
   soundFileCheck,
   soundFilesNamed,
   SOUND_FILES_DIR,
+  prerenderedFiles,
   staticFilePath,
+  staticFiles,
   unprerenderedPages,
 } from "./budget-lib.mjs";
 
 const NEXT_DIR = ".next";
-const CHUNKS_DIR = join(NEXT_DIR, "static", "chunks");
+const STATIC_DIR = join(NEXT_DIR, "static");
+const PRERENDERED_DIR = join(NEXT_DIR, "server", "app");
+const CHUNKS_DIR = join(STATIC_DIR, "chunks");
 const MANIFEST_PATH = "src/engine/manifest.json";
 const RUNTIME_DIR = "src/engine/runtime";
 const SKY_CATALOGUE_FILE = "src/engine/sky/catalogue.ts";
 const MOTION_LOADER = "src/lib/load-motion.ts";
 const OVERLAY_LOADER = "src/components/interface/overlays.tsx";
+const ANALYTICS_LOADER = "src/lib/analytics/load-analytics.ts";
+const TURNSTILE_LOADER_FILE = "src/components/contact/load-turnstile.ts";
 const SOUND_SOURCE = "src/components/sound/voices.ts";
 const SCRIPT_FILE = /\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts)$/;
 
@@ -113,19 +125,21 @@ for (const [route, entry] of Object.entries(prerenderRoutes)) {
     measured.libraries.forEach((name) => libraries.add(name));
   }
 
+  // The form's own loader belongs to the first load of the form's routes.
+  const breaches = firstLoadBreaches(route, [...libraries]);
   rows.push({
     route,
     scripts: scripts.length,
     bytes,
-    libraries: [...libraries],
+    libraries: breaches,
   });
   if (bytes > FIRST_LOAD_LIMIT_BYTES) {
     failures.push(
       `${route}: first-load JavaScript ${formatKb(bytes)} is over ${formatKb(FIRST_LOAD_LIMIT_BYTES)}`,
     );
   }
-  if (libraries.size > 0) {
-    failures.push(`${route}: first load contains ${[...libraries].join(", ")}`);
+  if (breaches.length > 0) {
+    failures.push(`${route}: first load contains ${breaches.join(", ")}`);
   }
 }
 if (rows.length === 0) failures.push("no prerendered page was measured");
@@ -162,6 +176,42 @@ if (overlayMissing.length > 0) {
     `${OVERLAY_LOADER} imports its dialogs but no built chunk is detected as ${overlayMissing.join(", ")}, so the first-load check cannot find ${overlayMissing.length === 1 ? "it" : "them"}`,
   );
 }
+
+// The same for PostHog, which the analytics loader imports after first
+// content (REQ-PRIV-02), and for the code that adds Turnstile's script,
+// which the route check allows on the form's routes alone.
+const analyticsHasCode =
+  existsSync(ANALYTICS_LOADER) &&
+  readFileSync(ANALYTICS_LOADER, "utf8").includes("import(");
+const analyticsMissing = analyticsHasCode
+  ? missingDeferred(builtChunks, ANALYTICS_LIBRARIES)
+  : [];
+if (analyticsMissing.length > 0) {
+  failures.push(
+    `${ANALYTICS_LOADER} imports its library but no built chunk is detected as ${analyticsMissing.join(", ")}, so the first-load check cannot find it`,
+  );
+}
+const formMissing = existsSync(TURNSTILE_LOADER_FILE)
+  ? missingDeferred(builtChunks, FORM_LIBRARIES)
+  : [];
+if (formMissing.length > 0) {
+  failures.push(
+    `${TURNSTILE_LOADER_FILE} exists but no built chunk is detected as ${formMissing.join(", ")}, so the route check cannot find it`,
+  );
+}
+
+// No file a browser can download may hold the name of a server secret
+// (REQ-FORM-01): one there means server code was bundled for the client, or
+// a page printed one. Every file under .next/static, and the prerendered
+// pages and payloads the server sends as built.
+const clientFiles = [
+  ...(existsSync(STATIC_DIR) ? staticFiles(STATIC_DIR) : []),
+  ...(existsSync(PRERENDERED_DIR) ? prerenderedFiles(PRERENDERED_DIR) : []),
+].map((path) => ({
+  path: path.replaceAll("\\", "/"),
+  names: findSecretNames(readFileSync(path)),
+}));
+failures.push(...secretNameFailures(clientFiles));
 
 // The sound's own limits, outside the 3D payload [T7SEN, 9 Nov 2026]: the
 // chunks the first switch turned on loads, and each of the bed's recordings
@@ -294,6 +344,10 @@ const report = [
   `Built chunks holding the sound's code: ${sound.count}, ${formatKb(sound.bytes)} gzip, loaded when the first sound switch is turned on. Limit: ${formatKb(sound.limit)}.`,
   `The bed's recordings in ${SOUND_FILES_DIR}: ${soundFiles.count}, the largest ${formatKb(soundFiles.largest)}, one fetched when the background is first turned on. Limit for each: ${formatKb(soundFiles.limit)}.`,
   "",
+  "## Secret names in client files (REQ-FORM-01, REQ-SEC-01)",
+  "",
+  `Files scanned, every file under .next/static and the prerendered pages and payloads under .next/server/app: ${clientFiles.length}. Holding a secret name: ${clientFiles.filter(({ names }) => names.length > 0).length}.`,
+  "",
   "## Result",
   "",
   ...(failures.length > 0
@@ -315,5 +369,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok budget: ${rows.length} routes, largest first load ${formatKb(largest)}, ${payloadLines.length > 0 ? "3D payload within limits" : "no 3D payload yet"}, sound ${formatKb(sound.bytes)} of ${formatKb(sound.limit)}, its recordings at most ${formatKb(soundFiles.largest)} of ${formatKb(soundFiles.limit)} each (${reportPath})`,
+  `ok budget: ${rows.length} routes, largest first load ${formatKb(largest)}, ${payloadLines.length > 0 ? "3D payload within limits" : "no 3D payload yet"}, sound ${formatKb(sound.bytes)} of ${formatKb(sound.limit)}, its recordings at most ${formatKb(soundFiles.largest)} of ${formatKb(soundFiles.limit)} each, no secret name in ${clientFiles.length} client files (${reportPath})`,
 );

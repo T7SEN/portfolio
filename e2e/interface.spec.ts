@@ -7,7 +7,9 @@ import { paletteCopy } from "../src/content/palette";
 import { site } from "../src/content/site";
 import { soundCopy } from "../src/content/sound";
 import { SOUND_KEY, TICKS_KEY } from "../src/lib/sound-choice";
+import { interceptAnalytics, withCardAnswered } from "./support/analytics";
 import { expectNoAxeViolations } from "./support/axe";
+import { stubTurnstile } from "./support/contact";
 import {
   barControls,
   DIALOG_CODE_MS,
@@ -43,8 +45,16 @@ import {
 
 // Every tab opens the home page with no loader cover (withoutLoader in
 // e2e/support/loader.ts), so the bar is reachable from the first frame.
+// From P6 no tab sends anything to the analytics service, the security
+// check's script is a stand-in, and the visitor has answered the analytics
+// card: this file is about the bar, the menu, the palette and sound, and
+// e2e/consent.spec.ts covers the card, its place in the Tab order and the
+// palette's analytics action.
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await interceptAnalytics(context, { mode: "quiet" });
+  await stubTurnstile(context);
+  await withCardAnswered(context);
 });
 
 // After the load, long enough for anything scheduled after first content
@@ -689,95 +699,103 @@ test("REQ-SND-01 REQ-SND-02 a returning visitor who left the background on loads
   expect(await savedChoices(page)).toEqual({ sound: "on", ticks: null });
 });
 
-test("REQ-SND-01 REQ-SND-03 the sound panel turns Background and Interface sounds on and off on their own, and each is remembered after a reload", async ({
-  page,
-}) => {
-  test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
-  const contexts = await countAudioContexts(page);
-  await page.goto("/");
-  const toggle = soundToggle(page);
-  const panel = await openSoundPanel(page);
-  const background = soundSwitch(page, "Background");
-  const ticks = soundSwitch(page, "Interface sounds");
+// Timed: the sound starting within its waits is sensitive to the CPU the
+// other browsers take, so it runs in the timed projects (playwright.config.ts).
+test(
+  "REQ-SND-01 REQ-SND-03 the sound panel turns Background and Interface sounds on and off on their own, and each is remembered after a reload",
+  { tag: "@timed" },
+  async ({ page }) => {
+    test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+    const contexts = await countAudioContexts(page);
+    await page.goto("/");
+    const toggle = soundToggle(page);
+    const panel = await openSoundPanel(page);
+    const background = soundSwitch(page, "Background");
+    const ticks = soundSwitch(page, "Interface sounds");
 
-  // Under the pill, inside the screen, focus on its first switch.
-  const panelBox = await boxOf(panel);
-  const toggleBox = await boxOf(toggle);
-  expect(panelBox.y).toBeGreaterThan(toggleBox.y + toggleBox.height);
-  expect(panelBox.x).toBeGreaterThanOrEqual(0);
-  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(
-    page.viewportSize()?.width ?? 0,
-  );
-  await expect(background).toBeFocused();
-  for (const each of [background, ticks]) {
-    expect((await boxOf(each)).height).toBeGreaterThanOrEqual(44);
-  }
+    // Under the pill, inside the screen, focus on its first switch.
+    const panelBox = await boxOf(panel);
+    const toggleBox = await boxOf(toggle);
+    expect(panelBox.y).toBeGreaterThan(toggleBox.y + toggleBox.height);
+    expect(panelBox.x).toBeGreaterThanOrEqual(0);
+    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(
+      page.viewportSize()?.width ?? 0,
+    );
+    await expect(background).toBeFocused();
+    for (const each of [background, ticks]) {
+      expect((await boxOf(each)).height).toBeGreaterThanOrEqual(44);
+    }
 
-  // Interface sounds alone.
-  await ticks.click();
-  await expect(ticks).toHaveAttribute("aria-checked", "true");
-  await expect(background).toHaveAttribute("aria-checked", "false");
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.interface);
-  await expect
-    .poll(() => savedChoices(page))
-    .toEqual({
-      sound: null,
-      ticks: "on",
-    });
-  // Then the background too, then the interface sounds off again.
-  await background.click();
-  await expect(toggle).toHaveAttribute("data-sound", "on");
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.on);
-  await ticks.click();
-  await expect(ticks).toHaveAttribute("aria-checked", "false");
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.background);
-  expect(await savedChoices(page)).toEqual({ sound: "on", ticks: "off" });
-  expect(await contexts()).toBe(1);
+    // Interface sounds alone.
+    await ticks.click();
+    await expect(ticks).toHaveAttribute("aria-checked", "true");
+    await expect(background).toHaveAttribute("aria-checked", "false");
+    await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.interface);
+    await expect
+      .poll(() => savedChoices(page))
+      .toEqual({
+        sound: null,
+        ticks: "on",
+      });
+    // Then the background too, then the interface sounds off again.
+    await background.click();
+    await expect(toggle).toHaveAttribute("data-sound", "on");
+    await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.on);
+    await ticks.click();
+    await expect(ticks).toHaveAttribute("aria-checked", "false");
+    await expect(toggle).toHaveAccessibleName(
+      soundCopy.toggle.names.background,
+    );
+    expect(await savedChoices(page)).toEqual({ sound: "on", ticks: "off" });
+    expect(await contexts()).toBe(1);
 
-  // A press outside closes the panel.
-  await page.getByRole("heading", { level: 1 }).click();
-  await expect(panel).toBeHidden();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // A press outside closes the panel.
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-  // Reloaded: the background waits for the first click, the interface
-  // sounds stay off, and no AudioContext exists yet.
-  await page.reload();
-  await waitForHydration(page);
-  await expect(toggle).toHaveAttribute("data-sound", "waiting");
-  await expect(toggle).toHaveAttribute("data-ticks", "off");
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.background);
-  expect(await contexts(), "no AudioContext before a gesture").toBe(0);
-  await openSoundPanel(page);
-  await expect(background).toHaveAttribute("aria-checked", "true");
-  await expect(ticks).toHaveAttribute("aria-checked", "false");
-  // The pill's press is a first click, so the background starts as its note
-  // promises (D-164); its switch then turns it off.
-  await expect(toggle).toHaveAttribute("data-sound", "on");
-  expect(await contexts()).toBe(1);
-  await background.click();
-  await expect(toggle).toHaveAttribute("data-sound", "off");
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.off);
-  await ticks.click();
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.interface);
-  await expect
-    .poll(() => savedChoices(page))
-    .toEqual({
-      sound: "off",
-      ticks: "on",
-    });
+    // Reloaded: the background waits for the first click, the interface
+    // sounds stay off, and no AudioContext exists yet.
+    await page.reload();
+    await waitForHydration(page);
+    await expect(toggle).toHaveAttribute("data-sound", "waiting");
+    await expect(toggle).toHaveAttribute("data-ticks", "off");
+    await expect(toggle).toHaveAccessibleName(
+      soundCopy.toggle.names.background,
+    );
+    expect(await contexts(), "no AudioContext before a gesture").toBe(0);
+    await openSoundPanel(page);
+    await expect(background).toHaveAttribute("aria-checked", "true");
+    await expect(ticks).toHaveAttribute("aria-checked", "false");
+    // The pill's press is a first click, so the background starts as its note
+    // promises (D-164); its switch then turns it off.
+    await expect(toggle).toHaveAttribute("data-sound", "on");
+    expect(await contexts()).toBe(1);
+    await background.click();
+    await expect(toggle).toHaveAttribute("data-sound", "off");
+    await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.off);
+    await ticks.click();
+    await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.interface);
+    await expect
+      .poll(() => savedChoices(page))
+      .toEqual({
+        sound: "off",
+        ticks: "on",
+      });
 
-  // Reloaded again: interface sounds only, still silent until a press.
-  await page.reload();
-  await waitForHydration(page);
-  await expect(toggle).toHaveAttribute("data-sound", "off");
-  await expect(toggle).toHaveAttribute("data-ticks", "on");
-  await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.interface);
-  expect(await contexts(), "no AudioContext before a gesture").toBe(0);
-  // The first press that ticks makes the one context.
-  await menuButton(page).click();
-  await expect(menuDialog(page)).toBeVisible({ timeout: DIALOG_CODE_MS });
-  await expect.poll(contexts).toBe(1);
-});
+    // Reloaded again: interface sounds only, still silent until a press.
+    await page.reload();
+    await waitForHydration(page);
+    await expect(toggle).toHaveAttribute("data-sound", "off");
+    await expect(toggle).toHaveAttribute("data-ticks", "on");
+    await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.interface);
+    expect(await contexts(), "no AudioContext before a gesture").toBe(0);
+    // The first press that ticks makes the one context.
+    await menuButton(page).click();
+    await expect(menuDialog(page)).toBeVisible({ timeout: DIALOG_CODE_MS });
+    await expect.poll(contexts).toBe(1);
+  },
+);
 
 test("REQ-SND-02 the sound hint shows once under the toggle, takes no focus, and stays away on the next visit", async ({
   page,

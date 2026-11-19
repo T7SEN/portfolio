@@ -46,6 +46,17 @@ export const SOUND_FILE_LIMIT_BYTES = 600 * 1024;
 // receives the plugin from a dynamic import keeps the property name
 // "ScrollTrigger" through minification, and app code that registers it holds
 // "gsap.registerPlugin(ScrollTrigger)" in any build that keeps local names.
+// PostHog is found by two names it writes on the page and the window, one of
+// which is in each entry the analytics loader imports (the library built
+// without a script loader, and its recorder). Neither is the package's name:
+// app code that imports the package holds that name in its source.
+// Turnstile's script is not part of the build, so what is found is the code
+// that adds it: the path of api.js, which that code must hold however it
+// writes the host. That code is part of the contact form, which hydrates
+// with its page, so it is held to its own rule: FORM_ROUTES below.
+export const POSTHOG = "PostHog";
+export const TURNSTILE_LOADER = "Turnstile loader";
+export const TURNSTILE_SIGNATURE = "/turnstile/v0/api.js";
 export const DEFERRED_LIBRARIES = [
   { name: "three.js", signatures: ["__THREE__", "THREE.WebGPURenderer"] },
   { name: ENGINE_ENTRY, signatures: [ENGINE_MARKER] },
@@ -58,7 +69,8 @@ export const DEFERRED_LIBRARIES = [
   },
   { name: "SplitText", signatures: ["autoSplit", "deepSlice"] },
   { name: "Lenis", signatures: ["lenis-smooth"] },
-  { name: "PostHog", signatures: ["__POSTHOG", "posthog-js"] },
+  { name: POSTHOG, signatures: ["__POSTHOG", "__PosthogExtensions__"] },
+  { name: TURNSTILE_LOADER, signatures: [TURNSTILE_SIGNATURE] },
   { name: "Radix Dialog", signatures: ["DialogContent"] },
   { name: "cmdk", signatures: ["cmdk-item"] },
 ];
@@ -111,6 +123,28 @@ export const MOTION_LIBRARIES = ["GSAP", "ScrollTrigger", "SplitText", "Lenis"];
 // (the menu's Radix Dialog, the palette's cmdk), held to the same rule.
 export const OVERLAY_LIBRARIES = ["Radix Dialog", "cmdk"];
 
+// What src/lib/analytics/load-analytics.ts loads after first content
+// (REQ-PRIV-02), held to the same rule, and the form's code that adds
+// Turnstile's script, which must be found in some chunk too.
+export const ANALYTICS_LIBRARIES = [POSTHOG];
+export const FORM_LIBRARIES = [TURNSTILE_LOADER];
+
+// The routes that hold the contact form. The code that adds Turnstile's
+// script is a few lines of the form itself, so it sits in the first load of
+// these two routes and of no other: the security check loads only where the
+// form is, as the privacy page says. The script itself comes from Cloudflare
+// after first content and is never part of a first load: a script tag from
+// outside the build fails the route check.
+export const FORM_ROUTES = ["/", "/contact"];
+
+// The libraries, from findDeferredLibraries, that a route's first load may
+// not hold: every one found, bar the form's own loader on a form route.
+export function firstLoadBreaches(route, libraries) {
+  return libraries.filter(
+    (name) => !(name === TURNSTILE_LOADER && FORM_ROUTES.includes(route)),
+  );
+}
+
 // The names no chunk was detected as. chunks is a list of { libraries }, with
 // libraries from findDeferredLibraries.
 export function missingDeferred(chunks, names) {
@@ -139,6 +173,58 @@ export function unprerenderedPages(pages, prerenderRoutes) {
 
 export function htmlPathFor(route) {
   return `server/app${route === "/" ? "/index" : route}.html`;
+}
+
+// Every file under dir, at any depth: what a browser can download from
+// .next/static.
+export function staticFiles(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+// The pages the server sends as they were built, under .next/server/app: the
+// prerendered HTML, the payloads a move between pages fetches (.rsc, the
+// segment payloads among them) and bodies such as the icon. Each reaches a
+// browser as surely as a file under .next/static, so the secret name scan
+// reads them too.
+export function prerenderedFiles(dir) {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(
+      (entry) => entry.isFile() && /\.(?:html|rsc|body)$/.test(entry.name),
+    )
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+// The names of the server's secrets (REQ-FORM-01, REQ-SEC-01). The server
+// reads each through process.env, so a name in a file the browser downloads
+// means server code was bundled for the client. Public names are left out:
+// the browser is meant to hold those.
+export const SECRET_NAMES = [
+  "RESEND_API_KEY",
+  "TURNSTILE_SECRET_KEY",
+  "CONTACT_TO_EMAIL",
+  "CONTACT_FROM_EMAIL",
+];
+
+// The secret names a file's content holds. content is a string or a Buffer.
+export function findSecretNames(content) {
+  return SECRET_NAMES.filter((name) => content.includes(name));
+}
+
+// files is a list of { path, names }, with names from findSecretNames. One
+// failure for each file that holds a name; with no file at all the scan has
+// read nothing and cannot pass.
+export function secretNameFailures(files) {
+  if (files.length === 0) {
+    return ["no client file was found to scan for secret names"];
+  }
+  return files
+    .filter(({ names }) => names.length > 0)
+    .map(
+      ({ path, names }) =>
+        `client file ${path} holds the secret name${names.length === 1 ? "" : "s"} ${names.join(", ")}`,
+    );
 }
 
 // Every built JavaScript file under dir, at any depth. Turbopack writes chunks

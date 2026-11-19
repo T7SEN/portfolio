@@ -7,6 +7,8 @@ export type Site = {
   /** The one public address: the contact page, the form's recipient, the palette. */
   email: `${string}@${string}`;
   github: Link & { href: `https://${string}` };
+  /** The footer's link to the privacy page (REQ-PRIV-07). */
+  privacy: Link & { href: "/privacy" };
   /** Accessible names for landmarks and the logo link. */
   names: {
     logoLink: Text;
@@ -34,6 +36,7 @@ export const site = {
   tagline: "Real-time worlds, built in the browser.",
   email: "hello@t7sen.com",
   github: { label: "GitHub", href: "https://github.com/T7SEN" },
+  privacy: { label: "Privacy", href: "/privacy" },
   names: {
     logoLink: "T7SEN, home",
     siteControls: "Site controls",

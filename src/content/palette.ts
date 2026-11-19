@@ -109,13 +109,16 @@ export const paletteCopy = {
     about: "Home: About",
     contact: "Home: Contact",
   },
-  // The menu's pages of this site (menu.ts), Home included from 15 Nov 2026.
+  // The menu's pages of this site (menu.ts), Home included from 15 Nov 2026,
+  // then Privacy [T7SEN, 18 Nov 2026], which the menu shows as a small link
+  // beside Calm, not in its list of pages (D-202).
   pages: [
     { label: "Home", href: "/" },
     { label: "All work, no 3D", href: "/work" },
     { label: "About", href: "/about" },
     { label: "Contact", href: "/contact" },
     { label: "v1 archive", href: "/v1" },
+    site.privacy,
   ],
   settings: {
     background: "Background sound",

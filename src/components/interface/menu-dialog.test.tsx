@@ -373,6 +373,36 @@ describe("MenuDialog", () => {
     expect(calmStore.getSnapshot().chosen).toBe(false);
   });
 
+  it("REQ-NAV-03 REQ-PRIV-07 a small Privacy link sits beside the Calm switch, out of the page links, a 44 px target marked on its own page", async () => {
+    await render();
+    await openMenu();
+    const link = dialog()?.querySelector<HTMLAnchorElement>(
+      '[data-part="menu-privacy"]',
+    );
+    expect(link?.getAttribute("href")).toBe("/privacy");
+    expect(link?.textContent).toBe("Privacy");
+    expect(link?.className).toContain("text-xs");
+    expect(link?.className).toContain("min-h-11");
+    expect(link?.getAttribute("aria-current")).toBeNull();
+    const pages = dialog()?.querySelector(
+      `nav[aria-label="${menuCopy.pagesName}"]`,
+    );
+    expect(pages?.contains(link ?? null)).toBe(false);
+    const calm = dialog()?.querySelector('[role="switch"]');
+    expect(calm?.parentElement?.contains(link ?? null)).toBe(true);
+  });
+
+  it("REQ-NAV-03 REQ-PRIV-07 on /privacy the menu's Privacy link is marked as the current page", async () => {
+    route.pathname = "/privacy";
+    await render();
+    await openMenu();
+    expect(
+      dialog()
+        ?.querySelector('[data-part="menu-privacy"]')
+        ?.getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
   it("REQ-NAV-03 shows Esc to close and Ctrl K for commands with a mouse, and neither on touch", async () => {
     await render();
     await openMenu();

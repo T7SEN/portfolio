@@ -780,7 +780,7 @@ describe("pages", () => {
     });
   });
 
-  it("REQ-CNT-01 /contact shows the address with Copy and the Hiring panel; the form waits for P6", () => {
+  it("REQ-CNT-01 /contact shows the address with Copy and the Hiring panel, beside the form", () => {
     expect(pages.contact.title).toBe("Contact");
     expect(pages.contact.heading).toBe("Tell me what you are building.");
     expect(pages.contact.address.email).toBe("hello@t7sen.com");
@@ -789,12 +789,13 @@ describe("pages", () => {
       expect(text.trim()).not.toBe("");
     }
     expect(pages.contact.hiring.title).toBe("Hiring?");
-    expect(isMarker(pages.contact.form)).toBe(true);
-    // No form until P6, so the intro describes none (A14).
+    // The form is built, so no marker holds its place.
+    expect(pages.contact).not.toHaveProperty("form");
+    // The intro promises a reply and names no inbox (A13, A14).
     expect(pages.contact.intro).toBe(
       "Tell me what you are building, and I will reply by email.",
     );
-    expect(pages.contact.intro).not.toMatch(/form|inbox/i);
+    expect(pages.contact.intro).not.toMatch(/inbox/i);
   });
 
   it("REQ-CNT-01 A15 the index link's note claims nothing unmeasured", () => {
@@ -817,7 +818,8 @@ describe("pages", () => {
       href: studyHref("making-of"),
     });
     expect(contact.title).toBe("Send a message.");
-    expect(contact.panel.action.href).toBe("/contact");
+    // The form fills the panel, so the chapter holds no link to /contact.
+    expect(contact).not.toHaveProperty("panel");
   });
 
   it("REQ-CNT-01 REQ-ENG-09 A14 the making-of line says the passes come one at a time on the T7 mark, asks for no pick and claims no stirring", () => {

@@ -1,3 +1,4 @@
+import { AnalyticsControl } from "@/components/consent/analytics-control";
 import { PaletteInvite } from "@/components/interface/palette-button";
 import { SoundToggle } from "@/components/sound/sound-toggle";
 import { copyright, site } from "@/content/site";
@@ -23,10 +24,10 @@ type SiteFooterProps = {
 };
 
 // As the preview's footer: the links in the middle, the Sound and Calm pills
-// at the end, and the copyright row with the way into the palette in its
-// middle. P6 adds the Privacy link at the row's end. The links carry the id
-// the bar's Menu links to with scripts off; the controls that need a script
-// are hidden then.
+// at the end with the analytics switch beside them (REQ-PRIV-06), and the
+// copyright row with the way into the palette in its middle and the Privacy
+// link at its end. The links carry the id the bar's Menu links to with
+// scripts off; the controls that need a script are hidden then.
 export function SiteFooter({
   year = new Date().getFullYear(),
 }: SiteFooterProps) {
@@ -56,6 +57,7 @@ export function SiteFooter({
               <SoundToggle variant="footer" />
             </span>
             <CalmToggle variant="words" />
+            <AnalyticsControl />
           </div>
         </div>
         <div
@@ -66,6 +68,13 @@ export function SiteFooter({
         >
           <p>{copyright(year)}</p>
           <PaletteInvite className="justify-self-start sm:justify-self-center" />
+          <TextLink
+            href={site.privacy.href}
+            variant="muted"
+            className="inline-flex min-h-11 items-center justify-self-start sm:col-start-3 sm:justify-self-end"
+          >
+            {site.privacy.label}
+          </TextLink>
         </div>
       </Container>
     </footer>

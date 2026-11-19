@@ -9,6 +9,7 @@ import WorkPage from "@/app/work/page";
 import { StudyTable } from "@/components/study/study-table";
 import { studies, studyHref, studyNumber } from "@/content";
 import { about } from "@/content/about";
+import { contactFormCopy } from "@/content/contact-form";
 import { isMarker } from "@/content/markers";
 import { pages } from "@/content/pages";
 import { services } from "@/content/services";
@@ -482,24 +483,44 @@ describe("/contact", () => {
     );
   });
 
-  it("REQ-CNT-05 the form's place holds its marker in a dashed box, with no fields that could not send", () => {
+  it("REQ-FORM-01 the message form stands in a panel with its own fill, its fields in the static HTML", () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key-stand-in");
     const host = page();
-    // The innermost element holding the marker: the box, not its wrapper.
-    const box = [...host.querySelectorAll("div")]
-      .reverse()
-      .find((node) => node.textContent === pages.contact.form);
+    vi.unstubAllEnvs();
+    const form = host.querySelector("form");
 
-    expect(isMarker(pages.contact.form)).toBe(true);
-    expect(classesOf(box)).toEqual(
-      expect.arrayContaining(["border-dashed", "bg-void"]),
+    expect(form?.getAttribute("aria-label")).toBe(contactFormCopy.name);
+    // A solid fill, so the dots behind never sit under the form's words.
+    expect(classesOf(form?.parentElement)).toEqual(
+      expect.arrayContaining(["bg-surface", "rounded-2xl", "border"]),
     );
-    expect(host.querySelector("form, input, textarea, select")).toBeNull();
+    expect(
+      [...(form?.querySelectorAll("input, textarea") ?? [])].map((field) =>
+        field.getAttribute("name"),
+      ),
+    ).toEqual(["role", "role", "role", "name", "email", "message"]);
   });
 
-  it("REQ-A11Y-02 the static HTML holds no Copy button, so no control waits for script", () => {
+  it("REQ-FORM-01 with no site key the form's place says it is not set up, with no fields that could not send", () => {
     const host = page();
-    expect(host.querySelector("button")).toBeNull();
-    expect(host.querySelector('[role="status"]')?.textContent).toBe("");
+    expect(host.querySelector("form, input, textarea, select")).toBeNull();
+    expect(host.textContent).toContain(
+      contactFormCopy.failures["not-configured"].text,
+    );
+  });
+
+  it("REQ-A11Y-02 the static HTML holds no Copy button, and Send cannot be pressed before script runs", () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key-stand-in");
+    const host = page();
+    vi.unstubAllEnvs();
+    const buttons = [...host.querySelectorAll("button")];
+    expect(buttons.map((button) => button.getAttribute("type"))).toEqual([
+      "submit",
+    ]);
+    expect(buttons[0]).toHaveProperty("disabled", true);
+    for (const status of host.querySelectorAll('[role="status"]')) {
+      expect(status.textContent).toBe("");
+    }
   });
 
   it("REQ-A11Y-05 the dot floor is decoration behind the page's words", () => {

@@ -40,12 +40,14 @@ import {
   FIELD_FOLLOW_MS,
   waitForField,
 } from "./support/tiers";
+import { quietServices } from "./support/quiet";
 
 // Every tab opens the home page with no loader cover: withoutLoader
 // serves each page with its inline script emptied, as a blocked script
 // leaves it. e2e/loader.spec.ts covers the cover (REQ-LOAD-01).
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await quietServices(context);
 });
 
 // The making-of chapter's pass viewer (REQ-ENG-09) at 1280 and 375. Once the

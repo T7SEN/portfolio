@@ -1,22 +1,29 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
-import { pages } from "../src/content/pages";
+import { cardSettled, interceptAnalytics } from "./support/analytics";
+import { FORM, stubTurnstile } from "./support/contact";
 import { withoutLoader } from "./support/loader";
 import { ROUTES } from "./support/routes";
 import { ENGINE_TIMEOUT_MS, waitForFieldShown } from "./support/tiers";
 
 // Every tab opens the home page with no loader cover: withoutLoader
 // serves each page with its inline script emptied, as a blocked script
-// leaves it. e2e/loader.spec.ts covers the cover (REQ-LOAD-01).
+// leaves it. e2e/loader.spec.ts covers the cover (REQ-LOAD-01). From P6 no
+// tab sends anything to the analytics service, the security check's script
+// is a stand-in, and each tab is a first visit, so the analytics card shows.
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await interceptAnalytics(context, { mode: "quiet" });
+  await stubTurnstile(context);
 });
 
 const HERO = heroCopy(STATIC_TIER);
 
 // The two-column layouts sit side by side from this width (Tailwind's lg).
 const TWO_COLUMNS_FROM_PX = 1024;
+// The analytics card sits at the inline end from this width (Tailwind's sm).
+const CARD_AT_END_FROM_PX = 640;
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -35,6 +42,24 @@ type Pair = {
   end: (page: Page) => Locator;
   wide: boolean;
 };
+
+// The message form (P6), the same on the home page and on /contact: its two
+// short fields side by side, and Send at the end of the security check's
+// row [T7SEN, 19 Nov 2026, "B · Compact"].
+const FORM_PAIRS: readonly Pair[] = [
+  {
+    name: "the form's name and email fields",
+    start: (page) => page.locator(`${FORM} [name="name"]`),
+    end: (page) => page.locator(`${FORM} [name="email"]`),
+    wide: true,
+  },
+  {
+    name: "the form's security check and Send",
+    start: (page) => page.locator(`${FORM} [data-turnstile]`),
+    end: (page) => page.locator(`${FORM} button[type="submit"]`),
+    wide: true,
+  },
+];
 
 const PAIRS: Record<string, readonly Pair[]> = {
   "/": [
@@ -64,6 +89,7 @@ const PAIRS: Record<string, readonly Pair[]> = {
       end: (page) => page.locator('[data-stage="contact"]'),
       wide: true,
     },
+    ...FORM_PAIRS,
   ],
   "/work": [
     {
@@ -92,10 +118,10 @@ const PAIRS: Record<string, readonly Pair[]> = {
     {
       name: "the words and the form's place",
       start: (page) => page.locator("#page-heading"),
-      end: (page) =>
-        page.locator("main").getByText(pages.contact.form, { exact: true }),
+      end: (page) => page.locator("main [data-contact-form]"),
       wide: true,
     },
+    ...FORM_PAIRS,
   ],
 };
 
@@ -134,6 +160,13 @@ for (const route of ROUTES) {
       (pair) => !pair.wide || viewport.width >= TWO_COLUMNS_FROM_PX,
     );
     const ltr = await sidesOf(page, pairs);
+    // The analytics card of a first visit, fixed at the inline end from
+    // 640 px (below that it spans the screen, with no side to mirror). On
+    // the home page it gives way to the hero at the top and is unseen.
+    const card = await cardSettled(page);
+    const cardHasSide =
+      viewport.width >= CARD_AT_END_FROM_PX && (await card.isVisible());
+    const cardLtr = cardHasSide ? await boxOf(card) : null;
 
     await page.evaluate(() => {
       document.documentElement.dir = "rtl";
@@ -174,6 +207,19 @@ for (const route of ROUTES) {
       testInfo.annotations.push({ type: "mirror", description: line });
       expect(before.startEnd, line).toBeLessThanOrEqual(before.end + 1);
       expect(after.endEnd, line).toBeLessThanOrEqual(after.start + 1);
+    }
+
+    if (cardLtr !== null) {
+      const cardRtl = await boxOf(card);
+      const line = `${route.path} the analytics card: left to right ${Math.round(cardLtr.x)} to ${Math.round(cardLtr.x + cardLtr.width)}, right to left ${Math.round(cardRtl.x)} to ${Math.round(cardRtl.x + cardRtl.width)} of ${width}`;
+      testInfo.annotations.push({ type: "mirror", description: line });
+      expect(cardLtr.x + cardLtr.width / 2, line).toBeGreaterThan(width / 2);
+      expect(cardRtl.x + cardRtl.width / 2, line).toBeLessThan(width / 2);
+      // The same distance from its edge of the screen either way.
+      expect(
+        Math.abs(cardRtl.x - (width - cardLtr.x - cardLtr.width)),
+        line,
+      ).toBeLessThanOrEqual(1);
     }
 
     if (route.path === "/") {

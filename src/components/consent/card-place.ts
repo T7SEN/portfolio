@@ -1,0 +1,127 @@
+/**
+ * The hero's controls (See the work, Send a message, Skip intro, the Calm
+ * switch). The card never lies over one of them: where it would, it gives
+ * way until the page has scrolled them clear (REQ-NAV-01).
+ */
+export const KEEP_CLEAR = '[data-chapter="hero"] :is(a, button)';
+
+/**
+ * The contact form's last row: the security check and Send. The card never
+ * lies over it [T7SEN, 18 Nov 2026], the same rule as the hero's controls.
+ * Hiding the card while Send was anywhere on the screen, as first built,
+ * left /contact at 1280 by 800 with no notice at all, Send being on the
+ * screen at every scroll there (D-204).
+ */
+export const KEEP_CLEAR_OF_SEND = "[data-contact-send-row]";
+
+/** On the card while it gives way: it is there, but neither seen nor reached. */
+export const GIVE_WAY_ATTRIBUTE = "data-give-way";
+
+/** On the html element while the card shows; globals.css reads both. */
+export const CARD_SHOWN_ATTRIBUTE = "data-consent-card";
+export const CARD_ROOM_PROPERTY = "--consent-card-room";
+
+// The focus ring: 2 px drawn 3 px clear of the element (globals.css), and a
+// little air, so a focused control scrolled clear of the card shows whole.
+const RING_ROOM = 8;
+
+type Box = Pick<DOMRect, "top" | "bottom" | "left" | "right">;
+
+/** Whether two boxes share any area. A box with no area lies over nothing. */
+export function liesOver(card: Box, other: Box): boolean {
+  if (other.right <= other.left || other.bottom <= other.top) return false;
+  if (card.right <= card.left || card.bottom <= card.top) return false;
+  return (
+    card.left < other.right &&
+    other.left < card.right &&
+    card.top < other.bottom &&
+    other.top < card.bottom
+  );
+}
+
+/**
+ * Keeps the card clear of the hero's controls and of the control that holds
+ * focus (WCAG 2.4.11), and clear of the contact form's check and Send. While the card would lie over one of them it carries
+ * GIVE_WAY_ATTRIBUTE; while it shows, the html element carries
+ * CARD_SHOWN_ATTRIBUTE and the room the card takes from the screen's foot,
+ * which the page's scroll padding reads. The padding scrolls a focused
+ * control clear wherever the page has room to scroll; at the page's end it
+ * has none, and there the card gives way to the control instead. Measured on
+ * a resize and on every move of focus, and on every scroll frame only while
+ * there is something to keep clear: a hero, the form's Send row, or a focused control. Returns
+ * the teardown, which leaves no attribute, property or listener behind.
+ */
+export function placeCard(card: HTMLElement): () => void {
+  const doc = card.ownerDocument;
+  const view = doc.defaultView;
+  const html = doc.documentElement;
+  if (view === null) return () => undefined;
+  const win = view;
+
+  const controls = [...doc.querySelectorAll(KEEP_CLEAR)];
+  const sendRows = [...doc.querySelectorAll(KEEP_CLEAR_OF_SEND)];
+  let frame: number | null = null;
+  let watchesScroll = false;
+
+  // What holds focus, when the card could hide it: any element outside the
+  // card, a frame's holder (the security check) and a result the form moves
+  // focus to among them. The page's main is the one exception: it takes
+  // focus from the skip link, spans the screen and shows no ring.
+  const focusedControl = (): HTMLElement | null => {
+    const active = doc.activeElement;
+    if (!(active instanceof win.HTMLElement)) return null;
+    if (active === doc.body || active.tagName === "MAIN") return null;
+    return card.contains(active) ? null : active;
+  };
+
+  const queue = () => {
+    if (frame === null) frame = win.requestAnimationFrame(place);
+  };
+
+  const watchScroll = (on: boolean) => {
+    if (on === watchesScroll) return;
+    watchesScroll = on;
+    if (on) win.addEventListener("scroll", queue, { passive: true });
+    else win.removeEventListener("scroll", queue);
+  };
+
+  function place() {
+    frame = null;
+    const box = card.getBoundingClientRect();
+    const focused = focusedControl();
+    watchScroll(controls.length > 0 || sendRows.length > 0 || focused !== null);
+    const givesWay =
+      (focused !== null && liesOver(box, focused.getBoundingClientRect())) ||
+      [...controls, ...sendRows].some((element) =>
+        liesOver(box, element.getBoundingClientRect()),
+      );
+    card.toggleAttribute(GIVE_WAY_ATTRIBUTE, givesWay);
+    if (givesWay) {
+      html.removeAttribute(CARD_SHOWN_ATTRIBUTE);
+      html.style.removeProperty(CARD_ROOM_PROPERTY);
+      return;
+    }
+    const room = Math.max(0, Math.ceil(win.innerHeight - box.top));
+    html.setAttribute(CARD_SHOWN_ATTRIBUTE, "");
+    html.style.setProperty(CARD_ROOM_PROPERTY, `${room + RING_ROOM}px`);
+  }
+
+  place();
+  win.addEventListener("resize", queue);
+  // A frame later, so the browser has scrolled the newly focused control
+  // into view before it is measured.
+  doc.addEventListener("focusin", queue);
+  doc.addEventListener("focusout", queue);
+
+  return () => {
+    if (frame !== null) win.cancelAnimationFrame(frame);
+    frame = null;
+    win.removeEventListener("resize", queue);
+    doc.removeEventListener("focusin", queue);
+    doc.removeEventListener("focusout", queue);
+    watchScroll(false);
+    card.removeAttribute(GIVE_WAY_ATTRIBUTE);
+    html.removeAttribute(CARD_SHOWN_ATTRIBUTE);
+    html.style.removeProperty(CARD_ROOM_PROPERTY);
+  };
+}

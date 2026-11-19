@@ -16,6 +16,7 @@ import {
 import { useFinePointer } from "@/components/home/use-fine-pointer";
 import { scrollToSection } from "@/components/motion/scroll-to-section";
 import { cx } from "@/components/site/class-names";
+import { consentCopy, consentStateOf } from "@/content/consent";
 import {
   paletteCopy,
   tierChoiceName,
@@ -25,6 +26,7 @@ import {
 import { site } from "@/content/site";
 import type { Text } from "@/content/types";
 import type { EggId } from "@/engine/types";
+import { consentStore } from "@/lib/analytics/consent-store";
 import { calmStore } from "@/lib/calm-store";
 import { requestEgg } from "@/lib/eggs";
 import { isFieldRoute } from "@/lib/field-routes";
@@ -159,10 +161,11 @@ export default function PaletteDialog() {
           }}
           // From 640 px the panel sits as artboard 7 has it, 12% down, on a
           // screen tall enough; on a shorter one it rises to centre its
-          // first page (about 45rem), so Go to, Settings and Actions all
-          // show at 1280 by 800 [T7SEN, 15 Nov 2026: "the palette list is
-          // too long"]; it always ends 1rem above the screen's foot.
-          className="fixed inset-x-2 top-2 z-60 mx-auto flex max-h-[calc(100dvh-1rem)] max-w-160 flex-col overflow-hidden rounded-[10px] border border-edge/60 bg-surface text-text outline-hidden transition-opacity duration-200 ease-out [--palette-top:max(1rem,min(12svh,calc(50svh-22.5rem)))] sm:top-(--palette-top) sm:max-h-[calc(100svh-var(--palette-top)-1rem)] starting:opacity-0"
+          // first page (about 47.75rem with the analytics row), so Go to,
+          // Settings and Actions all show at 1280 by 800 [T7SEN, 15 Nov
+          // 2026: "the palette list is too long"]; it always ends 1rem
+          // above the screen's foot.
+          className="fixed inset-x-2 top-2 z-60 mx-auto flex max-h-[calc(100dvh-1rem)] max-w-160 flex-col overflow-hidden rounded-[10px] border border-edge/60 bg-surface text-text outline-hidden transition-opacity duration-200 ease-out [--palette-top:max(1rem,min(12svh,calc(50svh-23.875rem)))] sm:top-(--palette-top) sm:max-h-[calc(100svh-var(--palette-top)-1rem)] starting:opacity-0"
         >
           <Dialog.Title className="sr-only">{paletteCopy.name}</Dialog.Title>
           <PaletteBody pathname={pathname} onCloseAfterRun={closeAfterRun} />
@@ -214,6 +217,13 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
     tierStore.subscribe,
     tierStore.getSnapshot,
     tierStore.getServerSnapshot,
+  );
+  const consent = consentStateOf(
+    useSyncExternalStore(
+      consentStore.subscribe,
+      consentStore.getSnapshot,
+      consentStore.getServerSnapshot,
+    ),
   );
 
   const [page, setPage] = useState<Page>("root");
@@ -428,6 +438,22 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
         );
         return;
       }
+      case "analytics": {
+        soundStore.tick("select");
+        // Asks for the opposite of what the row shows (REQ-PRIV-06). Under
+        // a do not track signal, or with storage blocked, the visitor's
+        // choice is not the reason analytics are off, so nothing changes
+        // and the palette says why.
+        const before = consentStateOf(consentStore.getSnapshot());
+        if (before === "on") consentStore.optOut();
+        else if (before === "chosen") consentStore.optIn();
+        const after = consentStateOf(consentStore.getSnapshot());
+        // On and off show in the row's value; a reason shows nowhere else.
+        if (after === "on") announce(consentCopy.palette.announce.on);
+        else if (after === "chosen") announce(consentCopy.palette.announce.off);
+        else announce(consentCopy.palette.announce[after], true);
+        return;
+      }
     }
   }
 
@@ -497,12 +523,14 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
     ticks: TICKS_VALUES[sound.ticks],
     tier: tierValue(choice, running),
     calm: calm.calm ? paletteCopy.values.on : paletteCopy.values.off,
+    analytics: consentCopy.palette.values[consent],
   };
   const settingNote: Record<SettingId, Text | null> = {
     background: null,
     ticks: null,
     tier: fallback,
     calm: calm.system ? paletteCopy.calmSystem : null,
+    analytics: null,
   };
   // The waiting note is about the page, not the engine's last report: on a
   // field page the field is on its way, and a page with none (/work) has

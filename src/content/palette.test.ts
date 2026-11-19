@@ -31,11 +31,15 @@ describe("palette copy", () => {
     expect(paletteCopy.close.name).toContain(paletteCopy.close.key);
   });
 
-  it("REQ-NAV-04 the pages are the menu's own pages of this site, GitHub left to the menu", () => {
+  it("REQ-NAV-04 REQ-PRIV-07 the pages are the menu's own pages of this site, GitHub left to the menu, then Privacy, which only the palette lists", () => {
     const menuPages = menuCopy.pages.filter(({ href }) => href.startsWith("/"));
+    expect(paletteCopy.pages.at(-1)).toEqual(site.privacy);
+    expect(menuCopy.pages).not.toContainEqual(site.privacy);
     expect(
-      [...paletteCopy.pages].sort((a, b) => a.href.localeCompare(b.href)),
-    ).toEqual([...menuPages].sort((a, b) => a.href.localeCompare(b.href)));
+      paletteCopy.pages
+        .slice(0, -1)
+        .toSorted((a, b) => a.href.localeCompare(b.href)),
+    ).toEqual(menuPages.toSorted((a, b) => a.href.localeCompare(b.href)));
   });
 
   it("REQ-NAV-04 the CV request is an email to the public address with its subject filled in", () => {

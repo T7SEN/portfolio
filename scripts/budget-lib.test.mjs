@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,12 +11,17 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  ANALYTICS_LIBRARIES,
   DEFERRED_LIBRARIES,
   ENGINE_ENTRY,
   ENGINE_MARKER,
   FIRST_LOAD_LIMIT_BYTES,
+  FORM_LIBRARIES,
+  FORM_ROUTES,
   MOTION_LIBRARIES,
   OVERLAY_LIBRARIES,
+  POSTHOG,
+  SECRET_NAMES,
   SKY_CATALOGUE,
   SOUND,
   SOUND_FILE_LIMIT_BYTES,
@@ -23,19 +29,27 @@ import {
   chunkFiles,
   engineChunkBytes,
   findDeferredLibraries,
+  findSecretNames,
+  firstLoadBreaches,
   firstLoadScripts,
   gzipBytes,
   htmlPathFor,
   missingDeferred,
   pageRoutes,
   payloadFailures,
+  secretNameFailures,
   soundCheck,
   soundFileCheck,
   SOUND_FILES_DIR,
   soundFilesNamed,
+  prerenderedFiles,
   staticFilePath,
+  staticFiles,
+  TURNSTILE_LOADER,
+  TURNSTILE_SIGNATURE,
   unprerenderedPages,
 } from "./budget-lib.mjs";
+import { exampleNames } from "./env-lib.mjs";
 
 const read = (path) => readFileSync(`node_modules/${path}`, "utf8");
 
@@ -85,6 +99,8 @@ describe("deferred library signatures", () => {
     ["gsap/SplitText.js", "SplitText"],
     ["lenis/dist/lenis.mjs", "Lenis"],
     ["posthog-js/dist/module.js", "PostHog"],
+    ["posthog-js/dist/module.no-external.js", "PostHog"],
+    ["posthog-js/dist/posthog-recorder.js", "PostHog"],
     ["@radix-ui/react-dialog/dist/index.mjs", "Radix Dialog"],
     ["cmdk/dist/index.mjs", "cmdk"],
   ])("REQ-PERF-04 finds %s as %s", (path, name) => {
@@ -202,6 +218,265 @@ describe("libraries loaded on a dialog's first open", () => {
     expect(missingDeferred(chunksWithout("cmdk"), OVERLAY_LIBRARIES)).toEqual([
       "cmdk",
     ]);
+  });
+});
+
+describe("analytics loaded after first content", () => {
+  const LOADER = "src/lib/analytics/load-analytics.ts";
+
+  it("REQ-PRIV-02 names the library the analytics loader imports, found in each entry it takes and missed when its chunk is gone", () => {
+    const loader = readFileSync(LOADER, "utf8");
+    const entries = [
+      "posthog-js/dist/module.no-external",
+      "posthog-js/dist/posthog-recorder",
+    ];
+    for (const entry of entries) {
+      expect(loader).toContain(`import("${entry}")`);
+      // Each entry alone is detected, so a build that splits them still
+      // counts both.
+      expect(findDeferredLibraries(read(`${entry}.js`))).toEqual([POSTHOG]);
+    }
+    expect(ANALYTICS_LIBRARIES).toEqual([POSTHOG]);
+    expect(DEFERRED_LIBRARIES.map(({ name }) => name)).toContain(POSTHOG);
+    expect(
+      missingDeferred([{ libraries: [POSTHOG] }], ANALYTICS_LIBRARIES),
+    ).toEqual([]);
+    expect(
+      missingDeferred([{ libraries: ["GSAP"] }], ANALYTICS_LIBRARIES),
+    ).toEqual([POSTHOG]);
+  });
+
+  it("REQ-PRIV-02 finds PostHog by the names it writes, which survive minification", () => {
+    expect(
+      findDeferredLibraries('t.getElementById("__POSTHOG_TOOLBAR__")'),
+    ).toEqual([POSTHOG]);
+    expect(
+      findDeferredLibraries(
+        "e.__PosthogExtensions__=e.__PosthogExtensions__||{}",
+      ),
+    ).toEqual([POSTHOG]);
+  });
+
+  it("REQ-PRIV-02 does not take the analytics code every page loads for the library", () => {
+    // The loader holds the package's name in its import specifiers, which a
+    // build replaces with chunk numbers, so the name is not a signature.
+    for (const path of [
+      LOADER,
+      "src/lib/analytics/consent-store.ts",
+      "src/lib/analytics/engine-events.ts",
+      "src/lib/analytics/public-env.ts",
+      "src/lib/analytics/browser-family.ts",
+      "src/content/consent.ts",
+      "src/content/privacy.ts",
+      "src/lib/security-headers.ts",
+    ]) {
+      expect(findDeferredLibraries(readFileSync(path, "utf8")), path).toEqual(
+        [],
+      );
+    }
+  });
+});
+
+describe("Turnstile's script", () => {
+  it("REQ-FORM-02 REQ-PERF-04 finds the code that adds Turnstile's script, however it writes the host", () => {
+    expect(TURNSTILE_SIGNATURE).toBe("/turnstile/v0/api.js");
+    expect(
+      findDeferredLibraries(
+        'n.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",n.async=!0',
+      ),
+    ).toEqual([TURNSTILE_LOADER]);
+    expect(
+      findDeferredLibraries("n.src=`${o}/turnstile/v0/api.js?render=explicit`"),
+    ).toEqual([TURNSTILE_LOADER]);
+    expect(FORM_LIBRARIES).toEqual([TURNSTILE_LOADER]);
+    expect(DEFERRED_LIBRARIES.map(({ name }) => name)).toContain(
+      TURNSTILE_LOADER,
+    );
+    expect(missingDeferred([{ libraries: [POSTHOG] }], FORM_LIBRARIES)).toEqual(
+      [TURNSTILE_LOADER],
+    );
+  });
+
+  it("REQ-FORM-02 REQ-PERF-04 does not take the policy's host, the server's check or the form's words for the loader", () => {
+    expect(
+      findDeferredLibraries(
+        "\"script-src 'self' https://challenges.cloudflare.com\"",
+      ),
+    ).toEqual([]);
+    for (const path of [
+      "src/lib/security-headers.ts",
+      "src/lib/contact/turnstile.ts",
+      "src/lib/contact/contact-shape.ts",
+      "src/content/contact-form.ts",
+      "src/content/privacy.ts",
+    ]) {
+      expect(findDeferredLibraries(readFileSync(path, "utf8")), path).toEqual(
+        [],
+      );
+    }
+  });
+
+  it("REQ-FORM-02 REQ-PERF-04 allows the form's loader in the first load of the form's two routes and of no other", () => {
+    expect(FORM_ROUTES).toEqual(["/", "/contact"]);
+    for (const route of FORM_ROUTES) {
+      expect(firstLoadBreaches(route, [TURNSTILE_LOADER])).toEqual([]);
+      // Every other library still fails there.
+      expect(
+        firstLoadBreaches(route, [POSTHOG, TURNSTILE_LOADER, "three.js"]),
+      ).toEqual([POSTHOG, "three.js"]);
+    }
+    for (const route of ["/about", "/privacy", "/work", "/work/making-of"]) {
+      expect(firstLoadBreaches(route, [TURNSTILE_LOADER])).toEqual([
+        TURNSTILE_LOADER,
+      ]);
+    }
+    expect(firstLoadBreaches("/", [])).toEqual([]);
+    // The two pages that render the form are those two routes.
+    for (const page of [
+      "src/components/home/contact-section.tsx",
+      "src/app/contact/page.tsx",
+    ]) {
+      expect(readFileSync(page, "utf8"), page).toContain("<ContactForm");
+    }
+  });
+
+  // The form's loader is written in the same phase; from then on its source
+  // must hold the signature, or the route check would find nothing.
+  const LOADER = "src/components/contact/load-turnstile.ts";
+  it.skipIf(!existsSync(LOADER))(
+    "REQ-FORM-02 REQ-PERF-04 finds the loader in the form's own source",
+    () => {
+      expect(findDeferredLibraries(readFileSync(LOADER, "utf8"))).toEqual([
+        TURNSTILE_LOADER,
+      ]);
+    },
+  );
+});
+
+describe("secret names in client files", () => {
+  it("REQ-FORM-01 REQ-SEC-01 lists every server-only name of .env.example and no public one", () => {
+    const names = exampleNames(readFileSync(".env.example", "utf8"));
+    expect(SECRET_NAMES).toEqual(
+      names.filter((name) => !name.startsWith("NEXT_PUBLIC_")),
+    );
+    expect(SECRET_NAMES).toEqual([
+      "RESEND_API_KEY",
+      "TURNSTILE_SECRET_KEY",
+      "CONTACT_TO_EMAIL",
+      "CONTACT_FROM_EMAIL",
+    ]);
+  });
+
+  it("REQ-FORM-01 finds each name in minified code, as a string or a property, in text or bytes", () => {
+    expect(findSecretNames('let t=process.env.RESEND_API_KEY??""')).toEqual([
+      "RESEND_API_KEY",
+    ]);
+    expect(
+      findSecretNames(
+        'e.s(["CONTACT_ENV_NAMES",0,["RESEND_API_KEY","TURNSTILE_SECRET_KEY","CONTACT_TO_EMAIL","CONTACT_FROM_EMAIL","NEXT_PUBLIC_TURNSTILE_SITE_KEY"]])',
+      ),
+    ).toEqual(SECRET_NAMES);
+    expect(
+      findSecretNames(
+        Buffer.from("a.TURNSTILE_SECRET_KEY,a.CONTACT_FROM_EMAIL"),
+      ),
+    ).toEqual(["TURNSTILE_SECRET_KEY", "CONTACT_FROM_EMAIL"]);
+  });
+
+  it("REQ-FORM-01 finds none in the public names or in the code the form shares with the handler", () => {
+    expect(
+      findSecretNames(
+        "process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,process.env.NEXT_PUBLIC_POSTHOG_KEY,process.env.NEXT_PUBLIC_POSTHOG_HOST",
+      ),
+    ).toEqual([]);
+    for (const path of [
+      "src/lib/contact/contact-shape.ts",
+      "src/content/contact-form.ts",
+      "src/content/privacy.ts",
+      "src/lib/analytics/public-env.ts",
+    ]) {
+      expect(findSecretNames(readFileSync(path, "utf8")), path).toEqual([]);
+    }
+  });
+
+  it("REQ-FORM-01 finds them in the server's env module, which must never be bundled for the browser", () => {
+    expect(findSecretNames(readFileSync("src/lib/env.ts", "utf8"))).toEqual(
+      SECRET_NAMES,
+    );
+  });
+
+  it("REQ-FORM-01 fails once for each client file that holds a name, and when there was nothing to scan", () => {
+    expect(
+      secretNameFailures([
+        { path: "chunks/a.js", names: [] },
+        { path: "chunks/b.js", names: ["RESEND_API_KEY"] },
+        {
+          path: "chunks/c.js",
+          names: ["CONTACT_TO_EMAIL", "CONTACT_FROM_EMAIL"],
+        },
+      ]),
+    ).toEqual([
+      "client file chunks/b.js holds the secret name RESEND_API_KEY",
+      "client file chunks/c.js holds the secret names CONTACT_TO_EMAIL, CONTACT_FROM_EMAIL",
+    ]);
+    expect(secretNameFailures([{ path: "chunks/a.js", names: [] }])).toEqual(
+      [],
+    );
+    expect(secretNameFailures([])).toEqual([
+      "no client file was found to scan for secret names",
+    ]);
+  });
+
+  it("REQ-FORM-01 scans every file a browser can download, whatever its type or depth", () => {
+    const dir = mkdtempSync(join(tmpdir(), "static-"));
+    try {
+      mkdirSync(join(dir, "chunks", "deeper"), { recursive: true });
+      mkdirSync(join(dir, "media"));
+      writeFileSync(join(dir, "chunks", "a.js"), "");
+      writeFileSync(join(dir, "chunks", "a.js.map"), "");
+      writeFileSync(join(dir, "chunks", "deeper", "b.css"), "");
+      writeFileSync(join(dir, "media", "font.woff2"), "");
+      writeFileSync(join(dir, "manifest.json"), "");
+      const found = staticFiles(dir)
+        .map((path) => relative(dir, path).split(sep).join("/"))
+        .sort();
+      expect(found).toEqual([
+        "chunks/a.js",
+        "chunks/a.js.map",
+        "chunks/deeper/b.css",
+        "manifest.json",
+        "media/font.woff2",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("REQ-FORM-01 also scans the prerendered pages and payloads the server sends, and not its code", () => {
+    const dir = mkdtempSync(join(tmpdir(), "server-app-"));
+    try {
+      mkdirSync(join(dir, "index.segments"));
+      mkdirSync(join(dir, "work"));
+      writeFileSync(join(dir, "index.html"), "");
+      writeFileSync(join(dir, "index.rsc"), "");
+      writeFileSync(join(dir, "index.meta"), "");
+      writeFileSync(join(dir, "index.segments", "__PAGE__.segment.rsc"), "");
+      writeFileSync(join(dir, "icon.svg.body"), "");
+      writeFileSync(join(dir, "page.js"), "");
+      writeFileSync(join(dir, "work", "coup-online.html"), "");
+      const found = prerenderedFiles(dir)
+        .map((path) => relative(dir, path).split(sep).join("/"))
+        .sort();
+      expect(found).toEqual([
+        "icon.svg.body",
+        "index.html",
+        "index.rsc",
+        "index.segments/__PAGE__.segment.rsc",
+        "work/coup-online.html",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

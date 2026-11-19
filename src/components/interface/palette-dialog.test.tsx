@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { studies } from "@/content";
+import { consentCopy } from "@/content/consent";
 import { paletteCopy } from "@/content/palette";
 import { site } from "@/content/site";
 import type { CalmSnapshot } from "@/lib/calm-store";
@@ -45,6 +46,13 @@ const fakes = vi.hoisted(() => {
       status: "off",
       ticks: "off",
     }),
+    consent: store<{
+      analytics: "on" | "off";
+      reason: null | "chosen" | "dnt" | "storage";
+      cardSeen: boolean;
+    }>({ analytics: "on", reason: null, cardSeen: true }),
+    optOut: vi.fn<() => void>(),
+    optIn: vi.fn<() => void>(),
     ticks: [] as string[],
     toggleBackground: vi.fn<() => void>(),
     toggleTicks: vi.fn<() => void>(),
@@ -78,6 +86,20 @@ vi.mock("@/lib/sound-store", () => ({
     toggleBackground: fakes.toggleBackground,
     toggleTicks: fakes.toggleTicks,
     tick: (kind: string) => fakes.ticks.push(kind),
+  },
+}));
+
+vi.mock("@/lib/analytics/consent-store", () => ({
+  consentStore: {
+    subscribe: fakes.consent.subscribe,
+    getSnapshot: fakes.consent.get,
+    getServerSnapshot: () => ({
+      analytics: "on",
+      reason: null,
+      cardSeen: true,
+    }),
+    optOut: fakes.optOut,
+    optIn: fakes.optIn,
   },
 }));
 
@@ -245,6 +267,9 @@ beforeEach(() => {
   fakes.route.pathname = "/";
   fakes.calm.set({ calm: false, system: false, chosen: false });
   fakes.sound.set({ status: "off", ticks: "off" });
+  fakes.consent.set({ analytics: "on", reason: null, cardSeen: true });
+  fakes.optOut.mockReset();
+  fakes.optIn.mockReset();
   fakes.ticks.length = 0;
   fakes.push.mockReset();
   fakes.toggleBackground.mockReset();
@@ -338,6 +363,7 @@ describe("PaletteDialog", () => {
       "Interface sounds",
       "Quality tier",
       "Calm mode",
+      "Analytics",
       "Copy email address",
       "Ask for my CV",
     ]);
@@ -352,6 +378,7 @@ describe("PaletteDialog", () => {
       `Copy email address, ${site.email}`,
     );
     expect(spoken(option("Calm mode"))).toBe("Calm mode, Off");
+    expect(spoken(option("Analytics"))).toBe("Analytics, On");
     expect(active?.textContent).toContain("Enter");
     expect(dialog()?.textContent).toContain("↑ ↓ move · Enter run · Esc close");
     expect(dialog()?.textContent).toContain("Some commands are hidden");
@@ -868,6 +895,83 @@ describe("PaletteDialog", () => {
       "mailto:hello@t7sen.com?subject=CV%20request",
     );
     expect(overlayStore.getSnapshot()).toBeNull();
+  });
+
+  it("REQ-PRIV-06 REQ-PRIV-01 the analytics action turns analytics off and on again; the row shows the press on offer and the state, and the palette stays open and says the result", async () => {
+    fakes.optOut.mockImplementation(() =>
+      fakes.consent.set({ analytics: "off", reason: "chosen", cardSeen: true }),
+    );
+    fakes.optIn.mockImplementation(() =>
+      fakes.consent.set({ analytics: "on", reason: null, cardSeen: true }),
+    );
+    await render();
+    await openPalette();
+    await run("Analytics");
+
+    expect(fakes.optOut).toHaveBeenCalledTimes(1);
+    expect(dialog()).not.toBeNull();
+    expect(spoken(option("Analytics"))).toBe("Analytics, Off");
+    expect(status()).toBe("Analytics off");
+    // The row's value shows the same, so the words are not on screen twice.
+    expect(statusShown()).toBe(false);
+    expect(fakes.ticks.slice(-1)).toEqual(["select"]);
+    // The same row stays active under its new words.
+    expect(activeLabel()).toBe("Analytics");
+
+    await press("Enter");
+    expect(fakes.optIn).toHaveBeenCalledTimes(1);
+    expect(spoken(option("Analytics"))).toBe("Analytics, On");
+    expect(status()).toBe("Analytics on");
+  });
+
+  it.each([
+    ["dnt", consentCopy.palette.values.dnt, consentCopy.palette.announce.dnt],
+    [
+      "storage",
+      consentCopy.palette.values.storage,
+      consentCopy.palette.announce.storage,
+    ],
+  ] as const)(
+    "REQ-PRIV-06 rule A11 with analytics off by %s the action changes nothing and the palette says why on screen",
+    async (reason, value, words) => {
+      fakes.consent.set({ analytics: "off", reason, cardSeen: true });
+      await render();
+      await openPalette();
+
+      expect(spoken(option("Analytics"))).toBe(`Analytics, ${value}`);
+      await run("Analytics");
+
+      expect(fakes.optIn).not.toHaveBeenCalled();
+      expect(fakes.optOut).not.toHaveBeenCalled();
+      expect(status()).toBe(words);
+      expect(statusShown()).toBe(true);
+    },
+  );
+
+  it("REQ-PRIV-06 a choice made in the footer or another tab while the palette is open shows in the row", async () => {
+    await render();
+    await openPalette();
+    await act(async () => {
+      fakes.consent.set({ analytics: "off", reason: "chosen", cardSeen: true });
+    });
+
+    expect(spoken(option("Analytics"))).toBe("Analytics, Off");
+  });
+
+  it("REQ-PRIV-06 an opt-out that could not be kept says so on screen, never a plain off", async () => {
+    fakes.optOut.mockImplementation(() =>
+      fakes.consent.set({
+        analytics: "off",
+        reason: "storage",
+        cardSeen: true,
+      }),
+    );
+    await render();
+    await openPalette();
+    await run("Analytics");
+
+    expect(status()).toBe(consentCopy.palette.announce.storage);
+    expect(statusShown()).toBe(true);
   });
 
   it("REQ-NAV-04 every open starts afresh: the first page, an empty search, the first row", async () => {

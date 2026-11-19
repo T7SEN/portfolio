@@ -29,6 +29,7 @@ describe("palette commands", () => {
       "About",
       "Contact",
       "v1 archive",
+      "Privacy",
     ]);
     expect(
       GO_ROWS.slice(0, studies.length).map(({ target }) => target),
@@ -48,11 +49,41 @@ describe("palette commands", () => {
       "Interface sounds",
       "Quality tier",
       "Calm mode",
+      // In Settings beside Calm mode [T7SEN, 19 Nov 2026, "B · A setting"].
+      "Analytics",
     ]);
     expect(labels(ACTION_ROWS)).toEqual([
       "Copy email address",
       "Ask for my CV",
     ]);
+  });
+
+  it("REQ-PRIV-06 the analytics setting is found by its name, by turning it off or on, and by privacy, tracking, opt out and replays", () => {
+    const found = (search: string) =>
+      [...GO_ROWS, ...SETTING_ROWS, ...ACTION_ROWS]
+        .filter((row) => matchesSearch(row, search))
+        .map(({ value }) => value);
+
+    const privacyPage = GO_ROWS.find(
+      ({ target }) => target.kind === "page" && target.href === "/privacy",
+    )?.value;
+    expect(privacyPage).toBeDefined();
+    // Enter takes the first row found, so these find the setting alone.
+    for (const search of [
+      "analytics",
+      "turn analytics off",
+      "Turn analytics on",
+      "tracking",
+      "opt out",
+      "replays",
+      "posthog",
+    ]) {
+      expect(found(search), search).toEqual(["setting:analytics"]);
+    }
+    // "privacy" finds the page first (Go to comes before Actions), then the
+    // action [T7SEN, 18 Nov 2026].
+    expect(found("privacy")).toEqual([privacyPage, "setting:analytics"]);
+    expect(found("cookies")).toEqual([privacyPage]);
   });
 
   it("REQ-NAV-04 REQ-SND-01 a search for sound or mute finds both sound rows, and each is found by what it plays", () => {

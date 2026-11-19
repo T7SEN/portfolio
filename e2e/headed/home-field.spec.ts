@@ -15,12 +15,14 @@ import {
 import { goThroughMenu, MENU_WORK } from "../support/interface";
 import { withoutLoader } from "../support/loader";
 import { afterTwoFrames, frameRateEvents } from "../support/tiers";
+import { quietServices } from "../support/quiet";
 
 // Every tab opens the home page with no loader cover: withoutLoader
 // serves each page with its inline script emptied, as a blocked script
 // leaves it. e2e/headed/loader.spec.ts covers the cover (REQ-LOAD-01).
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await quietServices(context);
 });
 
 // The home page of the production build, headed, on this machine's GPU: the

@@ -3,6 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { fullStudies, studies, studyHref, studyNumber } from "../src/content";
 import { studyPage } from "../src/content/pages";
 import { SHORT_STUDIES } from "./support/routes";
+import { quietServices } from "./support/quiet";
+
+// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 // The study pages in a real browser (REQ-CNT-03, REQ-CNT-04): the seven
 // parts in order, the facts row, the list of parts with the one being read,

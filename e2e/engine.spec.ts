@@ -34,6 +34,7 @@ import {
   waitForField,
   withoutAnyGpu,
 } from "./support/tiers";
+import { quietServices } from "./support/quiet";
 
 // The engine behind the home page of the production build, headless. Many
 // workers share one GPU here, so nothing in this file asserts a frame rate;
@@ -45,6 +46,7 @@ test.describe.configure({ timeout: 120_000 });
 // leaves it. e2e/loader.spec.ts covers the cover (REQ-LOAD-01).
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await quietServices(context);
 });
 
 const HERO = heroCopy(STATIC_TIER);
@@ -238,12 +240,9 @@ async function expectHomeContent(page: Page) {
   for (const text of [services.also, services.hiring]) {
     await expect(contact.getByText(text, { exact: true })).toBeVisible();
   }
-  await expect(
-    contact.getByRole("link", {
-      name: home.contact.panel.action.label,
-      exact: true,
-    }),
-  ).toBeVisible();
+  // The message form fills the panel: the form itself, or its one line
+  // where the build holds no site key.
+  await expect(contact.locator("[data-contact-form]")).toBeVisible();
 }
 
 async function setDocumentHidden(page: Page, hidden: boolean) {
@@ -721,10 +720,11 @@ test("REQ-A11Y-03 with reduced motion the field draws the hero's dot and the con
 
   // The field alone, at full strength: the page text, the veil and its
   // plates would hide whether anything was drawn. Hidden, the text keeps its
-  // layout, so the page still scrolls through the chapters.
+  // layout, so the page still scrolls through the chapters. The analytics
+  // card of a first visit stands outside all three, fixed over the field.
   await page.addStyleTag({
     content:
-      "header, main, footer, [data-part='veil-plates'] { visibility: hidden !important; }",
+      "header, main, footer, [data-part='veil-plates'], [data-part='consent-card'] { visibility: hidden !important; }",
   });
   await page
     .locator(FIELD)

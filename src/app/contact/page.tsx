@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
+import { ContactForm } from "@/components/contact/contact-form";
+import { FORM_PANEL_PADDING } from "@/components/contact/form-panel";
 import { CopyAddress } from "@/components/pages/copy-address";
 import { DotFloor, PageTitle } from "@/components/pages";
-import { Container, DashedBox, Panel } from "@/components/site";
+import { Container, Panel } from "@/components/site";
 import { pages } from "@/content/pages";
 
 export const metadata: Metadata = {
@@ -10,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 // The address is shown with a Copy button [T7SEN, 11 Nov 2026]. The message
-// form takes the end column at P6; until then its place holds the marker,
-// with no fields that could not send.
+// form takes the end column, in a panel with its own fill, so the dots
+// behind never sit under its words.
 export default function ContactPage() {
   const { address, hiring } = pages.contact;
 
@@ -39,12 +41,9 @@ export default function ContactPage() {
             </p>
           </Panel>
         </div>
-        <div className="flex min-h-40">
-          {/* A solid fill, so the dots behind never sit under its words. */}
-          <DashedBox className="flex-1 justify-center bg-void py-6 text-center">
-            {pages.contact.form}
-          </DashedBox>
-        </div>
+        <Panel padding="none" className={`self-start ${FORM_PANEL_PADDING}`}>
+          <ContactForm withHeading />
+        </Panel>
       </Container>
     </div>
   );

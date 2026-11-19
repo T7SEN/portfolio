@@ -64,6 +64,7 @@ import {
   waitForField,
   waitForFieldShown,
 } from "./support/tiers";
+import { quietServices } from "./support/quiet";
 
 // The home page's scroll story in the gate, headless, at 1280 and 375 px.
 // Frame rates, the shapes the field forms and stirring are measured headed
@@ -77,6 +78,7 @@ test.describe.configure({ timeout: 120_000 });
 // leaves it. e2e/loader.spec.ts covers the cover (REQ-LOAD-01).
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
+  await quietServices(context);
 });
 
 const HERO = heroCopy(STATIC_TIER);

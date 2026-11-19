@@ -73,6 +73,17 @@
     outline-offset: 3px;
   }
 
+  /* While the analytics card shows (components/consent/card-place.ts), a
+     focused element scrolled into view stops clear of it, by the room the
+     card takes from the screen's foot, so the card never hides what has
+     focus (WCAG 2.4.11). The card measures that room; the fallback is the
+     pill's, about 46 px tall and 16 px off the foot, with the focus ring's
+     room (D-201). The bar needs none: it scrolls with the page,
+     so it is never over anything. */
+  html[data-consent-card] {
+    scroll-padding-block-end: var(--consent-card-room, 4.5rem);
+  }
+
   /* A dialog asked for whose code is still on its way (overlays.tsx): the
      pointer says the page is busy until it opens or is closed. */
   html[data-overlay-loading],

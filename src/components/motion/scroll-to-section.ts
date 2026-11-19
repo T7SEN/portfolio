@@ -34,6 +34,26 @@ export type SectionScrollerOptions = {
   calm?: Pick<CalmStore, "getSnapshot" | "subscribe">;
 };
 
+/**
+ * How often a browser glide is aimed again after something other than the
+ * visitor stopped it short, and how far from its place still counts as
+ * landed, in CSS px.
+ */
+export const GLIDE_RETRIES = 3;
+export const GLIDE_LANDED_PX = 4;
+
+/**
+ * The watch also looks every GLIDE_CHECK_MS for a page that has stopped
+ * short: a glide cut before it moved fires no scrollend. Two looks in a row
+ * at the same place count as stopped. It ends after GLIDE_WATCH_MS.
+ */
+export const GLIDE_CHECK_MS = 250;
+export const GLIDE_WATCH_MS = 6_000;
+
+// The visitor's own moves: any of them ends the watch, so a glide is never
+// aimed again over a scroll the visitor made.
+const VISITOR_INPUTS = ["wheel", "touchstart", "pointerdown", "keydown"];
+
 export function createSectionScroller({
   doc = () => (typeof document === "undefined" ? undefined : document),
   overlay = overlayStore,
@@ -44,6 +64,81 @@ export function createSectionScroller({
   // close gives way to a later call.
   let latest = 0;
   let stopWaiting: (() => void) | null = null;
+  let stopWatching: (() => void) | null = null;
+
+  // Where block "start" puts the target's top: its own scroll margin and
+  // the page's scroll padding.
+  function restingTop(page: Document, target: HTMLElement): number {
+    const view = page.defaultView;
+    if (view === null) return 0;
+    const margin = parseFloat(view.getComputedStyle(target).scrollMarginTop);
+    const padding = parseFloat(
+      view.getComputedStyle(page.documentElement).scrollPaddingTop,
+    );
+    return (
+      (Number.isFinite(margin) ? margin : 0) +
+      (Number.isFinite(padding) ? padding : 0)
+    );
+  }
+
+  // The browser's smooth scroll ends where any other scroll write cuts it,
+  // such as the scroll story's first measurement as it starts, which puts
+  // the page back where it stood (ScrollTrigger.refresh). Without this a
+  // skip link pressed in that moment leaves the page near the top. A glide
+  // that ends short of its target is aimed again, up to GLIDE_RETRIES times,
+  // until the visitor moves, a newer call comes, the page can go no further
+  // or GLIDE_WATCH_MS pass. Its end is heard at scrollend, and also seen by
+  // looking every GLIDE_CHECK_MS, since a glide cut before it moved fires no
+  // scrollend, and a browser without scrollend has only the looks (D-197).
+  function watchGlide(page: Document, name: string, ticket: number) {
+    stopWatching?.();
+    const view = page.defaultView;
+    if (view === null) return;
+    let left = GLIDE_RETRIES;
+    let lastY = view.scrollY;
+    let stillLooks = 0;
+    let looks = 0;
+    const hasScrollEnd = "onscrollend" in view;
+
+    const stop = () => {
+      for (const type of VISITOR_INPUTS) {
+        view.removeEventListener(type, stop, true);
+      }
+      if (hasScrollEnd) view.removeEventListener("scrollend", check);
+      view.clearInterval(timer);
+      if (stopWatching === stop) stopWatching = null;
+    };
+
+    const check = () => {
+      const target = page.getElementById(name);
+      if (ticket !== latest || target === null) return stop();
+      const off = target.getBoundingClientRect().top - restingTop(page, target);
+      const root = page.scrollingElement ?? page.documentElement;
+      const atEnd =
+        off > 0 && view.scrollY + view.innerHeight >= root.scrollHeight - 1;
+      if (Math.abs(off) <= GLIDE_LANDED_PX || atEnd || left <= 0) {
+        return stop();
+      }
+      left -= 1;
+      stillLooks = 0;
+      run(page, name, ticket, true);
+    };
+
+    const timer = view.setInterval(() => {
+      looks += 1;
+      if (looks * GLIDE_CHECK_MS >= GLIDE_WATCH_MS) return stop();
+      const y = view.scrollY;
+      stillLooks = y === lastY ? stillLooks + 1 : 0;
+      lastY = y;
+      if (stillLooks >= 2) check();
+    }, GLIDE_CHECK_MS);
+
+    for (const type of VISITOR_INPUTS) {
+      view.addEventListener(type, stop, { capture: true, passive: true });
+    }
+    if (hasScrollEnd) view.addEventListener("scrollend", check);
+    stopWatching = stop;
+  }
 
   function isCalm(): boolean {
     // The calm store refreshes the OS setting for its first subscriber, so
@@ -54,12 +149,14 @@ export function createSectionScroller({
     return on;
   }
 
-  function run(page: Document, id: string, ticket: number) {
+  function run(page: Document, id: string, ticket: number, again = false) {
     if (ticket !== latest) return;
     const target = page.getElementById(id);
     if (target === null) return;
     const view = page.defaultView;
     if (glide !== null) {
+      // Lenis keeps its own target through a refresh; no watch needed.
+      if (!again) stopWatching?.();
       view?.dispatchEvent(new Event(SECTION_GLIDE_EVENT));
       glide(target);
       return;
@@ -70,6 +167,10 @@ export function createSectionScroller({
       block: "start",
       behavior: calm ? "instant" : "smooth",
     });
+    if (!again) {
+      if (calm) stopWatching?.();
+      else watchGlide(page, id, ticket);
+    }
   }
 
   return {

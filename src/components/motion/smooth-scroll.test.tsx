@@ -8,6 +8,10 @@ import { wheelSteps } from "@/lib/wheel-steps";
 
 import {
   createSectionScroller,
+  GLIDE_CHECK_MS,
+  GLIDE_LANDED_PX,
+  GLIDE_RETRIES,
+  GLIDE_WATCH_MS,
   SECTION_GLIDE_EVENT,
   scrollToSection,
   type SectionGlide,
@@ -1056,6 +1060,167 @@ describe("scroll to a section", () => {
     overlay.close();
     await Promise.resolve();
     expect(work.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  describe("a browser glide cut short", () => {
+    // jsdom has no scrollend and lays nothing out: the window says it has
+    // one, and the page is long enough that the glide is not at its end.
+    beforeEach(() => {
+      Object.defineProperty(window, "onscrollend", {
+        value: null,
+        configurable: true,
+        writable: true,
+      });
+      for (const root of [document.documentElement, document.body]) {
+        Object.defineProperty(root, "scrollHeight", {
+          value: 10_000,
+          configurable: true,
+        });
+      }
+      // Every scroller made in this file shares the one window, so a watch
+      // an earlier test left open would answer this test's scrollend. A
+      // visitor's press ends every watch.
+      window.dispatchEvent(new Event("pointerdown"));
+    });
+    afterEach(() => {
+      window.dispatchEvent(new Event("pointerdown"));
+      Reflect.deleteProperty(window, "onscrollend");
+      Reflect.deleteProperty(document.documentElement, "scrollHeight");
+      Reflect.deleteProperty(document.body, "scrollHeight");
+    });
+
+    function placed(work: HTMLElement, top: () => number) {
+      work.getBoundingClientRect = () => ({ top: top() }) as DOMRect;
+    }
+    const scrollEnd = () => window.dispatchEvent(new Event("scrollend"));
+
+    it("REQ-NAV-01 REQ-SCR-02 is aimed again at each scrollend short of its part, up to GLIDE_RETRIES times, and left once it lands", () => {
+      const { scroller, work } = setUp();
+      let top = 600;
+      placed(work, () => top);
+      scroller.scrollToSection("work");
+      expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+
+      // Cut short near the top, as the scroll story's first refresh does.
+      scrollEnd();
+      expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(work.scrollIntoView).toHaveBeenLastCalledWith({
+        block: "start",
+        behavior: "smooth",
+      });
+
+      top = GLIDE_LANDED_PX;
+      scrollEnd();
+      top = 600;
+      scrollEnd();
+      expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
+    });
+
+    it("REQ-NAV-01 gives up after GLIDE_RETRIES, and says each glide on the window so the making-of's slide lets it pass", () => {
+      const heard = vi.fn();
+      window.addEventListener(SECTION_GLIDE_EVENT, heard);
+      try {
+        const { scroller, work } = setUp();
+        placed(work, () => 600);
+        scroller.scrollToSection("work");
+        for (let i = 0; i < GLIDE_RETRIES + 2; i += 1) scrollEnd();
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(1 + GLIDE_RETRIES);
+        expect(heard).toHaveBeenCalledTimes(1 + GLIDE_RETRIES);
+      } finally {
+        window.removeEventListener(SECTION_GLIDE_EVENT, heard);
+      }
+    });
+
+    it("REQ-NAV-01 a glide cut before it moved fires no scrollend: two still looks short of its part aim it again, and the watch ends after GLIDE_WATCH_MS", () => {
+      vi.useFakeTimers();
+      try {
+        const { scroller, work } = setUp();
+        let top = 600;
+        placed(work, () => top);
+        scroller.scrollToSection("work");
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+
+        // The page has not moved: two looks at the same place.
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 2);
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
+
+        top = 0;
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 2);
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
+
+        // A new glide that never lands is left once the watch's time is up.
+        const again = setUp();
+        placed(again.work, () => 600);
+        again.scroller.scrollToSection("work");
+        vi.advanceTimersByTime(GLIDE_WATCH_MS + GLIDE_CHECK_MS);
+        const calls = vi.mocked(again.work.scrollIntoView).mock.calls.length;
+        expect(calls).toBeLessThanOrEqual(1 + GLIDE_RETRIES);
+        vi.advanceTimersByTime(GLIDE_WATCH_MS);
+        expect(vi.mocked(again.work.scrollIntoView).mock.calls.length).toBe(
+          calls,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("REQ-NAV-01 a browser with no scrollend still aims a glide cut short again, by its looks", () => {
+      Reflect.deleteProperty(window, "onscrollend");
+      vi.useFakeTimers();
+      try {
+        const { scroller, work } = setUp();
+        placed(work, () => 600);
+        scroller.scrollToSection("work");
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 2);
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("REQ-SCR-02 the visitor's own wheel, touch, press or key ends the watch, so their scroll is never overridden", () => {
+      for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+        const { scroller, work } = setUp();
+        placed(work, () => 600);
+        scroller.scrollToSection("work");
+        window.dispatchEvent(new Event(type));
+        scrollEnd();
+        expect(work.scrollIntoView, type).toHaveBeenCalledTimes(1);
+        document.body.replaceChildren();
+      }
+    });
+
+    it("REQ-NAV-01 a newer call ends the older watch; a jump under calm and Lenis's glide set none", () => {
+      const { scroller, work } = setUp();
+      const about = document.createElement("section");
+      about.id = "about";
+      about.scrollIntoView = vi.fn();
+      document.body.append(about);
+      placed(work, () => 600);
+      placed(about, () => 0);
+      scroller.scrollToSection("work");
+      scroller.scrollToSection("about");
+      scrollEnd();
+      expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(about.scrollIntoView).toHaveBeenCalledTimes(1);
+      document.body.replaceChildren();
+
+      const still = setUp({ calm: true });
+      placed(still.work, () => 600);
+      still.scroller.scrollToSection("work");
+      scrollEnd();
+      expect(still.work.scrollIntoView).toHaveBeenCalledTimes(1);
+      document.body.replaceChildren();
+
+      const lenis = setUp();
+      const glide = vi.fn<SectionGlide>();
+      lenis.scroller.setGlide(glide);
+      placed(lenis.work, () => 600);
+      lenis.scroller.scrollToSection("work");
+      scrollEnd();
+      expect(glide).toHaveBeenCalledTimes(1);
+      expect(lenis.work.scrollIntoView).not.toHaveBeenCalled();
+    });
   });
 });
 

@@ -13,6 +13,7 @@ import {
 // File imports, not the site barrel, so this island ships only what it draws.
 import { ArrowIcon } from "@/components/site/arrow-icon";
 import { cx } from "@/components/site/class-names";
+import { PILL_ARROW } from "@/components/site/hover";
 import { PillButton } from "@/components/site/pill";
 import { contactFormCopy } from "@/content/contact-form";
 import { CONTACT_LIMITS } from "@/lib/contact/contact-shape";
@@ -263,7 +264,13 @@ export function ContactForm({
                 className="disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-progress"
               >
                 {isPending ? copy.send.pending : copy.send.label}
-                <ArrowIcon direction="forward" className="size-4" />
+                {/* Send lifts and glows as every pill does, and its arrow
+                    nudges on; disabled before the script runs, it stays put
+                    (REQ-MOT-04). */}
+                <ArrowIcon
+                  direction="forward"
+                  className={cx("size-4", PILL_ARROW)}
+                />
               </PillButton>
             </div>
             <p className={cx(SMALL, "mt-3")}>

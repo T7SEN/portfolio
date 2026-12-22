@@ -182,8 +182,20 @@ async function expectUncoveredHero(page: Page) {
   await expectHeroReachable(page);
 }
 
-/** See the work and Skip intro are on the screen, and a pointer reaches each. */
+/**
+ * See the work and Skip intro are on the screen, and a pointer reaches each.
+ * A move between pages (D-206) takes no click into the page's named parts
+ * while its view transition runs, about 0.4 s after React's update and
+ * 0.3 s in calm; this waits for it to end, then reads the reach once, so a
+ * cover or anything else over the links still fails. 5 s covers Chromium's
+ * 4 s limit on the update and the move.
+ */
 async function expectHeroReachable(page: Page) {
+  await page.waitForFunction(
+    () => !document.documentElement.matches(":active-view-transition"),
+    undefined,
+    { timeout: 5_000 },
+  );
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
   for (const name of [HERO.primaryAction, HERO.cornerControl]) {
     const link = page.getByRole("link", { name, exact: true });
@@ -726,7 +738,7 @@ test("REQ-LOAD-01 REQ-NAV-01 a move from /work to the home page while the field 
   }
 });
 
-test("REQ-LOAD-01 REQ-NAV-01 once the field has drawn, a move back to the home page shows no cover, and the hero's links are reachable at once", async ({
+test("REQ-LOAD-01 REQ-NAV-01 once the field has drawn, a move back to the home page shows no cover, and the hero's links are reachable once the move has ended", async ({
   page,
 }) => {
   test.setTimeout(LIFT_TIMEOUT_MS + ENGINE_TIMEOUT_MS + 30_000);

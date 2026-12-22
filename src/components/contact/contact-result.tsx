@@ -1,7 +1,9 @@
 import type { Ref } from "react";
 
-import { cx, LINK_HOVER, LINK_UNDERLINE } from "@/components/site/class-names";
+import { cx, LINK_HOVER } from "@/components/site/class-names";
+import { LINK_PRESS } from "@/components/site/hover";
 import { PillButton } from "@/components/site/pill";
+import { LinkWords } from "@/components/site/text-link";
 import { contactFormCopy } from "@/content/contact-form";
 import { site } from "@/content/site";
 import { REPLAY_BLOCK_CLASS } from "@/lib/analytics/load-analytics";
@@ -20,8 +22,8 @@ export function AddressWords({ words }: { words: string }) {
   return (
     <>
       {before}
-      <a href={MAILTO} className={cx("text-text", LINK_UNDERLINE, LINK_HOVER)}>
-        {site.email}
+      <a href={MAILTO} className={cx("text-text", LINK_HOVER, LINK_PRESS)}>
+        <LinkWords underlined>{site.email}</LinkWords>
       </a>
       {rest.join(site.email)}
     </>

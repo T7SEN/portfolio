@@ -11,11 +11,12 @@ const PANEL = "px-6 py-5 sm:px-7 sm:py-6";
 
 // Quotes in raised panels, each with who said it and who allowed it and
 // when (REQ-CNT-06). A quote still to come shows as its marker, muted and
-// with no quotation marks, so it never reads as words a person said.
+// with no quotation marks, so it never reads as words a person said. Each
+// rises into view once below the first screen (REQ-MOT-05).
 export function StudyQuotes({ quotes }: StudyQuotesProps) {
   if (typeof quotes === "string") {
     return (
-      <Panel tone="raised" padding="none" className={PANEL}>
+      <Panel tone="raised" padding="none" data-reveal="" className={PANEL}>
         <p className="text-muted">{quotes}</p>
       </Panel>
     );
@@ -29,7 +30,7 @@ export function StudyQuotes({ quotes }: StudyQuotesProps) {
         const Words = isWaiting ? "div" : "blockquote";
 
         return (
-          <li key={index}>
+          <li key={index} data-reveal="">
             <Panel as="figure" tone="raised" padding="none" className={PANEL}>
               <Words
                 className={isWaiting ? "text-muted" : "text-lead text-text"}

@@ -37,7 +37,9 @@ const fakes = vi.hoisted(() => {
   }
   return {
     route: { pathname: "/" as string | null },
-    push: vi.fn<(href: string) => void>(),
+    push: vi.fn<
+      (href: string, options?: { transitionTypes?: string[] }) => void
+    >(),
     calm: store({ calm: false, system: false, chosen: false }),
     sound: store<{
       status: "off" | "waiting" | "starting" | "on" | "failed";
@@ -485,7 +487,9 @@ describe("PaletteDialog", () => {
     await press("Enter");
     await settle();
 
-    expect(fakes.push).toHaveBeenCalledWith("/work/coup-online");
+    expect(fakes.push).toHaveBeenCalledWith("/work/coup-online", {
+      transitionTypes: ["nav-forward", "open-coup-online"],
+    });
     expect(overlayStore.getSnapshot()).toBeNull();
     expect(dialog()).toBeNull();
     // The close the tick listener plays is the press's one tick.
@@ -521,8 +525,37 @@ describe("PaletteDialog", () => {
     await openPalette();
     await type("home making");
     await press("Enter");
-    expect(fakes.push).toHaveBeenCalledWith("/#making-of");
+    expect(fakes.push).toHaveBeenCalledWith("/#making-of", {
+      transitionTypes: ["nav-back"],
+    });
     expect(overlayStore.getSnapshot()).toBeNull();
+  });
+
+  it("REQ-MOT-01 REQ-MOT-02 a page the palette goes to carries the types a link to it would: the field re-forms a study on a drawn live tier, and calm sends the direction alone", async () => {
+    act(() => {
+      tierStore.apply({ type: "tierChosen", tier: 1, reason: "probe-pass" });
+      tierStore.apply({ type: "ready", tier: 1, particles: 1_000_000 });
+    });
+    await render();
+    await openPalette();
+    await press("ArrowDown");
+    await press("Enter");
+    await settle();
+    expect(fakes.push).toHaveBeenLastCalledWith("/work/coup-online", {
+      transitionTypes: ["nav-forward", "reform-coup-online"],
+    });
+    // The palette had closed before the move began.
+    expect(overlayStore.getSnapshot()).toBeNull();
+
+    fakes.calm.set({ calm: true, system: false, chosen: true });
+    await render();
+    await openPalette();
+    await press("ArrowDown");
+    await press("Enter");
+    await settle();
+    expect(fakes.push).toHaveBeenLastCalledWith("/work/coup-online", {
+      transitionTypes: ["nav-forward"],
+    });
   });
 
   it("REQ-NAV-04 REQ-SND-01 Background sound turns over inside the press, its value follows the background and the change is announced", async () => {

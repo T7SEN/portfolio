@@ -76,6 +76,9 @@ export function ConsentCard() {
             // press meant for the control under them. So it comes in with a
             // fade and goes at once.
             "transition-opacity duration-200 ease-out data-give-way:invisible data-give-way:opacity-0 starting:opacity-0",
+            // Held still while the page under it moves (REQ-MOT-01,
+            // globals.css).
+            "[view-transition-name:consent-pill]",
           )}
         >
           <span

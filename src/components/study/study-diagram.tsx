@@ -26,7 +26,8 @@ function Connector({ via }: { via: string }) {
 // across the panel on wide screens and down it on phones. The key box has a
 // thicker lavender border, so it stands out in shape as well as colour. The
 // group is named for what it shows. Until it is drawn, its place is a dashed
-// box holding the marker (REQ-CNT-05).
+// box holding the marker (REQ-CNT-05). The drawn diagram rises into view as
+// one block below the first screen (REQ-MOT-05).
 export function StudyDiagram({ diagram }: StudyDiagramProps) {
   if (typeof diagram === "string") return <DashedBox>{diagram}</DashedBox>;
 
@@ -34,6 +35,7 @@ export function StudyDiagram({ diagram }: StudyDiagramProps) {
     <div
       role="group"
       aria-label={diagram.name}
+      data-reveal=""
       className={cx("rounded-2xl border bg-surface p-5 sm:p-7", RULE)}
     >
       <ol className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">

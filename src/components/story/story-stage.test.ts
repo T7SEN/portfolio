@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  frameLift,
   measureLayout,
   measureStages,
   sameStages,
@@ -272,6 +273,56 @@ describe("the work stage", () => {
       ...layout.stages,
       work: workStage(layout, { ...scroll, row: 0 }),
     });
+  });
+
+  it("REQ-MOT-04 a frame lifted by its hover raises the work stage by its lift, so the shape rises with it; calm ignores the lift", () => {
+    const layout = measureLayout(root, view());
+    const scroll = { position: 2500, height: HEIGHT, row: 0, calm: false };
+    const rest = workStage(layout, scroll);
+    const lifted = workStage(layout, { ...scroll, lift: -4 });
+    expect((lifted?.y ?? 0) - (rest?.y ?? 0)).toBeCloseTo((2 * 4) / HEIGHT, 9);
+    expect(lifted?.halfHeight).toBe(rest?.halfHeight);
+    expect(lifted?.x).toBe(rest?.x);
+    const calm = { ...scroll, calm: true };
+    expect(workStage(layout, { ...calm, lift: -4 })).toEqual(
+      workStage(layout, calm),
+    );
+  });
+
+  it("REQ-MOT-04 a frame's lift is its translate's vertical part, 0 at rest, and a frame measured mid lift is kept where it rests", () => {
+    const style = (translate: string) =>
+      ({
+        getComputedStyle: () => ({ translate }) as CSSStyleDeclaration,
+      }) as Pick<Window, "getComputedStyle">;
+    const element = document.createElement("div");
+    expect(frameLift(element, style("none"))).toBe(0);
+    expect(frameLift(element, style("0px -4px"))).toBe(-4);
+    expect(frameLift(element, style("12px"))).toBe(0);
+    expect(frameLift(element, style(""))).toBe(0);
+
+    const atRest = measureLayout(root, view(1500)).frames;
+    const frame = root.querySelector<HTMLElement>(
+      '[data-work-step="0"] [data-stage="frame"]',
+    );
+    if (frame === null) throw new Error("No frame");
+    const measured = frame.getBoundingClientRect.bind(frame);
+    frame.getBoundingClientRect = () => {
+      const box = measured();
+      return { ...box, top: box.top - 4, bottom: box.bottom - 4 } as DOMRect;
+    };
+    const real = window.getComputedStyle.bind(window);
+    const liftedView = {
+      ...view(1500),
+      getComputedStyle: (element: Element) =>
+        element === frame
+          ? ({
+              ...real(element),
+              translate: "0px -4px",
+              borderTopLeftRadius: "16px",
+            } as CSSStyleDeclaration)
+          : real(element),
+    };
+    expect(measureLayout(root, liftedView).frames).toEqual(atRest);
   });
 
   it("REQ-SCR-01 on mount the stages carry the frame of the row the story picks at the scroll position now", () => {

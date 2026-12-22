@@ -14,7 +14,11 @@ import { bindLongPress } from "@/lib/eggs";
 import { cx, LINK_HOVER } from "./class-names";
 import { Container } from "./container";
 import { Logo } from "./logo";
+import { useNavTypes } from "./site-anchor";
 import { Wordmark } from "./wordmark";
+
+/** Set on the bar while any of it is on screen. */
+const IN_VIEW = "data-in-view";
 
 type HomeLinkProps = {
   /** The long press that plays the logo egg; off in the menu, which covers the field. */
@@ -29,6 +33,7 @@ type HomeLinkProps = {
  */
 export function HomeLink({ egg = true, className }: HomeLinkProps) {
   const pathname = usePathname();
+  const types = useNavTypes("/");
   const link = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -43,6 +48,7 @@ export function HomeLink({ egg = true, className }: HomeLinkProps) {
     <Link
       ref={link}
       href="/"
+      transitionTypes={types}
       aria-label={site.names.logoLink}
       aria-current={pathname === "/" ? "page" : undefined}
       // iOS opens a link's preview on a long press; the callout off keeps
@@ -70,9 +76,33 @@ export function HomeLink({ egg = true, className }: HomeLinkProps) {
 // since neither can work, and Menu becomes a link to the footer's links.
 // The sound toggle's one-time hint is laid over the page under its pill, so
 // it never changes these heights.
+//
+// During a move between pages the bar holds still (REQ-MOT-01), but only
+// while some of it is on screen: it scrolls with the page, so a bar named
+// off screen would fly in from above. From further down it fades in with
+// the rest of the page. globals.css names it only while a move runs: a name
+// makes the bar a stacking context, which at rest would trap the sound
+// panel's z-index under the page below it.
 export function SiteHeader() {
+  const bar = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const element = bar.current;
+    if (element === null || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      element.toggleAttribute(IN_VIEW, entry?.isIntersecting ?? false);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      element.removeAttribute(IN_VIEW);
+    };
+  }, []);
+
   return (
-    <header>
+    <header ref={bar} data-part="site-bar">
       <Container
         width="full"
         className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 py-3 sm:gap-x-4 lg:py-7"

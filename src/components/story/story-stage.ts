@@ -66,6 +66,12 @@ export type StageScroll = {
    * screen's middle and scrolling moves nothing (REQ-A11Y-03).
    */
   calm: boolean;
+  /**
+   * How far the row's frame is lifted now by its hover, px, negative going
+   * up (frameLift): the shape rises with the frame (REQ-MOT-04). 0 or left
+   * out at rest; calm never lifts.
+   */
+  lift?: number;
 };
 
 function clamp(value: number, limit: number) {
@@ -84,6 +90,20 @@ export function pageRect(
     left: rect.left + view.scrollX,
     right: rect.right + view.scrollX,
   };
+}
+
+/**
+ * A study frame's lift now: the vertical part of its translate, which its
+ * hover animates (study-row.tsx), px; 0 at rest. Read from the computed
+ * style, which costs a style read and no layout.
+ */
+export function frameLift(
+  frame: Element,
+  view: Pick<Window, "getComputedStyle">,
+): number {
+  const translate = view.getComputedStyle(frame).translate || "none";
+  const y = Number.parseFloat(translate.split(" ")[1] ?? "0");
+  return Number.isFinite(y) ? y : 0;
 }
 
 /** A box with an area: an element that is not laid out has none. */
@@ -138,7 +158,15 @@ function measureFrames(
   return readStoryElements(root).steps.map((step) => {
     const frame = step.querySelector('[data-stage="frame"]');
     if (frame === null) return null;
-    const box = pageRect(frame, view);
+    // The frame where it rests: a measure taken during a hover leaves its
+    // lift out, since the work stage adds the lift on every frame.
+    const lift = frameLift(frame, view);
+    const lifted = pageRect(frame, view);
+    const box = {
+      ...lifted,
+      top: lifted.top - lift,
+      bottom: lifted.bottom - lift,
+    };
     if (!hasArea(box)) return null;
     const radius = Number.parseFloat(
       view.getComputedStyle(frame).borderTopLeftRadius,
@@ -254,11 +282,15 @@ function measureLines(view: LayoutView): PageRect[] {
  */
 export function workStage(
   layout: Pick<PageLayout, "frames" | "width">,
-  { position, height, row, calm }: StageScroll,
+  { position, height, row, calm, lift = 0 }: StageScroll,
 ): Stage | undefined {
-  const frame = layout.frames[row] ?? null;
-  if (frame === null) return undefined;
-  const scrollY = calm ? (frame.top + frame.bottom - height) / 2 : position;
+  const rest = layout.frames[row] ?? null;
+  if (rest === null) return undefined;
+  const scrollY = calm ? (rest.top + rest.bottom - height) / 2 : position;
+  const frame =
+    calm || lift === 0
+      ? rest
+      : { ...rest, top: rest.top + lift, bottom: rest.bottom + lift };
   return screenStage(frame, scrollY, layout.width, height);
 }
 

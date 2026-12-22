@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cx, RULE } from "@/components/site/class-names";
+import { story } from "@/content/story";
 import type { ChapterId } from "@/engine/types";
 
 type HomeSectionProps = {
@@ -13,6 +14,11 @@ type HomeSectionProps = {
    * default the chapter's h2, whose id is the section's id plus "-heading".
    */
   name?: string;
+  /**
+   * The chapter holds its screen still while the scroll runs on (the field
+   * chapter), so the scroll rail stays out of it (D-228).
+   */
+  hold?: boolean;
   /** Classes on the section, such as the chapter's scroll room. */
   className?: string;
   children: ReactNode;
@@ -23,10 +29,14 @@ type HomeSectionProps = {
 // its own after the last chapter. No focus ring round the whole chapter:
 // the palette's home rows make a chapter focusable for their one move and
 // take focus there (palette-dialog.tsx), as the skip link does with main.
+// The scroll rail marks each chapter by its label's name and takes the
+// field's glow over every chapter but About, whose page is for reading
+// (D-228).
 export function HomeSection({
   id,
   chapter,
   name,
+  hold = false,
   className,
   children,
 }: HomeSectionProps) {
@@ -36,6 +46,11 @@ export function HomeSection({
       aria-label={name}
       aria-labelledby={name === undefined ? `${id}-heading` : undefined}
       data-chapter={chapter}
+      data-rail-part={
+        chapter === "hero" ? undefined : story.labels[chapter].name
+      }
+      data-rail-tone={chapter === "about" ? undefined : "field"}
+      data-rail-hold={hold ? "" : undefined}
       className={cx("border-t focus:outline-none", RULE, className)}
     >
       {children}

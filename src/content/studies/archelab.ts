@@ -33,7 +33,9 @@ export const archelab = {
     what: "An unofficial tools hub for The First Descendant players, with a live preview in game colours.",
     builtWith: "Next.js 16, static, Vercel",
     secondary: { label: "arche-lab.tech", href: live },
-    metrics: [{ label: "Unique visitors", value: "213", source: VISITORS }],
+    metrics: [
+      { label: "Unique visitors", value: "213", whole: 213, source: VISITORS },
+    ],
     quote,
   },
   roleLine: "Solo project: design, build and hosting.",
@@ -106,7 +108,9 @@ export const archelab = {
   },
   hardPart:
     "Fitting a message into 100 characters when the tags count too, since a cut inside a closing tag leaves the whole run unclosed. The optimiser swaps each tag for its shortest form that looks the same, merges neighbouring runs of one style and escapes only what could open or close a tag. It keeps a candidate only if parsing it back renders the same glyphs, and property tests with fast-check hold the engine to that rule.",
-  results: [{ label: "Unique visitors", value: "213", source: VISITORS }],
+  results: [
+    { label: "Unique visitors", value: "213", whole: 213, source: VISITORS },
+  ],
   wouldChange: [
     "Check the last two parser cases in game. That an unknown tag swallows the tags inside it, and that an image tag's content is ignored, are inferred, not tested in game.",
     "Cheaper motion effects. Drawn in software by a headless browser, an idle builder keeps 1.4 cores busy in Firefox, so the end-to-end suite runs one worker per four logical cores.",

@@ -91,6 +91,18 @@ export function Overlays() {
     };
   }, [overlay, dialogs]);
 
+  // A browser back or forward ends the open dialog before the page changes,
+  // as a link in it does, not once the new page has drawn under it
+  // (REQ-MOT-01). In the capture phase, so it runs before the router's own
+  // listener on the window.
+  useEffect(() => {
+    const onPopState = () => {
+      if (overlayStore.getSnapshot() !== null) overlayStore.close();
+    };
+    window.addEventListener("popstate", onPopState, true);
+    return () => window.removeEventListener("popstate", onPopState, true);
+  }, []);
+
   const isLoading = overlay !== null && dialogs[overlay] === undefined;
   useEffect(() => {
     if (!isLoading) return;

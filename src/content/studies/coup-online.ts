@@ -31,8 +31,8 @@ export const coupOnline = {
     builtWith: "Next.js, Cloudflare Workers, Durable Objects, TrueSkill",
     secondary: { label: "Play it", href: live },
     metrics: [
-      { label: "Accounts", value: "6,713", source: FIGURES },
-      { label: "Matches", value: "3,251", source: FIGURES },
+      { label: "Accounts", value: "6,713", whole: 6713, source: FIGURES },
+      { label: "Matches", value: "3,251", whole: 3251, source: FIGURES },
     ],
   },
   roleLine: "Solo project: design, build and hosting.",
@@ -101,8 +101,8 @@ export const coupOnline = {
   hardPart:
     "Telling a dropped player from a closed tab. A seated player who drops gets a 30 second deadline, and a Durable Object has one alarm, so the room sets it to the earliest of the 15 second phase timer and every deadline, then checks on each wake which are due. The client retries with a backoff from 0.5 to 5 seconds, up to 8 times, with a fresh token for every try, so a player back in time takes the same seat and receives the current view.",
   results: [
-    { label: "Accounts", value: "6,713", source: FIGURES },
-    { label: "Matches", value: "3,251", source: FIGURES },
+    { label: "Accounts", value: "6,713", whole: 6713, source: FIGURES },
+    { label: "Matches", value: "3,251", whole: 3251, source: FIGURES },
   ],
   wouldChange: [
     "Public matchmaking. The queue is a stub that returns 501; the plan pairs 3 to 6 players by a conservative rating, in a band that widens the longer they wait.",

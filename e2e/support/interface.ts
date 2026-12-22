@@ -175,6 +175,9 @@ export async function openMenu(page: Page): Promise<Locator> {
   // machine, its chunk waited more than 5 s behind the page's own requests.
   await expect(dialog).toBeVisible({ timeout: DIALOG_CODE_MS });
   await expect(dialog).toHaveCSS("opacity", "1");
+  // From D-227 the menu opens as a halftone and its parts come in behind
+  // it; a scan or a press waits until every part is at rest.
+  await expect(dialog).toHaveAttribute("data-settled", "true");
   return dialog;
 }
 

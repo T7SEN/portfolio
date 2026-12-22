@@ -971,6 +971,77 @@ describe("the field's layout", () => {
     stop();
   });
 
+  it("REQ-MOT-04 a row's frame lifting on hover raises the work stage on every frame of its lift, one more once it rests, and nothing after teardown", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) =>
+      frames.push(run),
+    );
+    vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
+      frames[handle - 1] = () => undefined;
+    });
+    let lift = 0;
+    page.position = 2200;
+    const fake = createFakeMotion(page);
+    const stop = startStory(fake.motion, {
+      root,
+      bridge,
+      calm: createCalm(false).store,
+      view: VIEW,
+      fonts: null,
+      tier: fakeTier(1).store,
+      measure: () => framed(),
+      rowLift: () => lift,
+    });
+    frames.length = 0;
+    const frame = document.createElement("div");
+    frame.dataset.stage = "frame";
+    root.append(frame);
+    const transition = (type: string, propertyName = "translate") => {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, "propertyName", { value: propertyName });
+      frame.dispatchEvent(event);
+    };
+    const liftedBy = (px: number) =>
+      screenStage(
+        {
+          ...FRAMES[0]!,
+          top: FRAMES[0]!.top + px,
+          bottom: FRAMES[0]!.bottom + px,
+        },
+        2200,
+        WIDTH,
+        VIEW.innerHeight,
+      );
+    const runFrame = () => frames.shift()?.(0);
+
+    // Another property's transition is not a lift.
+    transition("transitionrun", "box-shadow");
+    expect(frames).toHaveLength(0);
+
+    transition("transitionrun");
+    lift = -2;
+    runFrame();
+    expect(bridge.setStage).toHaveBeenLastCalledWith({
+      hero,
+      work: liftedBy(-2),
+    });
+    lift = -4;
+    runFrame();
+    expect(bridge.setStage).toHaveBeenLastCalledWith({
+      hero,
+      work: liftedBy(-4),
+    });
+
+    transition("transitionend");
+    runFrame();
+    expect(frames).toHaveLength(0);
+
+    stop();
+    transition("transitionrun");
+    expect(frames).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
   it("REQ-SCR-01 with the work chapter off screen, scrolling sends no stage", () => {
     page.position = 300;
     const { stop, scrollTo } = startFramed();

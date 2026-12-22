@@ -222,6 +222,47 @@ describe("StudyTable", () => {
     }
   });
 
+  it("REQ-MOT-05 every body row rises into view below the first screen; the header row does not", () => {
+    const host = table();
+
+    for (const row of bodyRows(host)) {
+      expect(row.getAttribute("data-reveal")).toBe("");
+    }
+    expect(bodyRows(host)).toHaveLength(studies.length + 1);
+    expect(host.querySelector("thead tr")?.hasAttribute("data-reveal")).toBe(
+      false,
+    );
+  });
+
+  it("REQ-MOT-04 a row lights its background on hover, on focus inside it and on a press, by colour alone, and its link draws the glow line", () => {
+    for (const row of bodyRows(table())) {
+      expect(classesOf(row)).toEqual(
+        expect.arrayContaining([
+          "hover:bg-raised/80",
+          "has-focus-visible:bg-raised/80",
+          "has-[a:active]:bg-raised/80",
+        ]),
+      );
+      // The reveal writes the row's transform and opacity, so the row's own
+      // transition never touches them, and nothing lifts it.
+      const transition = classesOf(row).find((name) =>
+        name.startsWith("[transition:"),
+      );
+      expect(transition).toBe(
+        "[transition:background-color_250ms_cubic-bezier(0.4,0,0.2,1),box-shadow_250ms_cubic-bezier(0.4,0,0.2,1)]",
+      );
+      expect(row.className).not.toMatch(/translate|scale|opacity/);
+      const link = row.querySelector("a");
+      expect(classesOf(link)).toContain("group/link");
+      expect(
+        classesOf(link?.querySelector('[data-part="link-line"]')),
+      ).toContain("group-hover/link:[--line-draw:100%]");
+      expect(classesOf(link?.querySelector('[aria-hidden="true"]'))).toContain(
+        "group-hover/link:transform-[translateX(4px)]",
+      );
+    }
+  });
+
   it("REQ-A11Y-06 study links are in the text colour with a glow arrow; the study in progress keeps the glow and says so", () => {
     for (const row of bodyRows(table())) {
       const link = row.querySelector("a");
@@ -237,7 +278,7 @@ describe("StudyTable", () => {
       // The underline on the words alone, never under the arrow.
       expect(classesOf(link)).not.toContain("underline");
       const words = link?.querySelector('[data-part="link-words"]') ?? null;
-      expect(classesOf(words)).toContain("underline");
+      expect(classesOf(words)).toContain("[--line-rest:100%]");
       expect(words?.textContent).toBe(
         row.querySelector("a")?.textContent?.replace("→", ""),
       );
@@ -384,6 +425,31 @@ describe("/about", () => {
     expect(section?.textContent).toContain(services.also);
   });
 
+  it("REQ-MOT-04 an offer card lifts 3 px with a glow border under a pointer; its list item, not the card, rises into view", () => {
+    const cards = [
+      ...(page()
+        .querySelector('section[aria-labelledby="offers-heading"]')
+        ?.querySelectorAll("li") ?? []),
+    ];
+
+    expect(cards).toHaveLength(services.offers.length);
+    for (const item of cards) {
+      const card = item.firstElementChild;
+      expect(item.getAttribute("data-reveal")).toBe("");
+      expect(card?.hasAttribute("data-reveal")).toBe(false);
+      expect(classesOf(card)).toEqual(
+        expect.arrayContaining([
+          "hover:-translate-y-[3px]",
+          "hover:border-glow/45",
+          "calm:translate-none!",
+          "motion-reduce:translate-none!",
+        ]),
+      );
+      // Not a link, so focus and a press do nothing.
+      expect(card?.className).not.toMatch(/focus-visible:|active:/);
+    }
+  });
+
   it("REQ-CNT-08 Tools I use lists each group under its mono label, the tools as a list with the dots hidden", () => {
     const section = page().querySelector(
       'section[aria-labelledby="skills-heading"]',
@@ -480,6 +546,37 @@ describe("/contact", () => {
     expect(spokenText(mail)).toBe(address.email);
     expect(hiring?.nextElementSibling?.textContent).toBe(
       pages.contact.hiring.text,
+    );
+  });
+
+  it("REQ-MOT-05 the hiring panel and the form's panel rise into view, each with its small heading", () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key-stand-in");
+    const host = page();
+    vi.unstubAllEnvs();
+    const hiring = [...host.querySelectorAll("h2")].find(
+      (heading) => heading.textContent === pages.contact.hiring.title,
+    );
+
+    expect(hiring?.parentElement?.getAttribute("data-reveal")).toBe("");
+    expect(
+      host.querySelector("form")?.parentElement?.getAttribute("data-reveal"),
+    ).toBe("");
+  });
+
+  it("REQ-MOT-04 Send lifts and glows as the primary pill, and its arrow nudges on", () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key-stand-in");
+    const send = page().querySelector('form button[type="submit"]');
+    vi.unstubAllEnvs();
+
+    expect(classesOf(send)).toEqual(
+      expect.arrayContaining([
+        "hover:-translate-y-0.5",
+        "active:scale-97",
+        "disabled:translate-none!",
+      ]),
+    );
+    expect(classesOf(send?.querySelector("svg"))).toContain(
+      "group-hover/pill:transform-[translateX(3px)]",
     );
   });
 

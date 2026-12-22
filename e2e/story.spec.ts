@@ -481,8 +481,15 @@ test("REQ-SCR-02 the story pins nothing and never moves the page by itself, the 
   // it is counted apart.
   const isSlideScreen = (element: string) =>
     element.includes(`[data-part="pass-screen"]`);
+  // The site's own scrollbar (D-228) is chrome, not a pin: it mounts after
+  // first content on a fine pointer, so it too may come before this reads
+  // the page or after, and is counted apart.
+  const isRail = (element: string) =>
+    element.startsWith(`div[data-part="scroll-rail"]`);
+  const isApart = (element: string) =>
+    isSlideScreen(element) || isRail(element);
   const before = (await fixedElements(page)).filter(
-    (element) => !isSlideScreen(element),
+    (element) => !isApart(element),
   );
   await waitForStory(page);
 
@@ -509,7 +516,13 @@ test("REQ-SCR-02 the story pins nothing and never moves the page by itself, the 
     type: "fixed",
     description: `fixed or sticky before the story: ${before.join(", ")}; after: ${after.join(", ")}`,
   });
-  expect(after.filter((element) => !isSlideScreen(element))).toEqual(before);
+  expect(after.filter((element) => !isApart(element))).toEqual(before);
+  const finePointer = await page.evaluate(
+    () => matchMedia("(pointer: fine)").matches,
+  );
+  expect(after.filter(isRail)).toEqual(
+    finePointer ? ['div[data-part="scroll-rail"] fixed'] : [],
+  );
   // The slide's one screen, held by CSS position sticky inside its stretch,
   // never by script: the page scrolls it at its own speed (REQ-SCR-02).
   expect(after.filter(isSlideScreen)).toEqual([
@@ -1204,7 +1217,13 @@ test("REQ-SCR-04 after / to /work and back, one story drives the field and nothi
   expect(
     await page.locator("main [data-story-title], main [data-chapter]").count(),
   ).toBe(0);
-  expect(await page.locator("main [style]").count(), "inline styles").toBe(0);
+  // A story leaves a style that holds something. From P6.5 React clears the
+  // view transition name it gave the page's content during the move and
+  // leaves its style attribute empty (REQ-MOT-01), which is no mark.
+  expect(
+    await page.locator('main [style]:not([style=""])').count(),
+    "inline styles",
+  ).toBe(0);
   // The site-wide smooth scroll stays on desktop, and only there.
   expect(await hasLenis(page)).toBe(!isMobile);
 

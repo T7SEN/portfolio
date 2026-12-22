@@ -2,6 +2,7 @@
    never become shipped CSS (REQ-I18N-01). */
 @import "tailwindcss" source("..");
 @import "./tokens.css";
+@custom-variant calm (&:where(html[data-calm] *));
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
@@ -34,6 +35,25 @@
   /* Geist averages 0.45em per character in English text, so 30em holds
      about 67 characters at any size. */
   --container-measure: 30em;
+}
+
+/* The scroll rail's dot size, registered so it can ease (D-228). */
+@property --rail-dot {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 2px;
+}
+
+/* A link's two lines (LINK_LINE in hover.ts) where round() is not known
+   (before Chromium 125, Safari 15.4, Firefox 118): the utility's position
+   holds a var(), so such a browser keeps it and drops it only when it is
+   computed, and the lines would draw at the top of the words. Outside the
+   layers, this sets their height alone, about where the rounded descent
+   puts them; the utilities keep their sideways place and its hover. */
+@supports not (top: round(1em, 1px)) {
+  [data-part="link-line"] {
+    background-position-y: calc(100% + 4px - 0.3em), calc(100% + 3px - 0.3em);
+  }
 }
 
 @layer base {
@@ -175,6 +195,540 @@
   @keyframes loader-label-in {
     from {
       opacity: 0;
+    }
+  }
+
+  /* Moves between pages (REQ-MOT-01, REQ-MOT-02). React's ViewTransition
+     gives each page's content a class by the move's types
+     (lib/nav-direction.ts). The guide's numbers: the old page fades out in
+     0.15 s and the new one fades in over 0.21 s after it, while both slide
+     60 px over 0.4 s, toward the inline start going forward, so the slide
+     mirrors on a right to left page. */
+  :root {
+    --vt-slide: 60px;
+  }
+
+  :root[dir="rtl"] {
+    --vt-slide: -60px;
+  }
+
+  /* The live page under the pictures stays in use. Named parts still take
+     no pointer while a move runs, which is why moves stay short. */
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-old(.nav-forward),
+  ::view-transition-old(.nav-back) {
+    animation:
+      150ms ease-in both vt-fade reverse,
+      400ms ease-in-out both vt-slide reverse;
+  }
+
+  ::view-transition-new(.nav-forward),
+  ::view-transition-new(.nav-back) {
+    animation:
+      210ms ease-out 150ms both vt-fade,
+      400ms ease-in-out both vt-slide;
+  }
+
+  ::view-transition-old(.nav-forward),
+  ::view-transition-new(.nav-back) {
+    --vt-offset: calc(-1 * var(--vt-slide));
+  }
+
+  ::view-transition-new(.nav-forward),
+  ::view-transition-old(.nav-back) {
+    --vt-offset: var(--vt-slide);
+  }
+
+  /* A move with no type (a link that sends none) claims no direction. A
+     browser back or forward starts no view transition: React commits it at
+     once. */
+  ::view-transition-old(.nav-fade) {
+    animation: 150ms ease-in both vt-fade reverse;
+  }
+
+  ::view-transition-new(.nav-fade) {
+    animation: 210ms ease-out 150ms both vt-fade;
+  }
+
+  /* A study's title, and its frame where both ends are on screen, morph
+     into the study page over 0.4 s, softened mid flight, above the pages. */
+  ::view-transition-group(.morph) {
+    z-index: 4;
+    animation-duration: 400ms;
+  }
+
+  ::view-transition-image-pair(.morph) {
+    animation-name: vt-blur;
+  }
+
+  ::view-transition-image-pair(.morph-picture) {
+    overflow: hidden;
+    border-radius: 16px;
+  }
+
+  ::view-transition-old(.morph-picture),
+  ::view-transition-new(.morph-picture) {
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  /* One end off screen (React names only what is in view): that end leaves
+     or arrives with its page's fade instead. */
+  ::view-transition-old(.morph):only-child {
+    animation: 150ms ease-in both vt-fade reverse;
+  }
+
+  ::view-transition-new(.morph):only-child {
+    animation: 210ms ease-out 150ms both vt-fade;
+  }
+
+  /* The bar, while it is on screen (site-header.tsx), and the analytics
+     pill hold still over the move. The old picture is hidden so the two
+     never show at once. The bar is named only while a move runs: a name
+     makes it a stacking context, and at rest that would keep the sound
+     panel under the page below the bar. */
+  :root:active-view-transition header[data-part="site-bar"][data-in-view] {
+    view-transition-name: site-bar;
+  }
+
+  ::view-transition-group(site-bar),
+  ::view-transition-group(consent-pill) {
+    z-index: 5;
+    animation: none;
+  }
+
+  ::view-transition-old(site-bar),
+  ::view-transition-old(consent-pill) {
+    display: none;
+  }
+
+  ::view-transition-new(site-bar),
+  ::view-transition-new(consent-pill) {
+    animation: none;
+  }
+
+  /* A move begun in the menu (MENU_MOVE, D-227): the new page draws under
+     the open menu, which then closes off it. The pages animate nothing,
+     and the parts that hold still over a move (the bar, the analytics
+     pill) would draw their pictures over the menu, so no picture shows.
+     With nothing of the page animating, React hides the root's own picture
+     and takes the root out of the move, so the live page, the open menu on
+     it, shows through for the move's few frames. */
+  :root:active-view-transition-type(menu)::view-transition-group(*) {
+    animation: none;
+    opacity: 0;
+  }
+
+  /* The overlay menu (menu-dialog.tsx, D-227). Radix keeps a closing menu
+     mounted while a CSS animation runs: the hold changes nothing itself and
+     lasts as long as the halftone takes to shrink back into Close
+     (--menu-hold, from MENU_CLOSE_HOLD_MS). Calm and reduced motion fade
+     the menu instead, 0.2 s in and 0.15 s out. */
+  /* While the halftone draws (menu-sweep.ts), the menu's bar holds the page
+     bar's place from the first frame of the open to the last of the close:
+     its controls black inside, at once rather than through their colour
+     transition, so no dot shows through them; and the page's own bar,
+     identical and in the same place, hides under it while such a menu is
+     mounted, so the two never draw over each other (D-227). Important,
+     since the pills set their transition as utilities. */
+  [data-part="menu"][data-sweep] [data-sweep-part="bar"] button {
+    background-color: var(--color-void) !important;
+    transition: none !important;
+  }
+
+  html[data-menu-cover] header[data-part="site-bar"] {
+    visibility: hidden;
+  }
+
+  /* Hidden, the page's bar changes without motion, and for a moment after
+     the menu has gone (data-menu-still) it takes the pointer's hover at once,
+     so Menu stands where Close stood instead of rising 2 px into it. */
+  html[data-menu-cover] header[data-part="site-bar"] *,
+  html[data-menu-still] header[data-part="site-bar"] * {
+    transition: none !important;
+  }
+
+  /* The scroll rail (scroll-rail-session.ts, D-228, REQ-MOT-08). On a fine
+     pointer with scripts on, the native bar is hidden from the first paint,
+     so nothing shifts when the rail arrives; data-native-scrollbar gives it
+     back when the rail cannot start. JavaScript off, or a phone, keeps it. */
+  @media (scripting: enabled) and (pointer: fine) {
+    html:not([data-native-scrollbar]) {
+      scrollbar-width: none;
+    }
+
+    html:not([data-native-scrollbar])::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  /* A 22 px reach at the inline end, from under the bar to near the foot:
+     dim at rest, full while the page moves, the pointer is near or it is
+     dragged; gone over a held screen, under the menu and the palette, when
+     the page fits the screen, under the loader and through a page move.
+     Its ink: the paper colour on reading parts, the glow over the field,
+     the void with a glow ring over a light picture. */
+  [data-part="scroll-rail"] {
+    --rail-ink: var(--color-paper);
+    --rail-mark: var(--rail-ink);
+    position: fixed;
+    z-index: 45;
+    inset-block: 76px 28px;
+    inset-inline-end: 0;
+    width: 22px;
+    touch-action: none;
+    user-select: none;
+    opacity: 0.42;
+    transition: opacity 350ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  @media (width >= 64rem) {
+    [data-part="scroll-rail"] {
+      inset-block-start: 104px;
+    }
+  }
+
+  [data-part="scroll-rail"][data-tone="field"] {
+    --rail-ink: var(--color-glow);
+  }
+
+  [data-part="scroll-rail"][data-tone="light"] {
+    --rail-ink: var(--color-void);
+    --rail-mark: var(--color-glow);
+  }
+
+  [data-part="scroll-rail"]:is([data-shown], [data-hover], [data-drag]) {
+    opacity: 1;
+  }
+
+  [data-part="scroll-rail"]:is(
+    [data-held]:not([data-drag]),
+    [data-off],
+    [data-empty]
+  ) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  html[data-loader="up"] [data-part="scroll-rail"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :root:active-view-transition [data-part="scroll-rail"] {
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
+  }
+
+  [data-rail-piece="track"],
+  [data-rail-piece="thumb"],
+  [data-rail-piece="cards"] {
+    position: absolute;
+  }
+
+  /* The halftone: the track a column of faint dots on the menu's 9 px half
+     pitch, centred 10 px from the edge; the thumb the same column lit, its
+     ends thinning out, swelling while the pointer is near. */
+  [data-rail-piece="track"] {
+    inset-block: 0;
+    inset-inline-end: 8px;
+    width: 4px;
+    background: radial-gradient(
+        circle,
+        color-mix(in srgb, var(--color-edge) 45%, transparent) 0.9px,
+        transparent 1.3px
+      )
+      center top / 4px 9px repeat-y;
+  }
+
+  /* The thumb's box never changes size, only its dots (--rail-dot): a box
+     that widened from its inline end would count as a layout shift. */
+  [data-rail-piece="thumb"] {
+    --rail-dot: 2px;
+    top: 0;
+    inset-inline-end: 5.5px;
+    width: 9px;
+    background: radial-gradient(
+        circle,
+        var(--rail-ink) var(--rail-dot),
+        transparent calc(var(--rail-dot) + 0.6px)
+      )
+      center top / 9px 9px repeat-y;
+    mask: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+    filter: drop-shadow(
+      0 0 6px color-mix(in srgb, var(--rail-ink) 55%, transparent)
+    );
+    transition:
+      --rail-dot 250ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 200ms ease-out;
+  }
+
+  [data-part="scroll-rail"]:is([data-hover], [data-drag])
+    [data-rail-piece="thumb"] {
+    --rail-dot: 3px;
+  }
+
+  [data-part="scroll-rail"][data-tone="light"] [data-rail-piece="thumb"] {
+    filter: drop-shadow(0 0 1.5px var(--color-glow));
+  }
+
+  /* A tick at each named part, the one the visitor is in lit, and its name
+     beside it while the pointer is near; a name goes to its part. A lit
+     tick grows by its scale from the inline end, never its width, which
+     would count as a layout shift. */
+  [data-rail-piece="mark"] {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 16px;
+    width: 10px;
+    height: 1px;
+    background: color-mix(in srgb, var(--color-edge) 70%, transparent);
+    scale: 0.6 1;
+    transform-origin: 100% 50%;
+    transition:
+      scale 250ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 250ms ease-out;
+  }
+
+  html[dir="rtl"] [data-rail-piece="mark"] {
+    transform-origin: 0% 50%;
+  }
+
+  [data-rail-piece="mark"][data-on] {
+    scale: 1 1;
+    background: var(--rail-mark);
+  }
+
+  [data-rail-piece="label"] {
+    position: absolute;
+    inset-inline-end: 30px;
+    translate: 0 -50%;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--color-void) 82%, transparent);
+    color: var(--color-muted);
+    font: 500 10.5px/1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 200ms ease-out,
+      translate 250ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms ease-out;
+  }
+
+  [data-rail-piece="label"]:is([data-on], :hover) {
+    color: var(--color-text);
+  }
+
+  [data-part="scroll-rail"][data-hover] [data-rail-piece="label"] {
+    translate: -4px -50%;
+    opacity: 1;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  html[dir="rtl"]
+    [data-part="scroll-rail"][data-hover]
+    [data-rail-piece="label"] {
+    translate: 4px -50%;
+  }
+
+  /* While the making-of holds its row, the thumb gives way to its five
+     cards, the middle one lit (pass-viewer.tsx). */
+  [data-rail-piece="cards"] {
+    top: 0;
+    inset-inline-end: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  [data-part="scroll-rail"][data-cards] [data-rail-piece="cards"] {
+    display: flex;
+  }
+
+  [data-part="scroll-rail"][data-cards] [data-rail-piece="thumb"] {
+    opacity: 0;
+  }
+
+  /* Below 64rem the page's gutter is 16 px (24 px from 40rem), less than
+     the rail's 22 px reach, so the rail draws within 16 px there: the
+     column of dots, the thumb and the cards share one centre 6 px from the
+     edge, and the ticks sit between them and the page's text. */
+  @media (width < 64rem) {
+    [data-part="scroll-rail"] {
+      width: 16px;
+    }
+
+    [data-rail-piece="track"] {
+      inset-inline-end: 4px;
+    }
+
+    [data-rail-piece="thumb"] {
+      inset-inline-end: 1.5px;
+    }
+
+    [data-rail-piece="cards"] {
+      inset-inline-end: 2px;
+    }
+
+    [data-rail-piece="mark"] {
+      inset-inline-end: 11px;
+      width: 5px;
+    }
+
+    [data-rail-piece="label"] {
+      inset-inline-end: 22px;
+    }
+  }
+
+  [data-rail-piece="card"] {
+    width: 8px;
+    height: 8px;
+    border: 1px solid color-mix(in srgb, var(--rail-ink) 60%, transparent);
+    border-radius: 2px;
+    transition:
+      background-color 200ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+
+  [data-rail-piece="card"][data-on] {
+    background: var(--rail-ink);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--rail-ink) 60%, transparent);
+  }
+
+  /* Calm and reduced motion keep the rail's fades and colours, never its
+     moves (REQ-A11Y-03, REQ-A11Y-04). */
+  html[data-calm] [data-part="scroll-rail"] *,
+  html[data-calm] [data-part="scroll-rail"] {
+    transition-property:
+      opacity, background-color, color, box-shadow !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-part="scroll-rail"],
+    [data-part="scroll-rail"] * {
+      transition-property:
+        opacity, background-color, color, box-shadow !important;
+    }
+  }
+
+  @keyframes menu-hold {
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes menu-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes menu-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes vt-fade {
+    from {
+      filter: blur(3px);
+      opacity: 0;
+    }
+
+    to {
+      filter: blur(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes vt-slide {
+    from {
+      translate: var(--vt-offset);
+    }
+
+    to {
+      translate: 0;
+    }
+  }
+
+  @keyframes vt-blur {
+    30% {
+      filter: blur(3px);
+    }
+  }
+
+  @keyframes vt-calm {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Calm mode and reduced motion (REQ-A11Y-03, REQ-A11Y-04): every move is
+     a plain fade, 0.2 s out and 0.25 s in; nothing slides, blurs or
+     morphs. The links send no study type in calm (lib/nav-direction.ts), so
+     a morph that still forms swaps in place. The base layer's rule below
+     reaches no view transition picture, so these rules are their own; calm
+     reaches CSS through the html element's data-calm. */
+  html[data-calm]::view-transition-old(.nav-forward),
+  html[data-calm]::view-transition-old(.nav-back),
+  html[data-calm]::view-transition-old(.nav-fade) {
+    animation: 200ms ease-out both vt-calm reverse;
+  }
+
+  html[data-calm]::view-transition-new(.nav-forward),
+  html[data-calm]::view-transition-new(.nav-back),
+  html[data-calm]::view-transition-new(.nav-fade) {
+    animation: 250ms ease-out 50ms both vt-calm;
+  }
+
+  html[data-calm]::view-transition-group(.morph),
+  html[data-calm]::view-transition-image-pair(.morph),
+  html[data-calm]::view-transition-new(.morph),
+  html[data-calm]::view-transition-new(.morph):only-child {
+    animation: none;
+  }
+
+  html[data-calm]::view-transition-old(.morph),
+  html[data-calm]::view-transition-old(.morph):only-child {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html::view-transition-old(.nav-forward),
+    html::view-transition-old(.nav-back),
+    html::view-transition-old(.nav-fade) {
+      animation: 200ms ease-out both vt-calm reverse;
+    }
+
+    html::view-transition-new(.nav-forward),
+    html::view-transition-new(.nav-back),
+    html::view-transition-new(.nav-fade) {
+      animation: 250ms ease-out 50ms both vt-calm;
+    }
+
+    html::view-transition-group(.morph),
+    html::view-transition-image-pair(.morph),
+    html::view-transition-new(.morph),
+    html::view-transition-new(.morph):only-child {
+      animation: none;
+    }
+
+    html::view-transition-old(.morph),
+    html::view-transition-old(.morph):only-child {
+      display: none;
     }
   }
 

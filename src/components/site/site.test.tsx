@@ -14,9 +14,11 @@ import { findPhysicalClasses } from "../../../scripts/class-scan-lib.mjs";
 
 import { Badge } from "./badge";
 import { BoxedLink } from "./boxed-link";
+import { CalmMirror } from "./calm-mirror";
 import { CalmToggle, type CalmToggleVariant } from "./calm-toggle";
 import { Chip } from "./chip";
 import { DashedBox } from "./dashed-box";
+import * as hover from "./hover";
 import { Label } from "./label";
 import { Logo } from "./logo";
 import { Panel } from "./panel";
@@ -102,6 +104,11 @@ function arrowOf(link: Element | null) {
 /** A link's words: the box that carries its underline. */
 function wordsOf(link: Element | null) {
   return link?.querySelector('[data-part="link-words"]') ?? null;
+}
+
+/** The inline box inside a link's words that draws both its lines. */
+function lineOf(link: Element | null) {
+  return link?.querySelector('[data-part="link-line"]') ?? null;
 }
 
 /** The text assistive technology reads: aria-hidden parts left out. */
@@ -237,15 +244,21 @@ describe("SiteHeader", () => {
     expect(button?.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("REQ-NAV-03 Menu shows its two-line icon and its word on every width", () => {
+  it("REQ-NAV-03 REQ-MOT-07 Menu is its two-line icon alone, named Menu, a 44 px control on every width", () => {
     const button = render(<SiteHeader />).querySelector(
       '[data-part="menu-button"]',
     );
-    const path = button?.querySelector("svg path")?.getAttribute("d");
+    const icon = button?.querySelector("svg");
 
-    expect(path).toBe("M4 9h16M4 15h10");
-    expect(button?.textContent).toBe("Menu");
-    expect(button?.innerHTML).not.toMatch(/sr-only|max-sm:hidden/);
+    expect(icon?.querySelector("path")?.getAttribute("d")).toBe(
+      "M4 9h16M4 15h10",
+    );
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(button?.textContent).toBe("");
+    expect(button?.getAttribute("aria-label")).toBe(site.controls.menu);
+    expect(classesOf(button)).toEqual(
+      expect.arrayContaining(["size-11", "px-0", "max-sm:rounded-xl"]),
+    );
     expect(button?.getAttribute("aria-haspopup")).toBe("dialog");
     expect(button?.getAttribute("aria-expanded")).toBe("false");
   });
@@ -266,7 +279,8 @@ describe("SiteHeader", () => {
       expect.arrayContaining(["hidden", "noscript:contents"]),
     );
     expect(link?.getAttribute("href")).toBe("#" + site.siteLinksId);
-    expect(link?.textContent).toBe("Menu");
+    expect(link?.getAttribute("aria-label")).toBe(site.controls.menu);
+    expect(link?.textContent).toBe("");
     expect(
       render(<SiteFooter year={2027} />)
         .querySelector("#" + site.siteLinksId)
@@ -694,7 +708,7 @@ describe("SiteFooter", () => {
     const link = footer.querySelector('a[href="/privacy"]');
 
     expect(wordsOf(link)?.textContent).toBe(site.privacy.label);
-    expect(classesOf(wordsOf(link))).toContain("underline");
+    expect(classesOf(wordsOf(link))).toContain("[--line-rest:100%]");
     expect(classesOf(link)).toEqual(
       expect.arrayContaining(["min-h-11", "text-muted", "sm:justify-self-end"]),
     );
@@ -740,12 +754,12 @@ describe("TextLink", () => {
     expect(classesOf(main ?? null)).toEqual(
       expect.arrayContaining(["text-text", "hover:text-paper"]),
     );
-    expect(classesOf(wordsOf(main ?? null))).toContain("underline");
+    expect(classesOf(wordsOf(main ?? null))).toContain("[--line-rest:100%]");
     expect(arrowOf(main ?? null)?.className).toContain("text-glow");
     expect(classesOf(second ?? null)).toEqual(
       expect.arrayContaining(["text-muted", "hover:text-paper"]),
     );
-    expect(classesOf(wordsOf(second ?? null))).toContain("underline");
+    expect(classesOf(wordsOf(second ?? null))).toContain("[--line-rest:100%]");
     expect(arrowOf(second ?? null)?.className).not.toContain("text-glow");
   });
 
@@ -771,30 +785,122 @@ describe("TextLink", () => {
     for (const link of [main, second]) {
       const anchor = link ?? null;
       // A flex link makes its arrow a flex item, which would take the
-      // link's own underline.
+      // link's own underline. The underline is drawn inside the words, as a
+      // background a text decoration would paint over (REQ-MOT-04).
       expect(classesOf(anchor)).not.toContain("underline");
       expect(classesOf(arrowOf(anchor))).not.toContain("underline");
       const words = wordsOf(anchor);
-      expect(classesOf(words)).toEqual(
-        expect.arrayContaining(["underline", "underline-offset-2"]),
-      );
+      expect(classesOf(words)).toContain("[--line-rest:100%]");
+      expect(classesOf(words)).not.toContain("underline");
+      expect(lineOf(anchor)?.parentElement).toBe(words);
       expect(words?.contains(arrowOf(anchor))).toBe(false);
     }
     expect(wordsOf(main ?? null)?.textContent).toBe("Read the case study");
     expect(wordsOf(second ?? null)?.textContent).toBe("Play it");
     // The footer's links have no underline at all.
-    expect(classesOf(wordsOf(footer ?? null))).not.toContain("underline");
+    expect(classesOf(wordsOf(footer ?? null))).not.toContain(
+      "[--line-rest:100%]",
+    );
     expect(classesOf(footer ?? null)).not.toContain("underline");
   });
 
   it("REQ-A11Y-06 classes for the words reach the words' own box", () => {
     const link = render(
-      <TextLink href="/work" wordsClassName="max-sm:no-underline">
+      <TextLink href="/work" wordsClassName="max-sm:[--line-rest:0%]">
         Work
       </TextLink>,
     ).querySelector("a");
     expect(classesOf(wordsOf(link))).toEqual(
-      expect.arrayContaining(["underline", "max-sm:no-underline"]),
+      expect.arrayContaining(["[--line-rest:100%]", "max-sm:[--line-rest:0%]"]),
+    );
+  });
+
+  it("REQ-MOT-04 hover and focus draw a 2 px glow line over the underline from the inline start, and the arrow nudges 4 px on", () => {
+    const link = render(
+      <TextLink href="/work/archelab">Read the case study</TextLink>,
+    ).querySelector("a");
+    const line = lineOf(link);
+
+    expect(classesOf(link)).toEqual(
+      expect.arrayContaining(["group/link", "active:text-paper"]),
+    );
+    expect(line?.textContent).toBe("Read the case study");
+    expect(classesOf(line)).toEqual(
+      expect.arrayContaining([
+        "[background-size:var(--line-draw,0%)_2px,var(--line-rest,0%)_1px]",
+        "group-hover/link:[--line-draw:100%]",
+        "group-focus-visible/link:[--line-draw:100%]",
+        "group-active/link:[--line-draw:100%]",
+        "group-hover/link:duration-450",
+        "duration-300",
+      ]),
+    );
+    expect(classesOf(arrowOf(link))).toEqual(
+      expect.arrayContaining([
+        "group-hover/link:transform-[translateX(4px)]",
+        "group-focus-visible/link:transform-[translateX(4px)]",
+      ]),
+    );
+  });
+
+  it("REQ-I18N-01 the glow line draws from the inline start, so from the right on a right-to-left page, and the arrow's nudge mirrors with it", () => {
+    const link = render(<TextLink href="/about">About</TextLink>).querySelector(
+      "a",
+    );
+
+    expect(classesOf(lineOf(link))).toEqual(
+      expect.arrayContaining([
+        "[--line-start:0%]",
+        "[--line-end:100%]",
+        "rtl:[--line-start:100%]",
+        "rtl:[--line-end:0%]",
+        "group-hover/link:[background-position-x:var(--line-start),0]",
+      ]),
+    );
+    // A transform, not translate: the arrow's own mirror turns it too.
+    expect(classesOf(arrowOf(link))).toContain("rtl:-scale-x-100");
+    expect(arrowOf(link)?.className).not.toMatch(/translate-x/);
+  });
+
+  it("REQ-A11Y-03 REQ-A11Y-04 in calm mode the line never draws, it fades in whole, and the arrow stays put; under reduced motion too", () => {
+    const link = render(<TextLink href="/about">About</TextLink>).querySelector(
+      "a",
+    );
+
+    expect(classesOf(lineOf(link))).toEqual(
+      expect.arrayContaining([
+        "calm:[--line-draw:100%]!",
+        "calm:from-transparent",
+        "calm:group-hover/link:from-glow",
+        "calm:group-focus-visible/link:from-glow",
+      ]),
+    );
+    expect(classesOf(arrowOf(link))).toEqual(
+      expect.arrayContaining([
+        "calm:transform-none!",
+        "motion-reduce:transform-none!",
+      ]),
+    );
+  });
+
+  it("REQ-MOT-04 footer links draw the glow line with no underline at rest, and show their arrow as it nudges", () => {
+    const link = render(
+      <TextLink href="/about" variant="footer">
+        About
+      </TextLink>,
+    ).querySelector("a");
+
+    expect(classesOf(wordsOf(link))).not.toContain("[--line-rest:100%]");
+    expect(classesOf(lineOf(link))).toContain(
+      "group-hover/link:[--line-draw:100%]",
+    );
+    expect(classesOf(arrowOf(link))).toEqual(
+      expect.arrayContaining([
+        "opacity-0",
+        "group-hover/link:opacity-100",
+        "group-focus-visible/link:opacity-100",
+        "group-hover/link:transform-[translateX(4px)]",
+      ]),
     );
   });
 
@@ -931,6 +1037,226 @@ describe("Pills", () => {
     expect(classesOf(button)).toEqual(
       expect.arrayContaining(["min-h-11", "min-w-11", "rounded-full"]),
     );
+  });
+});
+
+describe("Pill motion", () => {
+  it("REQ-MOT-04 every pill lifts 2 px on hover and keyboard focus and sinks back to 97 percent on a press", () => {
+    const host = render(
+      <>
+        <PillLink href="/work" variant="primary" size="lg">
+          See the work
+        </PillLink>
+        <PillLink href="/contact">Send a message</PillLink>
+        <PillButton variant="quiet" size="sm">
+          Copy
+        </PillButton>
+      </>,
+    );
+
+    for (const pill of host.querySelectorAll("a, button")) {
+      expect(classesOf(pill)).toEqual(
+        expect.arrayContaining([
+          "group/pill",
+          "hover:-translate-y-0.5",
+          "focus-visible:-translate-y-0.5",
+          "active:translate-y-0",
+          "active:scale-97",
+          "min-w-11",
+        ]),
+      );
+      // The colours keep today's 150 ms; only the movement and the glow are new.
+      expect(pill.className).toContain("color_150ms");
+      expect(classesOf(pill)).not.toContain("transition-colors");
+    }
+  });
+
+  it("REQ-MOT-04 an outline or quiet pill glows with a faint 1 px glow ring; the primary pill's glow is stronger, with no ring", () => {
+    const host = render(
+      <>
+        <PillLink href="/work" variant="primary" size="lg">
+          See the work
+        </PillLink>
+        <PillLink href="/contact">Send a message</PillLink>
+      </>,
+    );
+    const [primary, outline] = [...host.querySelectorAll("a")];
+
+    expect(classesOf(outline)).toEqual(
+      expect.arrayContaining([
+        "hover:ring-1",
+        "hover:ring-glow/25",
+        "focus-visible:ring-glow/25",
+        "active:ring-0",
+      ]),
+    );
+    expect(outline?.className).toContain(
+      "hover:shadow-[0_10px_24px_-12px_color-mix(in_oklab,var(--color-glow)_70%,transparent)]",
+    );
+    expect(primary?.className).toContain(
+      "hover:shadow-[0_12px_30px_-10px_color-mix(in_oklab,var(--color-glow)_85%,transparent)]",
+    );
+    expect(classesOf(primary)).not.toContain("hover:ring-1");
+  });
+
+  it("REQ-MOT-04 a forward or out arrow nudges 3 px on; Skip intro's down arrow does not", () => {
+    const host = render(
+      <>
+        <PillLink href="/work" variant="primary" size="lg">
+          See the work
+        </PillLink>
+        <PillLink href="https://github.com/T7SEN" arrow="auto">
+          GitHub
+        </PillLink>
+        <PillLink href="#work" variant="quiet" size="sm" arrow="down">
+          Skip intro
+        </PillLink>
+      </>,
+    );
+    const [forward, out, down] = [...host.querySelectorAll("svg")];
+
+    for (const icon of [forward, out]) {
+      expect(classesOf(icon)).toEqual(
+        expect.arrayContaining([
+          "group-hover/pill:transform-[translateX(3px)]",
+          "group-focus-visible/pill:transform-[translateX(3px)]",
+          "rtl:-scale-x-100",
+        ]),
+      );
+    }
+    expect(down?.getAttribute("class")).not.toContain("translateX");
+  });
+
+  it("REQ-A11Y-03 REQ-A11Y-04 calm mode and reduced motion keep a pill's colour and glow and drop its lift, press and nudge; a disabled pill stays put", () => {
+    const host = render(
+      <PillButton variant="primary" size="lg" disabled>
+        Send message
+      </PillButton>,
+    );
+    const button = host.querySelector("button");
+
+    expect(classesOf(button)).toEqual(
+      expect.arrayContaining([
+        "calm:translate-none!",
+        "calm:scale-none!",
+        "motion-reduce:translate-none!",
+        "motion-reduce:scale-none!",
+        "disabled:translate-none!",
+        "disabled:shadow-none!",
+      ]),
+    );
+    expect(hover.PILL_ARROW.split(" ")).toEqual(
+      expect.arrayContaining([
+        "calm:transform-none!",
+        "motion-reduce:transform-none!",
+        "group-disabled/pill:transform-none!",
+      ]),
+    );
+  });
+
+  it("REQ-MOT-04 the bar's Sound, Ctrl K and Menu, the hero's and footer's Calm switch and the footer's Sound and Analytics pills all move as pills", () => {
+    const host = render(
+      <>
+        <SiteHeader />
+        <SiteFooter year={2027} />
+        <CalmToggle variant="pill" />
+      </>,
+    );
+    const controls = [
+      ...host.querySelectorAll('nav[aria-label="Site controls"] button'),
+      ...host.querySelectorAll('[role="switch"]'),
+      ...host.querySelectorAll('[data-part="sound-pill"]'),
+    ];
+
+    expect(controls.length).toBeGreaterThanOrEqual(7);
+    for (const control of controls) {
+      expect(classesOf(control)).toEqual(
+        expect.arrayContaining(["group/pill", "hover:-translate-y-0.5"]),
+      );
+    }
+  });
+
+  it("REQ-MOT-04 the boxed link lifts and glows as a pill, and its arrow nudges on", () => {
+    const link = render(
+      <BoxedLink href="/work" note="No 3D · Static HTML">
+        Open the full index
+      </BoxedLink>,
+    ).querySelector("a");
+
+    expect(classesOf(link)).toEqual(
+      expect.arrayContaining([
+        "group/pill",
+        "hover:-translate-y-0.5",
+        "active:scale-97",
+        "hover:ring-glow/25",
+      ]),
+    );
+    expect(classesOf(arrowOf(link?.firstElementChild ?? null))).toContain(
+      "group-hover/pill:transform-[translateX(3px)]",
+    );
+  });
+
+  it("REQ-I18N-01 the hover classes use no physical left or right utility", () => {
+    const all = Object.values(hover)
+      .filter((value): value is string => typeof value === "string")
+      .join(" ");
+    expect(all.length).toBeGreaterThan(0);
+    expect(findPhysicalClasses(all)).toEqual([]);
+  });
+});
+
+describe("The calm mirror", () => {
+  useLiveRoot();
+
+  afterEach(() => {
+    device.setSystem(false);
+    calmStore.setChosen(false);
+    document.documentElement.removeAttribute("data-calm");
+  });
+
+  it("REQ-CNT-01 it renders nothing, so the static HTML has no data-calm", () => {
+    expect(renderToStaticMarkup(<CalmMirror />)).toBe("");
+    expect(document.documentElement.hasAttribute("data-calm")).toBe(false);
+  });
+
+  it("REQ-A11Y-04 once running it mirrors calm on the html element: on with the toggle, off again with it", async () => {
+    await mountLive(<CalmMirror />);
+    const html = document.documentElement;
+    expect(html.hasAttribute("data-calm")).toBe(false);
+
+    await act(async () => {
+      calmStore.setChosen(true);
+    });
+    expect(html.getAttribute("data-calm")).toBe("");
+
+    await act(async () => {
+      calmStore.setChosen(false);
+    });
+    expect(html.hasAttribute("data-calm")).toBe(false);
+  });
+
+  it("REQ-A11Y-03 the OS setting reaches it too, and it goes when the page tears it down", async () => {
+    await mountLive(<CalmMirror />);
+    const html = document.documentElement;
+
+    await act(async () => {
+      device.setSystem(true);
+    });
+    expect(html.getAttribute("data-calm")).toBe("");
+
+    await act(async () => {
+      liveRoot.unmount();
+    });
+    expect(html.hasAttribute("data-calm")).toBe(false);
+    liveRoot = createRoot(liveHost);
+  });
+
+  it("REQ-A11Y-04 the footer holds it, on every page", async () => {
+    await mountLive(<SiteFooter year={2027} />);
+    await act(async () => {
+      calmStore.setChosen(true);
+    });
+    expect(document.documentElement.getAttribute("data-calm")).toBe("");
   });
 });
 

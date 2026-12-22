@@ -40,7 +40,9 @@ export function partInView(
  * 1024 px and a plain list beside the parts from it. The part being read is
  * marked, aria-current="location" and in glow, and the mark follows the
  * scroll [T7SEN, 19 Nov 2026]; none is marked in the static HTML or above
- * the first part. Measured once a frame at most, on scroll and resize.
+ * the first part. Measured once a frame at most, on scroll and resize. The
+ * list rises into view as one block when it starts below the first screen
+ * (REQ-MOT-05).
  */
 export function PrivacyContents({ name, parts }: PrivacyContentsProps) {
   const [current, setCurrent] = useState<string | null>(null);
@@ -76,7 +78,11 @@ export function PrivacyContents({ name, parts }: PrivacyContentsProps) {
   }, [parts]);
 
   return (
-    <nav aria-label={name} className="lg:sticky lg:top-12 lg:self-start">
+    <nav
+      aria-label={name}
+      data-reveal=""
+      className="lg:sticky lg:top-12 lg:self-start"
+    >
       <ul className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-1 lg:border-s lg:border-raised lg:ps-4">
         {parts.map((part) => (
           <li key={part.id}>

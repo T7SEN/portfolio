@@ -8,7 +8,6 @@ export {
   HAIRLINE,
   HAIRLINE_STRONG,
   LINK_HOVER,
-  LINK_UNDERLINE,
   MONO_CAPS,
   RULE,
 } from "./class-names";
@@ -25,9 +24,10 @@ export {
   type PillSize,
   type PillVariant,
 } from "./pill";
-export { arrowFor, isOnSite, SiteAnchor } from "./site-anchor";
+export { SiteAnchor } from "./site-anchor";
+export { arrowFor, isOnSite } from "./site-href";
 export { SiteFooter } from "./site-footer";
 export { SiteHeader } from "./site-header";
 export { SkipLink } from "./skip-link";
-export { TextLink, type TextLinkVariant } from "./text-link";
+export { LinkWords, TextLink, type TextLinkVariant } from "./text-link";
 export { Wordmark, type WordmarkSize } from "./wordmark";

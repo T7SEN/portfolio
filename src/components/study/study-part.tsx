@@ -13,7 +13,10 @@ type StudyPartProps = {
 };
 
 // Each part of the outline is a section under its own heading, so a screen
-// reader can jump between parts (REQ-CNT-03).
+// reader can jump between parts (REQ-CNT-03). Below the first screen a full
+// part's title rises word by word on its own, while a compact part, whose
+// title is a small label, rises whole as one block (REQ-MOT-05). The scroll
+// rail marks each part by its title (D-228).
 export function StudyPart({
   id,
   title,
@@ -28,6 +31,8 @@ export function StudyPart({
     <section
       id={id}
       aria-labelledby={headingId}
+      data-rail-part={title}
+      data-reveal={isCompact ? "" : undefined}
       className={cx("scroll-mt-8", className)}
     >
       <h2

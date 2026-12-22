@@ -3,6 +3,12 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 // storage, which no server ever reads.
 const STORAGE_KEY = "portfolio:calm";
 
+/**
+ * The attribute CSS reads calm from: present on the html element while calm
+ * is on, from the OS or the toggle (globals.css has the calm variant).
+ */
+export const CALM_ATTRIBUTE = "data-calm";
+
 export type CalmSnapshot = {
   /** What every motion decision reads: system or chosen. */
   calm: boolean;
@@ -21,6 +27,13 @@ export type CalmStore = {
    * motion, calm stays on whatever the toggle says.
    */
   setChosen(on: boolean): void;
+  /**
+   * Writes calm onto the element as data-calm, for CSS, and keeps it current
+   * while held. The returned function lets go; when the last holder of an
+   * element lets go, the attribute goes with it. The server renders without
+   * it, as the server snapshot allows motion.
+   */
+  mirror(element: Element): () => void;
 };
 
 // What the static HTML assumes before any script runs: motion allowed,
@@ -91,28 +104,64 @@ export function createCalmStore(
 
   const onSystemChange = () => update(compute(current().chosen));
 
+  function subscribe(listener: () => void) {
+    if (listeners.size === 0) {
+      query?.addEventListener("change", onSystemChange);
+      // The setting may have changed while nobody listened.
+      onSystemChange();
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        query?.removeEventListener("change", onSystemChange);
+      }
+    };
+  }
+
+  // Each mirrored element with how many holders it has. Two islands may hold
+  // the html element at once; the first to let go must not take it away.
+  const mirrors = new Map<Element, number>();
+  let stopMirroring: (() => void) | null = null;
+
+  function paintMirrors() {
+    const { calm } = current();
+    for (const element of mirrors.keys()) {
+      if (calm) element.setAttribute(CALM_ATTRIBUTE, "");
+      else element.removeAttribute(CALM_ATTRIBUTE);
+    }
+  }
+
   return {
     getSnapshot: current,
     getServerSnapshot: () => INITIAL,
-
-    subscribe(listener) {
-      if (listeners.size === 0) {
-        query?.addEventListener("change", onSystemChange);
-        // The setting may have changed while nobody listened.
-        onSystemChange();
-      }
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          query?.removeEventListener("change", onSystemChange);
-        }
-      };
-    },
+    subscribe,
 
     setChosen(on) {
       writeChosen(storage, on);
       update(compute(on));
+    },
+
+    mirror(element) {
+      mirrors.set(element, (mirrors.get(element) ?? 0) + 1);
+      stopMirroring ??= subscribe(paintMirrors);
+      paintMirrors();
+      let isHeld = true;
+      return () => {
+        if (!isHeld) return;
+        isHeld = false;
+        const holders = (mirrors.get(element) ?? 1) - 1;
+        if (holders > 0) {
+          mirrors.set(element, holders);
+          return;
+        }
+        mirrors.delete(element);
+        element.removeAttribute(CALM_ATTRIBUTE);
+        if (mirrors.size === 0) {
+          stopMirroring?.();
+          stopMirroring = null;
+        }
+      };
     },
   };
 }

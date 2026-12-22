@@ -9,9 +9,11 @@ type StudyLinksProps = {
   layout?: "column" | "row";
 };
 
+// The list rises into view as one block below the first screen (REQ-MOT-05).
 export function StudyLinks({ links, layout = "column" }: StudyLinksProps) {
   return (
     <ul
+      data-reveal=""
       className={cx(
         "flex",
         layout === "row" ? "flex-wrap gap-x-7" : "flex-col",

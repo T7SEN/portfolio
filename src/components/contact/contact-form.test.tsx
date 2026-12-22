@@ -13,6 +13,7 @@ import { skyMessage } from "@/lib/sky-message";
 import { findPhysicalClasses } from "../../../scripts/class-scan-lib.mjs";
 
 import { ContactForm, NOSCRIPT_STYLE } from "./contact-form";
+import { AddressWords } from "./contact-result";
 import { FORM_PANEL_PADDING } from "./form-panel";
 import { readTurnstileSiteKey } from "./site-key";
 
@@ -620,5 +621,25 @@ describe("ContactForm, once the island runs", () => {
       sentAt: null,
     });
     root = createRoot(host);
+  });
+});
+
+describe("AddressWords", () => {
+  it("REQ-MOT-04 the public address is a mail link that draws the glow line over its underline", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      <AddressWords words={`Write to ${site.email} instead.`} />,
+    );
+    const link = host.querySelector("a");
+    expect(link?.getAttribute("href")).toBe(`mailto:${site.email}`);
+    expect(link?.className).toContain("group/link");
+    expect(link?.className).not.toMatch(/(^|\s)underline(\s|$)/);
+    expect(
+      link?.querySelector('[data-part="link-words"]')?.className,
+    ).toContain("[--line-rest:100%]");
+    expect(link?.querySelector('[data-part="link-line"]')?.className).toContain(
+      "group-hover/link:[--line-draw:100%]",
+    );
+    expect(host.textContent).toBe(`Write to ${site.email} instead.`);
   });
 });

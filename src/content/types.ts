@@ -49,8 +49,17 @@ export type FullSlug = "making-of" | "coup-online" | "archelab";
 export type ShortSlug = "t7sen-url" | "systemseven";
 export type StudySlug = FullSlug | ShortSlug;
 
-/** Every number shown names where it came from. */
-export type ResultRow = { label: Text; value: Text; source: Text };
+/**
+ * Every number shown names where it came from. A figure that is a real whole
+ * number also gives it as a number, which the page may count up to; text
+ * figures such as "Under 4.2 ms" give none and never count (REQ-MOT-06).
+ */
+export type ResultRow = {
+  label: Text;
+  value: Text;
+  source: Text;
+  whole?: number;
+};
 
 /** How a study is listed: its home row or card, and its row in the /work table. */
 export type Listing = {

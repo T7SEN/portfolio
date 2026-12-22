@@ -928,12 +928,13 @@ type PassRailProps = {
 
 // Five ticks under the row, the middle card's lit, so a visitor sees where
 // the slide stands and that it ends. Decorative: each card says "Pass 2 of
-// 5" in words.
+// 5" in words. The scroll rail reads data-middle for its five squares.
 function PassRail({ middle }: PassRailProps) {
   return (
     <div
       aria-hidden="true"
       data-part="pass-rail"
+      data-middle={middle}
       className="flex justify-center gap-2"
     >
       {PASSES.map((pass, index) => (

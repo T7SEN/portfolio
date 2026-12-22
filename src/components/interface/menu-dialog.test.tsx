@@ -12,12 +12,30 @@ import { findPhysicalClasses } from "../../../scripts/class-scan-lib.mjs";
 
 import MenuDialog from "./menu-dialog";
 import { MENU_ROWS } from "./menu-rows";
+import {
+  iconPath,
+  LEAVE_LIMIT_MS,
+  MENU_CLOSE_HOLD_MS,
+  PREVIEW,
+} from "./menu-sweep-math";
 
 const route = vi.hoisted(() => ({ pathname: "/" as string | null }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
 }));
+
+// The real link, with the move's transition types shown as an attribute.
+vi.mock("next/link", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/link")>();
+  const RealLink = actual.default;
+  return {
+    ...actual,
+    default: (props: React.ComponentProps<typeof RealLink>) => (
+      <RealLink {...props} data-types={props.transitionTypes?.join(" ")} />
+    ),
+  };
+});
 
 let host: HTMLDivElement;
 let root: Root;
@@ -152,6 +170,23 @@ describe("MenuDialog", () => {
     expect(rows()[4]?.lastElementChild?.className).toContain("text-violet");
   });
 
+  it("REQ-NAV-03 REQ-MOT-07 every link in the menu sends the menu's one move type, so the pages animate nothing under it", async () => {
+    await render();
+    await openMenu();
+    expect(rows().map((row) => row.getAttribute("data-types"))).toEqual(
+      studies.map(() => "menu"),
+    );
+    const pages = [
+      ...(dialog()?.querySelectorAll<HTMLAnchorElement>(
+        'nav[aria-label="Pages"] a[href^="/"], [data-part="menu-privacy"], aside a, a[href="/"]',
+      ) ?? []),
+    ];
+    expect(pages.length).toBeGreaterThan(4);
+    for (const link of pages)
+      expect(link.getAttribute("data-types")).toBe("menu");
+    expect(MENU_ROWS).toHaveLength(studies.length);
+  });
+
   it("REQ-NAV-03 the row in hover or focus turns glow with an arrow, and the preview follows it", async () => {
     await render();
     await openMenu();
@@ -194,6 +229,24 @@ describe("MenuDialog", () => {
     // Shown at every width: below 1024 px after the links, as a compact card.
     expect(preview()?.className).not.toContain("hidden");
     expect(preview()?.className).toContain("max-lg:grid");
+  });
+
+  it("REQ-NAV-03 REQ-MOT-04 the page links draw the glow line, and the small Privacy link draws it over its underline", async () => {
+    await render();
+    await openMenu();
+    const pages = dialog()?.querySelectorAll('nav[aria-label="Pages"] a') ?? [];
+    expect(pages.length).toBeGreaterThan(0);
+    for (const link of pages) {
+      expect(link.className).toContain("group/link");
+      expect(
+        link.querySelector('[data-part="link-line"]')?.className,
+      ).toContain("group-hover/link:[--line-draw:100%]");
+    }
+    const privacy = dialog()?.querySelector('[data-part="menu-privacy"]');
+    expect(privacy?.className).not.toMatch(/(^|\s)underline(\s|$)/);
+    expect(
+      privacy?.querySelector('[data-part="link-words"]')?.className,
+    ).toContain("[--line-rest:100%]");
   });
 
   it("REQ-NAV-03 the link row holds Home first, then About, Contact, All work no 3D, v1 archive and GitHub, the last leaving the site", async () => {
@@ -280,7 +333,20 @@ describe("MenuDialog", () => {
     const close = dialog()?.querySelector<HTMLButtonElement>(
       '[data-part="menu-close"]',
     );
-    expect(close?.textContent).toBe("Close");
+    // The cross alone, named Close, where Menu's lines were (D-227).
+    expect(close?.textContent).toBe("");
+    expect(close?.getAttribute("aria-label")).toBe("Close");
+    expect(close?.querySelector("svg path")?.getAttribute("d")).toBe(
+      iconPath(1),
+    );
+    expect(close?.className).toContain("size-11");
+    // The menu is laid out as wide as the page under it, so its bar sits on
+    // the page's: no scrollbar of its own, and the width the scroll lock
+    // took from the page's kept at its end.
+    expect(dialog()?.className).toContain("[scrollbar-width:none]");
+    expect(dialog()?.className).toContain(
+      "pe-[var(--removed-body-scroll-bar-size,0px)]",
+    );
 
     await act(async () => {
       close?.click();
@@ -311,12 +377,19 @@ describe("MenuDialog", () => {
     expect(overlayStore.takeReturnFocus()).toBe(opener);
   });
 
-  it("REQ-NAV-03 a link chosen in the menu ends it; a link opened in a new tab leaves it open", async () => {
+  it("REQ-NAV-03 REQ-MOT-07 a link to another page leaves the menu over the move until the page changes; a new tab leaves it open", async () => {
     await render();
     await openMenu();
-    const about = dialog()?.querySelector<HTMLAnchorElement>(
-      'nav[aria-label="Pages"] a[href="/about"]',
-    );
+    const link = (href: string) =>
+      dialog()?.querySelector<HTMLAnchorElement>(
+        `nav[aria-label="Pages"] a[href="${href}"]`,
+      );
+    const click = (href: string, init: MouseEventInit = {}) =>
+      act(async () => {
+        link(href)?.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
+        );
+      });
     // No router here: the parent stops the page change the click asks for.
     host.ownerDocument.addEventListener(
       "click",
@@ -324,21 +397,71 @@ describe("MenuDialog", () => {
       { capture: true },
     );
 
-    await act(async () => {
-      about?.dispatchEvent(
-        new MouseEvent("click", {
-          bubbles: true,
-          cancelable: true,
-          ctrlKey: true,
-        }),
-      );
-    });
+    await click("/about", { ctrlKey: true });
     expect(overlayStore.getSnapshot()).toBe("menu");
+    expect(dialog()?.hasAttribute("data-leaving")).toBe(false);
 
+    // The new page draws under the menu, which closes off it once the
+    // path has changed.
+    await click("/about");
+    expect(overlayStore.getSnapshot()).toBe("menu");
+    expect(dialog()?.getAttribute("data-leaving")).toBe("true");
+    route.pathname = "/about";
+    await render();
+    expect(overlayStore.getSnapshot()).toBeNull();
+  });
+
+  it("REQ-NAV-03 REQ-MOT-07 a link whose page never comes closes the menu after the time limit", async () => {
+    await render();
+    await openMenu();
+    host.ownerDocument.addEventListener(
+      "click",
+      (event) => event.preventDefault(),
+      { capture: true },
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => {
+        dialog()
+          ?.querySelector('nav[aria-label="Pages"] a[href="/contact"]')
+          ?.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true }),
+          );
+      });
+      expect(overlayStore.getSnapshot()).toBe("menu");
+      await act(async () => {
+        vi.advanceTimersByTime(LEAVE_LIMIT_MS - 1);
+      });
+      expect(overlayStore.getSnapshot()).toBe("menu");
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(overlayStore.getSnapshot()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["the page on screen", 'nav[aria-label="Pages"] a[href="/"]'],
+    [
+      "a page out of the site",
+      `nav[aria-label="Pages"] a[href="${site.github.href}"]`,
+    ],
+  ])("REQ-NAV-03 a link to %s ends the menu at once", async (_, selector) => {
+    await render();
+    await openMenu();
+    host.ownerDocument.addEventListener(
+      "click",
+      (event) => event.preventDefault(),
+      { capture: true },
+    );
     await act(async () => {
-      about?.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true }),
-      );
+      dialog()
+        ?.querySelector(selector)
+        ?.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true }),
+        );
     });
     expect(overlayStore.getSnapshot()).toBeNull();
   });
@@ -436,6 +559,168 @@ describe("MenuDialog", () => {
     ]);
     // The menu covers the field, and Lenis leaves its wheel alone.
     expect(dialog()?.hasAttribute("data-lenis-prevent")).toBe(true);
+  });
+
+  it("REQ-MOT-07 the halftone's parts are marked: the bar's four controls, each row with its own rule, the rest in order, and its canvas under them", async () => {
+    await render();
+    await openMenu();
+    const menu = dialog();
+    const canvas = menu?.querySelector('canvas[data-part="menu-sweep"]');
+
+    expect(menu?.firstElementChild).toBe(canvas);
+    expect(canvas?.hasAttribute("hidden")).toBe(true);
+    expect(canvas?.getAttribute("aria-hidden")).toBe("true");
+    expect(menu?.querySelectorAll('[data-sweep-part="bar"]')).toHaveLength(4);
+    const rowParts = [
+      ...(menu?.querySelectorAll('[data-sweep-part="row"]') ?? []),
+    ];
+    expect(rowParts.map((row) => row.getAttribute("data-slug"))).toEqual(
+      studies.map((study) => study.slug),
+    );
+    for (const row of rowParts) {
+      expect(row.tagName).toBe("LI");
+      expect(row.querySelector('[data-part="menu-rule"]')).not.toBeNull();
+    }
+    expect(menu?.querySelector('[data-part="menu-rule-top"]')).not.toBeNull();
+    // The list holds its rows alone: the top rule and the light sit beside it.
+    const list = menu?.querySelector('nav[aria-label="Work"] ol');
+    expect(
+      [...(list?.children ?? [])].every((child) => child.tagName === "LI"),
+    ).toBe(true);
+    // The label, the page links, Calm with Privacy, the preview, the hints.
+    expect(menu?.querySelectorAll('[data-sweep-part="part"]')).toHaveLength(5);
+  });
+
+  it("REQ-MOT-07 REQ-A11Y-03 with no Web Animations API to draw with, the menu is at rest at once, the light behind its active row", async () => {
+    await render();
+    await openMenu();
+    const band = dialog()?.querySelector<HTMLElement>(
+      '[data-part="menu-band"]',
+    );
+
+    expect(dialog()?.getAttribute("data-settled")).toBe("true");
+    expect(dialog()?.hasAttribute("data-sweep")).toBe(false);
+    expect(band?.getAttribute("aria-hidden")).toBe("true");
+    expect(band?.style.top).toBe("0px");
+    expect(band?.className).toContain(
+      "group-data-[settled=true]/menu:opacity-100",
+    );
+    expect(band?.className).toContain("bg-raised/80");
+    // Calm moves it without the glide.
+    expect(band?.className).toContain(
+      "calm:[transition:opacity_200ms_ease-out]!",
+    );
+  });
+
+  it("REQ-MOT-07 REQ-A11Y-03 a closing menu holds as long as the halftone's way back, and calm fades it instead", async () => {
+    await render();
+    await openMenu();
+    const backdrop = dialog()?.previousElementSibling as HTMLElement | null;
+
+    expect(MENU_CLOSE_HOLD_MS).toBe(650);
+    for (const element of [dialog(), backdrop]) {
+      expect(element?.style.getPropertyValue("--menu-hold")).toBe(
+        `${MENU_CLOSE_HOLD_MS}ms`,
+      );
+      expect(element?.className).toContain(
+        "data-[state=closed]:[animation:menu-hold_var(--menu-hold)_linear_both]",
+      );
+      expect(element?.className).toContain(
+        "calm:data-[state=open]:[animation:menu-fade-in_200ms_ease-out]!",
+      );
+      expect(element?.className).toContain(
+        "calm:data-[state=closed]:[animation:menu-fade-out_150ms_ease-out_both]!",
+      );
+      expect(element?.className).toContain("data-[sweep]:bg-transparent");
+      expect(element?.className).toContain("data-[instant=true]:animate-none!");
+    }
+  });
+
+  it("REQ-MOT-07 the row in hover or focus nudges its title on and slides its arrow in, mirrored right to left, and calm keeps them still", async () => {
+    await render();
+    await openMenu();
+    const title = rows()[0]?.children[1];
+    const arrow = title?.querySelector("svg");
+
+    expect(title?.className).toContain(
+      "group-data-[active=true]:translate-x-2",
+    );
+    expect(title?.className).toContain(
+      "rtl:group-data-[active=true]:-translate-x-2",
+    );
+    expect(arrow?.getAttribute("class")).toContain("-translate-x-1.5");
+    expect(arrow?.getAttribute("class")).toContain(
+      "group-data-[active=true]:translate-x-0",
+    );
+    for (const element of [title, arrow]) {
+      expect(element?.getAttribute("class")).toContain("calm:translate-none!");
+      expect(element?.getAttribute("class")).toContain(
+        "motion-reduce:translate-none!",
+      );
+    }
+  });
+
+  it("REQ-MOT-07 the preview's words go, then the new row's come in, and the new shape settles", async () => {
+    type Played = {
+      element: Element;
+      frames: Keyframe[];
+      options: KeyframeAnimationOptions;
+      resolve: () => void;
+    };
+    const played: Played[] = [];
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      value(
+        this: Element,
+        frames: Keyframe[],
+        options: KeyframeAnimationOptions,
+      ) {
+        let resolve = () => {};
+        const finished = new Promise<void>((done) => {
+          resolve = done;
+        });
+        played.push({ element: this, frames, options, resolve });
+        return { finished, cancel: () => {} };
+      },
+    });
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      configurable: true,
+      value: () => [],
+    });
+    try {
+      await render();
+      await openMenu();
+      const preview = () => dialog()?.querySelector("aside");
+
+      await act(async () => {
+        rows()[1]?.focus();
+      });
+      expect(preview()?.getAttribute("aria-label")).toBe(
+        "Preview: Coup Online",
+      );
+      // The words still say Making-of while they go.
+      expect(preview()?.textContent).toContain(MENU_ROWS[0]?.line);
+      const going = played.find((entry) => entry.frames.at(-1)?.opacity === 0);
+      expect(going?.options.duration).toBe(PREVIEW.outMs);
+      const still = played.find((entry) => entry.element.tagName === "IMG");
+      expect(still?.element.getAttribute("data-slug")).toBe("coup-online");
+      expect(still?.options.duration).toBe(PREVIEW.settleMs);
+
+      await act(async () => {
+        for (const entry of played) entry.resolve();
+        await new Promise((done) => setTimeout(done, 0));
+      });
+      expect(preview()?.textContent).toContain(MENU_ROWS[1]?.line);
+      const coming = played.find(
+        (entry) =>
+          entry.frames[0]?.opacity === 0 &&
+          entry.element.parentElement === preview(),
+      );
+      expect(coming?.options.duration).toBe(PREVIEW.inMs);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "animate");
+      Reflect.deleteProperty(Element.prototype, "getAnimations");
+    }
   });
 
   it("REQ-I18N-01 uses no physical left or right utility", async () => {

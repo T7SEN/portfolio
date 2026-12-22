@@ -11,10 +11,14 @@ type ElsewhereListProps = {
 
 // GitHub, the stream and the CV on request. An address not supplied yet stays
 // visible text with its marker, never a link to nowhere (REQ-CNT-05); the CV
-// is never a file (REQ-CNT-08).
+// is never a file (REQ-CNT-08). The list rises into view as one block below
+// the first screen (REQ-MOT-05).
 export function ElsewhereList({ links, cv, className }: ElsewhereListProps) {
   return (
-    <ul className={cx("flex flex-col gap-1 text-base font-medium", className)}>
+    <ul
+      data-reveal=""
+      className={cx("flex flex-col gap-1 text-base font-medium", className)}
+    >
       {links.map((link) => (
         <li key={link.label}>
           {isMarker(link.href) ? (

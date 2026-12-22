@@ -230,4 +230,35 @@ describe("Overlays", () => {
     // The stand in has no Esc of its own, so the menu stays open here.
     expect(store.getSnapshot()).toBe("menu");
   });
+
+  it("REQ-MOT-01 REQ-NAV-03 REQ-NAV-04 a browser back or forward closes the open dialog before the router hears it, and after unmount it listens no more", async () => {
+    const store = await load();
+    await act(async () => {
+      store.open("palette");
+    });
+    await flush();
+
+    let openAsRouterHears: string | null = "unheard";
+    const router = () => {
+      openAsRouterHears = store.getSnapshot();
+    };
+    window.addEventListener("popstate", router);
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    window.removeEventListener("popstate", router);
+    expect(openAsRouterHears).toBeNull();
+    expect(store.getSnapshot()).toBeNull();
+
+    await act(async () => {
+      store.open("menu");
+    });
+    await act(async () => {
+      root.unmount();
+    });
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(store.getSnapshot()).toBe("menu");
+    store.close();
+    root = createRoot(host);
+  });
 });

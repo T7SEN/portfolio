@@ -1,9 +1,12 @@
+import { ViewTransition } from "react";
+
 import { cx } from "@/components/site/class-names";
 import { Container } from "@/components/site/container";
 import { Label } from "@/components/site/label";
 import { studyNumber } from "@/content";
 import { studyPage } from "@/content/pages";
 import type { FullStudy as FullStudyContent } from "@/content/types";
+import { MORPH_WORDS, studyMorph } from "@/lib/nav-direction";
 
 import { StudyBreadcrumb } from "./study-breadcrumb";
 import { StudyContents, type ContentsPart } from "./study-contents";
@@ -67,7 +70,13 @@ export function FullStudy({ study }: FullStudyProps) {
             ]}
           />
           <h1 id={TITLE_ID} className="mt-4 font-display text-title font-bold">
-            {study.title}
+            {/* The box the field's re-form lands in, and the title's morph
+                (REQ-MOT-02). */}
+            <ViewTransition {...studyMorph(study.slug, "title")}>
+              <span data-carry-title="" className={MORPH_WORDS}>
+                {study.title}
+              </span>
+            </ViewTransition>
           </h1>
           {study.notice && (
             <p className="mt-5 max-w-measure border-s-2 border-edge ps-4 text-sm text-text">
@@ -77,6 +86,7 @@ export function FullStudy({ study }: FullStudyProps) {
           <section
             id={PART_IDS.summary}
             aria-labelledby={`${PART_IDS.summary}-heading`}
+            data-rail-part={parts.summary}
             className="mt-5 max-w-[47.5rem] scroll-mt-8"
           >
             <h2 id={`${PART_IDS.summary}-heading`} className="sr-only">
@@ -95,6 +105,7 @@ export function FullStudy({ study }: FullStudyProps) {
         </div>
 
         <StudyScreenshot
+          slug={study.slug}
           screenshot={study.screenshot}
           className="mt-12 sm:mt-14"
         />
@@ -102,9 +113,13 @@ export function FullStudy({ study }: FullStudyProps) {
         <div className="mt-12 grid gap-10 sm:mt-14 lg:grid-cols-[minmax(0,13.75rem)_minmax(0,51.25rem)] lg:gap-x-18">
           <StudyContents label={studyPage.contents} parts={CONTENTS} />
           <div className="flex min-w-0 flex-col gap-14">
+            {/* Each paragraph and sub-part rises on its own below the
+                first screen, as the mockup showed (REQ-MOT-05). */}
             <StudyPart id={PART_IDS.problem} title={parts.problem}>
-              <p className={PROSE}>{study.problem.problem}</p>
-              <div>
+              <p data-reveal="" className={PROSE}>
+                {study.problem.problem}
+              </p>
+              <div data-reveal="">
                 <h3 className={SUBHEAD}>{studyPage.problem.constraints}</h3>
                 <ul className={cx(PROSE, "mt-2 list-disc ps-5")}>
                   {study.problem.constraints.map((constraint, index) => (
@@ -112,7 +127,7 @@ export function FullStudy({ study }: FullStudyProps) {
                   ))}
                 </ul>
               </div>
-              <div>
+              <div data-reveal="">
                 <h3 className={SUBHEAD}>{studyPage.problem.role}</h3>
                 <p className={cx(PROSE, "mt-2")}>{study.problem.role}</p>
               </div>
@@ -120,7 +135,7 @@ export function FullStudy({ study }: FullStudyProps) {
 
             <StudyPart id={PART_IDS.approach} title={parts.approach}>
               {study.approach.map((paragraph, index) => (
-                <p key={index} className={PROSE}>
+                <p key={index} data-reveal="" className={PROSE}>
                   {paragraph}
                 </p>
               ))}
@@ -129,7 +144,9 @@ export function FullStudy({ study }: FullStudyProps) {
             </StudyPart>
 
             <StudyPart id={PART_IDS.hardPart} title={parts.hardPart}>
-              <p className={PROSE}>{study.hardPart}</p>
+              <p data-reveal="" className={PROSE}>
+                {study.hardPart}
+              </p>
             </StudyPart>
 
             <StudyPart id={PART_IDS.results} title={parts.results}>
@@ -141,7 +158,7 @@ export function FullStudy({ study }: FullStudyProps) {
 
             <StudyPart id={PART_IDS.wouldChange} title={parts.wouldChange}>
               {study.wouldChange.map((change, index) => (
-                <p key={index} className={PROSE}>
+                <p key={index} data-reveal="" className={PROSE}>
                   {change}
                 </p>
               ))}

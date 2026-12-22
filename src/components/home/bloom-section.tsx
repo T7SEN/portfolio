@@ -30,6 +30,7 @@ export function BloomSection() {
       id="field"
       chapter="bloom"
       name={site.names.field}
+      hold
       className="relative min-h-[260svh] lg:min-h-[220svh]"
     >
       <div data-part="field-screen" className="sticky top-0 isolate h-svh">

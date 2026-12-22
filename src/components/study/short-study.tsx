@@ -1,8 +1,11 @@
+import { ViewTransition } from "react";
+
 import { Container } from "@/components/site/container";
 import { Label } from "@/components/site/label";
 import { studyNumber } from "@/content";
 import { studyPage } from "@/content/pages";
 import type { ShortStudy as ShortStudyContent } from "@/content/types";
+import { MORPH_WORDS, studyMorph } from "@/lib/nav-direction";
 
 import { DotJoined } from "./dot-joined";
 import { InProgressLabel } from "./in-progress-label";
@@ -39,7 +42,13 @@ export function ShortStudy({ study }: ShortStudyProps) {
           {study.inProgress && <InProgressLabel />}
         </div>
         <h1 id={TITLE_ID} className="mt-3 font-display text-title font-bold">
-          {study.title}
+          {/* The box the field's re-form lands in, and the title's morph
+              (REQ-MOT-02). */}
+          <ViewTransition {...studyMorph(study.slug, "title")}>
+            <span data-carry-title="" className={MORPH_WORDS}>
+              {study.title}
+            </span>
+          </ViewTransition>
         </h1>
         {study.inProgress && (
           <p className="mt-2 max-w-measure text-muted">{study.status}</p>

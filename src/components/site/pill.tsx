@@ -2,7 +2,9 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { ArrowIcon } from "./arrow-icon";
 import { cx, HAIRLINE, HAIRLINE_STRONG } from "./class-names";
-import { arrowFor, SiteAnchor } from "./site-anchor";
+import { PILL_ARROW, PILL_GLOW, PILL_GLOW_PRIMARY, PILL_MOTION } from "./hover";
+import { SiteAnchor } from "./site-anchor";
+import { arrowFor } from "./site-href";
 
 /**
  * primary: the one lavender action (glow fill, void text, 7.39 to 1).
@@ -23,15 +25,19 @@ export type PillArrow = "auto" | "down" | "none";
 
 const VARIANTS: Record<PillVariant, string> = {
   // Brightens to paper like every link; void on paper is 18.33 to 1.
-  primary:
+  primary: cx(
     "bg-glow font-semibold text-void hover:bg-paper focus-visible:bg-paper",
+    PILL_GLOW_PRIMARY,
+  ),
   outline: cx(
     "border font-medium text-text hover:border-edge hover:text-paper focus-visible:text-paper",
     HAIRLINE_STRONG,
+    PILL_GLOW,
   ),
   quiet: cx(
     "border text-text hover:border-edge hover:text-paper focus-visible:text-paper",
     HAIRLINE,
+    PILL_GLOW,
   ),
 };
 
@@ -62,8 +68,10 @@ type PillStyle = { variant?: PillVariant; size?: PillSize };
 
 /**
  * The pill's classes, for a control that draws its own inside (the Calm
- * switch). gap: false leaves the space between icon and words to the caller,
- * since two gap classes on one element would fight.
+ * switch, the bar's Sound, Ctrl K and Menu). gap: false leaves the space
+ * between icon and words to the caller, since two gap classes on one element
+ * would fight. Hover and focus lift it with a glow, a press sinks it
+ * (PILL_MOTION, REQ-MOT-04); a forward arrow inside takes PILL_ARROW.
  */
 export function pillClassName({
   variant = "outline",
@@ -71,7 +79,8 @@ export function pillClassName({
   gap = true,
 }: PillStyle & { gap?: boolean } = {}) {
   return cx(
-    "inline-flex min-w-11 cursor-pointer items-center justify-center rounded-full text-center leading-tight transition-colors",
+    "inline-flex min-w-11 cursor-pointer items-center justify-center rounded-full text-center leading-tight",
+    PILL_MOTION,
     VARIANTS[variant],
     SIZES[size],
     gap && GAPS[size],
@@ -104,7 +113,10 @@ export function PillLink({
       {arrow === "down" && <ArrowIcon direction="down" className={iconClass} />}
       {children}
       {arrow === "auto" && (
-        <ArrowIcon direction={arrowFor(href)} className={iconClass} />
+        <ArrowIcon
+          direction={arrowFor(href)}
+          className={cx(iconClass, PILL_ARROW)}
+        />
       )}
     </SiteAnchor>
   );

@@ -200,6 +200,31 @@ describe("Hero", () => {
     expect(VEIL_DENSE).toBeGreaterThan(VEIL_TEXT);
   });
 
+  it("REQ-MOT-04 the hero's actions, Skip intro and the Calm switch lift as pills; the phone's text-link forms keep no glow round them, and only the forward arrow nudges", () => {
+    const hero = render(<Hero />);
+    const see = hero.querySelector('a[href="/work"]');
+    const message = hero.querySelector('a[href="/contact"]');
+    const skip = hero.querySelector('a[href="#work"]');
+    const calm = hero.querySelector('[role="switch"]');
+
+    for (const control of [see, message, skip, calm]) {
+      expect(classesOf(control)).toEqual(
+        expect.arrayContaining(["group/pill", "hover:-translate-y-0.5"]),
+      );
+    }
+    for (const textLink of [message, skip]) {
+      expect(classesOf(textLink)).toEqual(
+        expect.arrayContaining(["max-sm:shadow-none!", "max-sm:ring-0!"]),
+      );
+    }
+    const nudge = "group-hover/pill:transform-[translateX(3px)]";
+    expect(classesOf(see?.querySelector("svg"))).toContain(nudge);
+    expect(classesOf(message?.querySelector("svg"))).toContain(nudge);
+    for (const icon of skip?.querySelectorAll("svg") ?? []) {
+      expect(classesOf(icon)).not.toContain(nudge);
+    }
+  });
+
   it("REQ-CNT-10 the h1 holds the tier 3 headline in two lines, the second muted", () => {
     const h1s = render(<Hero />).querySelectorAll("h1");
     expect(h1s).toHaveLength(1);

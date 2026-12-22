@@ -1,5 +1,7 @@
 import { cx, LINK_HOVER } from "@/components/site/class-names";
+import { LINK_PRESS } from "@/components/site/hover";
 import { SiteAnchor } from "@/components/site/site-anchor";
+import { LinkWords } from "@/components/site/text-link";
 import { studyPage } from "@/content/pages";
 
 type StudyBreadcrumbProps = {
@@ -19,11 +21,12 @@ export function StudyBreadcrumb({ title }: StudyBreadcrumbProps) {
           <SiteAnchor
             href={work.href}
             className={cx(
-              "inline-flex min-h-11 items-center text-text underline underline-offset-2",
+              "inline-flex min-h-11 items-center text-text",
               LINK_HOVER,
+              LINK_PRESS,
             )}
           >
-            {work.label}
+            <LinkWords underlined>{work.label}</LinkWords>
           </SiteAnchor>
         </li>
         <li className="flex items-center gap-x-2">

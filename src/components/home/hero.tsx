@@ -3,6 +3,7 @@ import { ArrowIcon } from "@/components/site/arrow-icon";
 import { CalmToggle } from "@/components/site/calm-toggle";
 import { cx } from "@/components/site/class-names";
 import { Container } from "@/components/site/container";
+import { PILL_ARROW } from "@/components/site/hover";
 import { Label } from "@/components/site/label";
 import { PillLink, pillClassName } from "@/components/site/pill";
 import { SiteAnchor } from "@/components/site/site-anchor";
@@ -42,7 +43,11 @@ export function Hero() {
   const copy = heroCopy(STATIC_TIER);
 
   return (
-    <section aria-label={site.names.intro} data-chapter="hero">
+    <section
+      aria-label={site.names.intro}
+      data-chapter="hero"
+      data-rail-tone="field"
+    >
       <Container
         width="full"
         className={cx(
@@ -118,19 +123,20 @@ export function Hero() {
               )}
             />
             {/* A text link with its arrow on phones, as the phone preview
-                draws it; an outline pill from 640 px. */}
+                draws it; an outline pill from 640 px. As a text link it
+                lifts with no glow round it (REQ-MOT-04). */}
             <SiteAnchor
               href="/contact"
               className={cx(
                 pillClassName({ variant: "outline", size: "lg" }),
-                "mt-1 justify-self-start max-sm:min-h-11 max-sm:min-w-0 max-sm:border-0 max-sm:px-0 max-sm:py-0 sm:mt-0",
+                "mt-1 justify-self-start max-sm:min-h-11 max-sm:min-w-0 max-sm:border-0 max-sm:px-0 max-sm:py-0 max-sm:shadow-none! max-sm:ring-0! sm:mt-0",
                 "max-sm:[@media(max-height:40rem)]:mt-0",
               )}
             >
               {copy.secondaryAction}
               <ArrowIcon
                 direction="forward"
-                className="size-4 text-glow sm:hidden"
+                className={cx("size-4 text-glow sm:hidden", PILL_ARROW)}
               />
             </SiteAnchor>
           </div>
@@ -144,7 +150,7 @@ export function Hero() {
             href="#work"
             className={cx(
               pillClassName({ variant: "quiet", size: "sm" }),
-              "mt-1 justify-self-end max-sm:min-w-0 max-sm:border-0 max-sm:px-0 max-sm:py-0 max-sm:font-sans max-sm:text-[0.9375rem] max-sm:font-medium max-sm:tracking-normal sm:mt-0 sm:justify-self-start",
+              "mt-1 justify-self-end max-sm:min-w-0 max-sm:border-0 max-sm:px-0 max-sm:py-0 max-sm:font-sans max-sm:text-[0.9375rem] max-sm:font-medium max-sm:tracking-normal max-sm:shadow-none! max-sm:ring-0! sm:mt-0 sm:justify-self-start",
               "max-sm:[@media(max-height:40rem)]:mt-0",
             )}
           >

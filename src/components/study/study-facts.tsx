@@ -36,7 +36,8 @@ function FactLink({ link }: { link: Link }) {
 
 // Role, Built with, Live and Code under the summary, as mono labels over
 // their values. A study whose repository is not public says its code is on
-// request.
+// request. The row rises into view as one block when it starts below the
+// first screen (REQ-MOT-05).
 export function StudyFacts({ study, className }: StudyFactsProps) {
   const { facts } = studyPage;
   const rows = [
@@ -56,6 +57,7 @@ export function StudyFacts({ study, className }: StudyFactsProps) {
 
   return (
     <dl
+      data-reveal=""
       className={cx(
         "grid max-w-[62.5rem] grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4",
         className,

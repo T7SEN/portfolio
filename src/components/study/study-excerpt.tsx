@@ -11,12 +11,13 @@ type StudyExcerptProps = {
 // A short excerpt of the real code in a raised panel, headed by its language
 // and the file it comes from, with its caption under the panel. Until it is
 // taken from the repo, its place is a dashed box holding the marker
-// (REQ-CNT-05).
+// (REQ-CNT-05). The panel and its caption rise into view as one block below
+// the first screen (REQ-MOT-05).
 export function StudyExcerpt({ excerpt }: StudyExcerptProps) {
   if (typeof excerpt === "string") return <DashedBox>{excerpt}</DashedBox>;
 
   return (
-    <figure>
+    <figure data-reveal="">
       <div
         className={cx("overflow-hidden rounded-2xl border bg-raised", HAIRLINE)}
       >

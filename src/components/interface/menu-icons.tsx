@@ -36,6 +36,21 @@ export function CloseIcon({ className }: IconProps) {
   return <Icon path="M6 6l12 12M18 6 6 18" className={className} />;
 }
 
+/**
+ * The menu's Close: the cross as two lines in the order of Menu's, the long
+ * one first, so the menu's sweep can turn Menu's lines into it and back
+ * (menu-sweep.ts, iconPath). Mirrored like Menu's on a right to left page,
+ * where the turn starts from them; the cross is the same either way.
+ */
+export function MenuCloseIcon({ className }: IconProps) {
+  return (
+    <Icon
+      path="M6 6L18 18M18 6L6 18"
+      className={cx("rtl:-scale-x-100", className)}
+    />
+  );
+}
+
 /** A magnifying glass: the palette's button on phones. */
 export function SearchIcon({ className }: IconProps) {
   return (

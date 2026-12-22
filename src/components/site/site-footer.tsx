@@ -3,6 +3,7 @@ import { PaletteInvite } from "@/components/interface/palette-button";
 import { SoundToggle } from "@/components/sound/sound-toggle";
 import { copyright, site } from "@/content/site";
 
+import { CalmMirror } from "./calm-mirror";
 import { CalmToggle } from "./calm-toggle";
 import { cx, RULE } from "./class-names";
 import { Container } from "./container";
@@ -27,12 +28,14 @@ type SiteFooterProps = {
 // at the end with the analytics switch beside them (REQ-PRIV-06), and the
 // copyright row with the way into the palette in its middle and the Privacy
 // link at its end. The links carry the id the bar's Menu links to with
-// scripts off; the controls that need a script are hidden then.
+// scripts off; the controls that need a script are hidden then. The footer is
+// on every page, so it also holds the calm mirror that CSS reads calm from.
 export function SiteFooter({
   year = new Date().getFullYear(),
 }: SiteFooterProps) {
   return (
     <footer className={cx("mt-16 border-t", RULE)}>
+      <CalmMirror />
       <Container className="pt-14 pb-12">
         <div className="mb-10 flex flex-wrap items-start justify-between gap-x-8 gap-y-6">
           <div>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import { AnalyticsIsland } from "@/components/consent/analytics-island";
 import { ConsentCard } from "@/components/consent/consent-card";
+import { CarryIsland } from "@/components/engine/carry-island";
 import { EngineHost } from "@/components/engine/engine-host";
 import { InterfaceKeys } from "@/components/interface/interface-keys";
 import { Overlays } from "@/components/interface/overlays";
@@ -10,6 +11,8 @@ import {
   LOADER_NOSCRIPT,
   LOADER_SCRIPT,
 } from "@/components/loader/loader-script";
+import { PageReveals } from "@/components/motion/page-reveals";
+import { ScrollRail } from "@/components/motion/scroll-rail";
 import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
@@ -74,8 +77,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Last in body, so the skip link stays the first focus stop. It is
             mounted once here and never recreated on navigation. */}
         <EngineHost />
+        {/* Renders nothing. On a study page opened from home, it measures
+            the title and picture the field re-forms into. */}
+        <CarryIsland />
         {/* Renders nothing. Mounted once, so Lenis lives across routes. */}
         <SmoothScroll />
+        {/* Renders nothing. Reads the route: every page but the home page
+            reveals its titles and blocks below the first screen. */}
+        <PageReveals />
+        {/* Renders nothing. On a fine pointer, the site's own scrollbar,
+            started after first content and kept across routes. */}
+        <ScrollRail />
         {/* Ctrl K and the typed eggs; renders nothing. Then the menu and the
             palette, each loaded on its first open and portalled into body,
             so neither is ever a Tab stop before it opens. */}

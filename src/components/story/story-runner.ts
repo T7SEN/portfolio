@@ -32,6 +32,7 @@ import {
   type Span,
 } from "./story-progress";
 import {
+  frameLift,
   measureLayout,
   sameStages,
   stagesAt,
@@ -138,7 +139,15 @@ export type StoryOptions = {
   middle?: () => Stage | undefined;
   /** The tier the field runs on: plates and the open veil need a live one. */
   tier?: Pick<TierStore, "getSnapshot" | "subscribe">;
+  /**
+   * How far the study row's frame is lifted by its hover now, px (frameLift,
+   * story-stage.ts), read for the row in view when the stages are sent.
+   */
+  rowLift?: (row: number) => number;
 };
+
+/** The frame's lift starts and ends with these (REQ-MOT-04). */
+const LIFT_EVENTS = ["transitionrun", "transitionend", "transitioncancel"];
 
 type Trigger = ReturnType<StoryMotion["ScrollTrigger"]["create"]>;
 type Split = ReturnType<StoryMotion["SplitText"]["create"]>;
@@ -206,6 +215,12 @@ export function startStory(
     tier = tierStore,
   } = options;
   const { chapters, steps, titles } = readStoryElements(root);
+  const rowLift =
+    options.rowLift ??
+    ((row: number) => {
+      const frame = steps[row]?.querySelector('[data-stage="frame"]');
+      return frame ? frameLift(frame, window) : 0;
+    });
 
   const chapterTriggers: Array<{ chapter: ChapterId; trigger: Trigger }> = [];
   const stepTriggers: Trigger[] = [];
@@ -235,6 +250,10 @@ export function startStory(
   let plateLayer: HTMLElement | null = null;
   let unsubscribeTier: (() => void) | null = null;
   let remeasureTimer: ReturnType<typeof setTimeout> | null = null;
+  // The frames whose hover lift is moving now, and the frame loop that
+  // follows them (REQ-MOT-04).
+  const lifting = new Set<EventTarget>();
+  let liftFrame = 0;
 
   function currentPosition(): number {
     return chapterTriggers[0]?.trigger.scroll() ?? 0;
@@ -249,11 +268,13 @@ export function startStory(
   // the screen shows it. Sent only when they moved (sameStages).
   function sendStages(position: number, steps: Span[] = stepSpans()) {
     if (layout === null || isStopped) return;
+    const row = rowInView(position, steps);
     const placed = stagesAt(layout, {
       position,
       height: view.innerHeight,
-      row: rowInView(position, steps),
+      row,
       calm: isCalm,
+      lift: isCalm ? 0 : rowLift(row),
     });
     const next: Stages =
       makingStage === undefined
@@ -303,6 +324,34 @@ export function startStory(
   function onSlideMoved() {
     if (!isReady || isStopped) return;
     sendPasses(currentPosition());
+  }
+
+  // A row's frame lifts 4 px on hover and focus (study-row.tsx); the work
+  // stage rises with it on every frame of the lift's transition, so the
+  // live shape keeps inside its frame (REQ-MOT-04). Only the frame's
+  // translate counts; calm never lifts it.
+  function isFrameLift(event: Event): boolean {
+    return (
+      "propertyName" in event &&
+      event.propertyName === "translate" &&
+      event.target instanceof Element &&
+      event.target.matches('[data-stage="frame"]')
+    );
+  }
+
+  function followLift() {
+    liftFrame = 0;
+    if (isStopped) return;
+    sendStages(currentPosition());
+    if (lifting.size > 0) liftFrame = requestAnimationFrame(followLift);
+  }
+
+  function onLiftMoving(event: Event) {
+    if (!isFrameLift(event) || event.target === null) return;
+    if (event.type === "transitionrun") lifting.add(event.target);
+    else lifting.delete(event.target);
+    // One more frame after the last ends, where the frame came to rest.
+    if (liftFrame === 0) liftFrame = requestAnimationFrame(followLift);
   }
 
   function sameMaking(a: Stage | undefined, b: Stage | undefined): boolean {
@@ -562,6 +611,11 @@ export function startStory(
     resizeObserver?.disconnect();
     resizeObserver = null;
     root.removeEventListener(SLIDE_MOVED, onSlideMoved);
+    for (const type of LIFT_EVENTS)
+      root.removeEventListener(type, onLiftMoving);
+    if (liftFrame !== 0) cancelAnimationFrame(liftFrame);
+    liftFrame = 0;
+    lifting.clear();
     if (resizeFrame !== 0) cancelAnimationFrame(resizeFrame);
     resizeFrame = 0;
     makingStage = undefined;
@@ -640,6 +694,7 @@ export function startStory(
     ScrollTrigger.addEventListener("refresh", onRefresh);
     watchHeight();
     root.addEventListener(SLIDE_MOVED, onSlideMoved);
+    for (const type of LIFT_EVENTS) root.addEventListener(type, onLiftMoving);
     unsubscribeTier = tier.subscribe(() => {
       showPlates();
       remeasureSoon();

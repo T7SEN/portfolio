@@ -1,5 +1,6 @@
 import { Badge } from "@/components/site/badge";
 import { cx } from "@/components/site/class-names";
+import { CARD_LIFT, CARD_MOTION } from "@/components/site/hover";
 import { Panel } from "@/components/site/panel";
 import { TextLink } from "@/components/site/text-link";
 import { studyHref } from "@/content";
@@ -17,7 +18,9 @@ type ShortCardProps = {
 // A short study on the home page: no shape, so a framed card with its own
 // fill. Below 640 px it becomes a compact row, as the phone preview draws
 // it: the name, then the kind and an arrow, the whole row one link. The same
-// markup serves both, so the page holds each study link once.
+// markup serves both, so the page holds each study link once. The card lifts
+// 3 px with a glow border on hover and on keyboard focus inside it, and a
+// press on its link settles it (REQ-MOT-04).
 export function ShortCard({ study, readLabel }: ShortCardProps) {
   const { listing, slug } = study;
   const headingId = `study-${slug}`;
@@ -40,7 +43,13 @@ export function ShortCard({ study, readLabel }: ShortCardProps) {
       as="article"
       padding="none"
       aria-labelledby={headingId}
-      className="relative flex h-full flex-col p-6 max-sm:min-h-14 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:rounded-xl max-sm:px-5 max-sm:py-1.5 sm:p-8"
+      className={cx(
+        "relative flex h-full flex-col p-6 max-sm:min-h-14 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:rounded-xl max-sm:px-5 max-sm:py-1.5 sm:p-8",
+        CARD_MOTION,
+        CARD_LIFT,
+        "has-focus-visible:-translate-y-[3px] has-focus-visible:border-glow/45 has-focus-visible:shadow-[0_20px_44px_-28px_color-mix(in_oklab,var(--color-glow)_60%,transparent)]",
+        "has-[a:active]:translate-y-0 has-[a:active]:scale-[0.985] has-[a:active]:border-glow/60 has-[a:active]:[transition-duration:100ms]",
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 max-sm:contents">
         <h3
@@ -69,7 +78,7 @@ export function ShortCard({ study, readLabel }: ShortCardProps) {
           href={studyHref(slug)}
           aria-label={name}
           className="inline-flex min-h-11 items-center text-[0.9375rem] font-medium max-sm:font-mono max-sm:text-xs max-sm:tracking-[0.08em] max-sm:uppercase max-sm:after:absolute max-sm:after:inset-0"
-          wordsClassName="max-sm:no-underline"
+          wordsClassName="max-sm:[--line-rest:0%]"
         >
           <span className="max-sm:hidden">{readLabel}</span>
           <span

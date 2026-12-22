@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ViewTransition } from "react";
 
 import {
   AboutSection,
@@ -11,6 +12,7 @@ import {
 } from "@/components/home";
 import { StoryDriver } from "@/components/story";
 import { pages } from "@/content/pages";
+import { PAGE_MOVES } from "@/lib/nav-direction";
 
 // The layout's title template does not apply to a page in its own segment,
 // so the home title is set in full here.
@@ -40,9 +42,14 @@ export const metadata: Metadata = {
 // Once the page scrolls, the address follows the chapter being read:
 // "/#field", "/#work", "/#making-of", "/#about", "/#contact", and the plain
 // "/" on the hero (section-address.tsx, D-170).
+//
+// A move to or from another page slides the chapters by its direction
+// (REQ-MOT-01). No wrapper element: the chapters stay main's own children,
+// where the story and its tests find them, and the ViewTransition names
+// each one.
 export default function HomePage() {
   return (
-    <>
+    <ViewTransition enter={PAGE_MOVES} exit={PAGE_MOVES} default="none">
       <Hero />
       <BloomSection />
       <WorkSection />
@@ -51,6 +58,6 @@ export default function HomePage() {
       <ContactSection />
       <SectionAddress />
       <StoryDriver />
-    </>
+    </ViewTransition>
   );
 }

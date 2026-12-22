@@ -152,11 +152,10 @@ test("REQ-NAV-02 the bar holds the home link, then Sound, the palette and Menu i
     ).toEqual([
       soundCopy.toggle.names.off,
       "Open the command palette, Ctrl K",
-      "",
-    ]);
-    await expect(barControls(page).getByRole("button").last()).toHaveText(
       site.controls.menu,
-    );
+    ]);
+    // Menu is its icon alone from D-227 [T7SEN, 22 Nov 2026].
+    await expect(barControls(page).getByRole("button").last()).toHaveText("");
 
     const bar = await boxOf(banner);
     const homeBox = await boxOf(home);
@@ -207,9 +206,8 @@ test("REQ-NAV-02 the bar holds the home link, then Sound, the palette and Menu i
         useInnerText: true,
       });
     }
-    await expect(menuButton(page)).toHaveText(site.controls.menu, {
-      useInnerText: true,
-    });
+    await expect(menuButton(page)).toHaveAccessibleName(site.controls.menu);
+    await expect(menuButton(page)).toHaveText("", { useInnerText: true });
     expect(
       await sideways(page),
       `${path} scrolls sideways`,

@@ -84,8 +84,10 @@ const REST_SETTLE_MS = 8_000;
 // The veil's plates behind the text (story-veil.ts) go with it, and so does
 // the ring the field chapter draws round a mouse (pointer-ring.tsx), which
 // sets its own visibility and would sit inside the box at the pointer.
+// The scroll rail (D-228) is page chrome too: lit after a scroll, its dots
+// would count as light outside the frame.
 const HIDE_TEXT =
-  "header, main, footer, [data-part='veil-plates'], [data-part='pointer-ring'] { visibility: hidden !important; }";
+  "header, main, footer, [data-part='veil-plates'], [data-part='pointer-ring'], [data-part='scroll-rail'] { visibility: hidden !important; }";
 
 async function openHome(page: Page, setup: TierSetup) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -586,8 +588,15 @@ for (const setup of TIERS) {
 // leave the work chapter and the stage follow alone: later that day it read
 // 94.98% to 95.2% on tiers 1 and 2 across the committed build, the taller
 // field chapter (D-118) and the new making-of, each built alone and together.
-// So the line sits a point under that spread, not on it.
-const FRAME_SHARE = 0.94;
+// So the line sits a point under that spread, not on it. From P6.5 the page
+// lays out at this window's full 1,280 px: on a fine pointer the site's own
+// scrollbar (D-228) replaces the native one, 15 px wide here, so the row's
+// frame is 649 px wide, not 640. The width alone moves the reading: on 22 Nov
+// 2026 it read 94.0% to 94.7% at 1,280 px on both tiers (95.7% once on tier
+// 1) and 94.9% to 95.4% at 1,265 px, with the rail or with the native bar
+// given back; every other reading 98.2% to 99.9%. So the line sits a point
+// under the new spread (D-229).
+const FRAME_SHARE = 0.93;
 const FRAME_SCROLL_PX = 100;
 // STAGE_STEP is 0.2 of the half screen, 80 px on this 800 px window, so a
 // 100 px jump glides. Steps of 30 px, one every 150 ms, are each taken at

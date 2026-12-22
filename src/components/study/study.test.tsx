@@ -21,6 +21,7 @@ import { FrameStill } from "./frame-still";
 import { FullStudy, PART_IDS } from "./full-study";
 import { ShortCard } from "./short-card";
 import { ShortStudy } from "./short-study";
+import { StudyNeighbours } from "./study-neighbours";
 import { StudyRow } from "./study-row";
 import { STUDY_STILLS } from "./study-stills";
 
@@ -468,6 +469,70 @@ describe("FullStudy", () => {
   });
 });
 
+describe("the study page's other links (REQ-MOT-04)", () => {
+  it("REQ-MOT-04 the breadcrumb's Work link draws the glow line over its underline, and the study contents draw it with no underline at rest", () => {
+    const study = fullStudies[0];
+    if (study === undefined) throw new Error("No full study");
+    const host = render(<FullStudy study={study} />);
+    const crumb = host.querySelector(
+      `nav[aria-label="${studyPage.breadcrumb.name}"] a`,
+    );
+    expect(classesOf(crumb)).toEqual(
+      expect.arrayContaining(["group/link", "active:text-paper"]),
+    );
+    expect(classesOf(crumb)).not.toContain("underline");
+    expect(
+      classesOf(crumb?.querySelector('[data-part="link-words"]')),
+    ).toContain("[--line-rest:100%]");
+    expect(
+      classesOf(crumb?.querySelector('[data-part="link-line"]')),
+    ).toContain("group-hover/link:[--line-draw:100%]");
+
+    const contents = [
+      ...host.querySelectorAll("nav[aria-labelledby] ol > li > a"),
+    ];
+    expect(contents.length).toBeGreaterThan(0);
+    for (const link of contents) {
+      expect(classesOf(link)).toContain("group/link");
+      expect(
+        classesOf(link.querySelector('[data-part="link-words"]')),
+      ).not.toContain("[--line-rest:100%]");
+      expect(
+        classesOf(link.querySelector('[data-part="link-line"]')),
+      ).toContain("group-hover/link:[--line-draw:100%]");
+    }
+  });
+});
+
+describe("a full study's paragraphs (REQ-MOT-05)", () => {
+  it.each(fullStudies.map((study) => [study.slug, study] as const))(
+    "REQ-MOT-05 %s: each paragraph and sub-part of the problem, approach, hard part and what I would change rises on its own; the summary does not",
+    (_slug, study) => {
+      const host = render(<FullStudy study={study} />);
+      const partIds = [
+        PART_IDS.problem,
+        PART_IDS.approach,
+        PART_IDS.hardPart,
+        PART_IDS.wouldChange,
+      ];
+      for (const id of partIds) {
+        const body = host.querySelector(`#${id} > div`);
+        const paragraphs = [...(body?.querySelectorAll(":scope > p") ?? [])];
+        expect(paragraphs.length, id).toBeGreaterThan(0);
+        for (const paragraph of paragraphs) {
+          expect(paragraph.hasAttribute("data-reveal"), id).toBe(true);
+        }
+      }
+      expect(
+        host.querySelectorAll(`#${PART_IDS.problem} > div > div[data-reveal]`),
+      ).toHaveLength(2);
+      expect(
+        host.querySelectorAll(`#${PART_IDS.summary} [data-reveal]`),
+      ).toHaveLength(0);
+    },
+  );
+});
+
 describe("StudyContents", () => {
   it.each(fullStudies.map((study) => [study.slug, study] as const))(
     "REQ-CNT-03 %s: In this study lists the seven parts as plain links in the static HTML, each to its part",
@@ -853,10 +918,12 @@ describe("StudyRow", () => {
           (chip) => chip.textContent,
         ),
       ).toEqual([...study.listing.stack]);
+      // A figure that counts up holds its value in a hidden copy as well, so
+      // the figure is read as a screen reader reads it (REQ-MOT-06).
       expect(
         [...(details?.querySelectorAll("dl > div") ?? [])].map((metric) => [
           metric.querySelector("dt")?.textContent,
-          metric.querySelector("dd")?.textContent,
+          spokenText(metric.querySelector("dd")),
         ]),
       ).toEqual(study.listing.metrics.map((row) => [row.label, row.value]));
       const read = details?.querySelector(`a[href="${studyHref(study.slug)}"]`);
@@ -959,10 +1026,14 @@ describe("ShortCard", () => {
       // 640 px and none on a phone, where the row is the target.
       const words = read?.querySelector('[data-part="link-words"]');
       expect(classesOf(words)).toEqual(
-        expect.arrayContaining(["underline", "max-sm:no-underline"]),
+        expect.arrayContaining([
+          "[--line-rest:100%]",
+          "max-sm:[--line-rest:0%]",
+        ]),
       );
       expect(classesOf(read)).not.toContain("underline");
-      const [wide, phone] = [...(words?.children ?? [])];
+      const line = words?.querySelector('[data-part="link-line"]');
+      const [wide, phone] = [...(line?.children ?? [])];
       expect(wide?.textContent).toBe(readShort);
       expect(classesOf(wide)).toContain("max-sm:hidden");
       expect(phone?.textContent).toBe(study.listing.studyLabel);
@@ -1045,6 +1116,168 @@ describe("ShortCard", () => {
         "max-sm:after:inset-0",
       ]),
     );
+  });
+});
+
+describe("hover and focus on rows and cards", () => {
+  function rowOf(slug: string) {
+    return render(
+      <StudyRow study={fullOf(slug)} readLabel={readFull} />,
+    ).querySelector("article");
+  }
+
+  it("REQ-MOT-04 a home study row lights its frame and lifts its details 4 px on hover and on focus inside it, and a press settles it", () => {
+    const article = rowOf("making-of");
+    const [, details] = [...(article?.children ?? [])];
+    const classes = classesOf(article);
+
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "group/row",
+        "hover:[&>[data-stage=frame]]:border-glow/55",
+        "has-focus-visible:[&>[data-stage=frame]]:border-glow/55",
+        "has-[a:active]:[&>[data-stage=frame]]:border-glow/75",
+        "hover:[&>[data-stage=frame]>div]:opacity-40",
+      ]),
+    );
+    expect(
+      classes.some((name) =>
+        name.startsWith(
+          "hover:[&>[data-stage=frame]]:shadow-[0_28px_60px_-34px",
+        ),
+      ),
+    ).toBe(true);
+    expect(classesOf(details)).toEqual(
+      expect.arrayContaining([
+        "group-hover/row:-translate-y-1",
+        "group-has-focus-visible/row:-translate-y-1",
+        "group-has-[a:active]/row:translate-y-0",
+      ]),
+    );
+    // A lift is a translate, never a margin or a size: nothing round it
+    // moves and every target keeps its size.
+    const states = allClasses(article ?? document.body)
+      .split(/\s+/)
+      .filter((name) => /(?:^|:)(?:hover|group-hover\/row|has-)/.test(name));
+    expect(
+      states.filter((name) =>
+        /:-?(?:m[tbsexy]?|p[tbsexy]?|h|w|size)-/.test(name),
+      ),
+    ).toEqual([]);
+  });
+
+  it("REQ-MOT-04 the frame lifts 4 px with the details on every tier; tier 3's still brightens, and on tiers 1 and 2 a backdrop filter brightens the live shape behind the frame", () => {
+    const classes = classesOf(rowOf("coup-online"));
+
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "hover:[&>[data-stage=frame]]:-translate-y-1",
+        "has-focus-visible:[&>[data-stage=frame]]:-translate-y-1",
+        "has-[a:active]:[&>[data-stage=frame]]:translate-y-0",
+        "hover:[&_[data-part=frame-still]]:brightness-145",
+        "hover:[&_[data-part=frame-still]]:saturate-120",
+        "hover:[&>[data-stage=frame]]:after:backdrop-brightness-145",
+        "hover:[&>[data-stage=frame]]:after:backdrop-saturate-120",
+        "has-focus-visible:[&>[data-stage=frame]]:after:backdrop-brightness-145",
+        "[&>[data-stage=frame]:has([data-part=frame-still])]:after:hidden",
+      ]),
+    );
+    // The screened glow is gone: a lifted frame would cut it off the field.
+    expect(classes.join(" ")).not.toContain("mix-blend-screen");
+    // The row itself never moves.
+    expect(
+      classes.filter((name) => /^(?:hover|has-[^:]+):-?translate/.test(name)),
+    ).toEqual([]);
+  });
+
+  it("REQ-A11Y-03 REQ-A11Y-04 calm mode and reduced motion keep the row's light and drop its lift", () => {
+    const article = rowOf("archelab");
+    const [, details] = [...(article?.children ?? [])];
+
+    expect(classesOf(article)).toEqual(
+      expect.arrayContaining([
+        "calm:[&>[data-stage=frame]]:translate-none!",
+        "motion-reduce:[&>[data-stage=frame]]:translate-none!",
+      ]),
+    );
+    expect(classesOf(details)).toEqual(
+      expect.arrayContaining([
+        "calm:translate-none!",
+        "motion-reduce:translate-none!",
+      ]),
+    );
+  });
+
+  it("REQ-MOT-04 a short card lifts 3 px with a glow border on hover and on focus inside it, and settles on a press", () => {
+    const card = render(
+      <ShortCard study={shortOf("t7sen-url")} readLabel={readShort} />,
+    ).querySelector("article");
+
+    expect(classesOf(card)).toEqual(
+      expect.arrayContaining([
+        "hover:-translate-y-[3px]",
+        "hover:border-glow/45",
+        "has-focus-visible:-translate-y-[3px]",
+        "has-focus-visible:border-glow/45",
+        "has-[a:active]:translate-y-0",
+        "has-[a:active]:scale-[0.985]",
+        "calm:translate-none!",
+        "motion-reduce:scale-none!",
+      ]),
+    );
+  });
+
+  it("REQ-MOT-04 the previous and next cards lift 3 px; next's arrow nudges 4 px on and previous's 4 px back, both mirrored with the arrow", () => {
+    const nav = render(<StudyNeighbours slug="coup-online" />).querySelector(
+      "nav",
+    );
+    const previous = nav?.querySelector('a[rel="prev"]');
+    const next = nav?.querySelector('a[rel="next"]');
+    const arrowOf = (card: Element | null | undefined) =>
+      card?.querySelector('[aria-hidden="true"]');
+
+    for (const card of [previous, next]) {
+      expect(classesOf(card)).toEqual(
+        expect.arrayContaining([
+          "group/card",
+          "hover:-translate-y-[3px]",
+          "focus-visible:-translate-y-[3px]",
+          "active:scale-[0.985]",
+          "calm:translate-none!",
+        ]),
+      );
+      expect(classesOf(arrowOf(card))).toEqual(
+        expect.arrayContaining([
+          "rtl:-scale-x-100",
+          "calm:transform-none!",
+          "motion-reduce:transform-none!",
+        ]),
+      );
+    }
+    expect(classesOf(arrowOf(next))).toContain(
+      "group-hover/card:transform-[translateX(4px)]",
+    );
+    expect(classesOf(arrowOf(previous))).toContain(
+      "group-hover/card:transform-[translateX(-4px)]",
+    );
+    // The reveal moves the nav, never a card, so the two never meet.
+    expect(nav?.hasAttribute("data-reveal")).toBe(true);
+    expect(previous?.hasAttribute("data-reveal")).toBe(false);
+  });
+
+  it("REQ-MOT-06 a whole number in a row counts up; the static HTML holds the exact value, the only thing read aloud", () => {
+    const values = [...(rowOf("coup-online")?.querySelectorAll("dd") ?? [])];
+
+    expect(values).toHaveLength(2);
+    for (const value of values) {
+      expect(value.querySelector("[data-count-up]")).not.toBeNull();
+    }
+    expect(values.map((value) => spokenText(value))).toEqual([
+      "6,713",
+      "3,251",
+    ]);
+    // A figure written as words stays as it is.
+    expect(rowOf("making-of")?.querySelector("[data-count-up]")).toBeNull();
   });
 });
 

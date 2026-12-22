@@ -7,10 +7,17 @@ type MarkPanelProps = {
 // The /about panel: the purple T7SEN mark over a ring of violet and glow dots
 // that fades towards the mark and the panel's edge, as the launch artboard
 // draws it. The field keeps its own colours; the gradient mark lives here as
-// a logo. Decoration only: the heading beside it names the page.
+// a logo. Decoration only: the heading beside it names the page. Where it
+// starts below the first screen (phones), it rises into view once
+// (REQ-MOT-05).
 export function MarkPanel({ className }: MarkPanelProps) {
   return (
-    <div aria-hidden="true" data-testid="mark-panel" className={className}>
+    <div
+      aria-hidden="true"
+      data-testid="mark-panel"
+      data-reveal=""
+      className={className}
+    >
       <Panel
         padding="none"
         className="relative isolate flex h-full items-center justify-center overflow-hidden"

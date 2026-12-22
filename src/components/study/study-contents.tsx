@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { cx, LINK_HOVER } from "@/components/site/class-names";
+import { LINK_PRESS } from "@/components/site/hover";
+import { LinkWords } from "@/components/site/text-link";
 import { Label } from "@/components/site/label";
 
 export type ContentsPart = { id: string; title: string };
@@ -25,7 +27,8 @@ const LABEL_ID = "study-contents-label";
  * The list of a study's parts, at the inline start and held in view from
  * 1024 px, with the part being read in glow. The static HTML is the plain
  * list of links, so it works with JavaScript off; the observer only marks
- * the current part, and it is disconnected on unmount.
+ * the current part, and it is disconnected on unmount. The list rises into
+ * view as one block when it starts below the first screen (REQ-MOT-05).
  */
 export function StudyContents({ label, parts, className }: StudyContentsProps) {
   const [current, setCurrent] = useState<string | null>(null);
@@ -65,6 +68,7 @@ export function StudyContents({ label, parts, className }: StudyContentsProps) {
   return (
     <nav
       aria-labelledby={LABEL_ID}
+      data-reveal=""
       className={cx("lg:sticky lg:top-8 lg:self-start", className)}
     >
       <Label id={LABEL_ID} parts={[label]} />
@@ -80,9 +84,10 @@ export function StudyContents({ label, parts, className }: StudyContentsProps) {
                   "inline-flex min-h-11 items-center text-[0.9375rem]",
                   isCurrent ? "text-glow" : "text-text",
                   LINK_HOVER,
+                  LINK_PRESS,
                 )}
               >
-                {`${index + 1}. ${part.title}`}
+                <LinkWords>{`${index + 1}. ${part.title}`}</LinkWords>
               </a>
             </li>
           );

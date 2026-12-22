@@ -30,6 +30,7 @@ import { consentStore } from "@/lib/analytics/consent-store";
 import { calmStore } from "@/lib/calm-store";
 import { requestEgg } from "@/lib/eggs";
 import { isFieldRoute } from "@/lib/field-routes";
+import { drawnTier, navTypes } from "@/lib/nav-direction";
 import { overlayStore } from "@/lib/overlay-store";
 import {
   soundStore,
@@ -368,13 +369,25 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
     setActive(activeRow);
   }
 
+  // The palette closes first, so the move's first picture of the page holds
+  // no dialog, and the move carries the types a link to it would
+  // (REQ-MOT-01, REQ-MOT-02).
+  function goTo(href: string) {
+    onCloseAfterRun();
+    router.push(href, {
+      transitionTypes: navTypes(pathname, href, {
+        tier: drawnTier(tierStore.getSnapshot()),
+        calm: calmStore.getSnapshot().calm,
+      }),
+    });
+  }
+
   // A row that closes the palette plays no select of its own: its close
   // tick is the press's one tick.
   function runGo(row: GoRow) {
     const { target } = row;
     if (target.kind === "page") {
-      onCloseAfterRun();
-      router.push(target.href);
+      goTo(target.href);
       return;
     }
     // On the home page the chapter is reached by scrolling, which waits for
@@ -400,8 +413,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
       onCloseAfterRun();
       return;
     }
-    onCloseAfterRun();
-    router.push(`/#${target.id}`);
+    goTo(`/#${target.id}`);
   }
 
   function runSetting(id: SettingId) {

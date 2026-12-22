@@ -1,14 +1,17 @@
+import { ViewTransition } from "react";
+
+import { cx, HAIRLINE, LINK_HOVER, MONO_CAPS } from "@/components/site";
 import {
-  cx,
-  HAIRLINE,
-  LINK_HOVER,
-  LINK_UNDERLINE,
-  MONO_CAPS,
-} from "@/components/site";
+  LINK_ARROW,
+  LINK_LINE,
+  LINK_PRESS,
+  LINK_UNDERLINED,
+} from "@/components/site/hover";
 import { SiteAnchor } from "@/components/site/site-anchor";
 import { studies, studyHref, studyNumber } from "@/content";
 import { pages } from "@/content/pages";
-import type { Study } from "@/content/types";
+import type { Study, StudySlug } from "@/content/types";
+import { MORPH_WORDS, studyMorph } from "@/lib/nav-direction";
 
 type StudyTableProps = {
   /** The id of the heading that names the table (the page's h1). */
@@ -18,6 +21,8 @@ type StudyTableProps = {
 
 type Row = {
   key: string;
+  /** The study the row opens; null for the v1 archive. */
+  slug: StudySlug | null;
   number: string;
   title: string;
   what: string;
@@ -35,9 +40,24 @@ const { headers, v1 } = pages.work.table;
 const COLUMNS =
   "lg:grid-cols-[4rem_minmax(0,1.1fr)_minmax(0,2fr)_minmax(0,1.4fr)_11.25rem]";
 
+// A row lights its background in the raised token on hover, on keyboard focus
+// inside it and on a press (REQ-MOT-04); two side shadows of the same colour
+// carry the light 12 px past its words, and nothing moves. Colour only: each
+// row also rises into view below the first screen, and the reveal writes its
+// own transform and opacity on the row (REQ-MOT-05). Muted, text and glow on
+// raised all pass (6.11, 14.50 and 6.22 to 1).
+const ROW_LIGHT = cx(
+  "[transition:background-color_250ms_cubic-bezier(0.4,0,0.2,1),box-shadow_250ms_cubic-bezier(0.4,0,0.2,1)]",
+  "hover:bg-raised/80 has-focus-visible:bg-raised/80 has-[a:active]:bg-raised/80",
+  "hover:shadow-[-12px_0_0_color-mix(in_oklab,var(--color-raised)_80%,transparent),12px_0_0_color-mix(in_oklab,var(--color-raised)_80%,transparent)]",
+  "has-focus-visible:shadow-[-12px_0_0_color-mix(in_oklab,var(--color-raised)_80%,transparent),12px_0_0_color-mix(in_oklab,var(--color-raised)_80%,transparent)]",
+  "has-[a:active]:shadow-[-12px_0_0_color-mix(in_oklab,var(--color-raised)_80%,transparent),12px_0_0_color-mix(in_oklab,var(--color-raised)_80%,transparent)]",
+);
+
 function rowOf(study: Study): Row {
   return {
     key: study.slug,
+    slug: study.slug,
     number: studyNumber(study.slug),
     title: study.title,
     what: study.listing.what,
@@ -51,6 +71,7 @@ const ROWS: readonly Row[] = [
   ...studies.map(rowOf),
   {
     key: "v1",
+    slug: null,
     number: v1.number,
     title: v1.title,
     what: v1.what,
@@ -124,10 +145,12 @@ export function StudyTable({ labelledBy, className }: StudyTableProps) {
             key={row.key}
             role="row"
             data-study={row.key}
+            data-reveal=""
             className={cx(
               "grid grid-cols-[2.75rem_minmax(0,1fr)] items-baseline gap-x-4 gap-y-3 border-b py-6 lg:gap-x-6 lg:py-6.5",
               HAIRLINE,
               COLUMNS,
+              ROW_LIGHT,
             )}
           >
             <td
@@ -141,7 +164,15 @@ export function StudyTable({ labelledBy, className }: StudyTableProps) {
               scope="row"
               className="col-start-2 row-start-1 text-start text-xl leading-snug font-semibold wrap-break-word lg:text-[1.375rem]"
             >
-              {row.title}
+              {/* A study's title morphs into its page's title as the
+                  study opens (REQ-MOT-02). */}
+              {row.slug === null ? (
+                row.title
+              ) : (
+                <ViewTransition {...studyMorph(row.slug, "title")}>
+                  <span className={MORPH_WORDS}>{row.title}</span>
+                </ViewTransition>
+              )}
             </th>
             <td
               role="cell"
@@ -174,17 +205,22 @@ export function StudyTable({ labelledBy, className }: StudyTableProps) {
                   // finished reads apart from the rest; the words say it too.
                   row.inProgress ? "text-glow" : "text-text",
                   LINK_HOVER,
+                  LINK_PRESS,
                 )}
               >
                 {/* The underline on the words alone, never under the
-                    arrow (LINK_UNDERLINE). */}
-                <span data-part="link-words" className={LINK_UNDERLINE}>
-                  {row.link.label}
+                    arrow, and the glow line drawn over it, as on every
+                    text link (LINK_LINE). */}
+                <span data-part="link-words" className={LINK_UNDERLINED}>
+                  <span data-part="link-line" className={LINK_LINE}>
+                    {row.link.label}
+                  </span>
                 </span>
                 <span
                   aria-hidden="true"
                   className={cx(
                     "ms-1 inline-block rtl:-scale-x-100",
+                    LINK_ARROW,
                     !row.inProgress && "text-glow",
                   )}
                 >

@@ -151,6 +151,37 @@ describe("the privacy page", () => {
     expect(link?.className).toContain("min-h-11");
   });
 
+  it("REQ-MOT-05 below the first screen the summary cards, the turning-off panel and each stored key and question rise into view; with scripts off nothing is hidden", () => {
+    const host = page();
+    const marked = [...host.querySelectorAll("[data-reveal]")];
+    const cards = [
+      ...host.querySelectorAll(
+        `section[aria-label="${privacy.summary.name}"] li`,
+      ),
+    ];
+    const turningOff = host.querySelector("#turning-off > *");
+    const keyRows = [...host.querySelectorAll("#storage dl > div")];
+    const questionRows = [
+      ...host.querySelectorAll("#common-questions dl > div"),
+    ];
+
+    expect(cards).toHaveLength(privacy.summary.cards.length);
+    expect(keyRows).toHaveLength(privacy.storage.keys.length);
+    expect(questionRows).toHaveLength(privacy.common.items.length);
+    for (const block of [...cards, turningOff, ...keyRows, ...questionRows]) {
+      expect(block?.getAttribute("data-reveal")).toBe("");
+    }
+    // The part titles split on their own; the marks hide nothing by
+    // themselves, only the script does.
+    for (const heading of host.querySelectorAll("h2")) {
+      expect(heading.hasAttribute("data-reveal")).toBe(false);
+    }
+    expect(host.querySelector("[data-reveal-waiting]")).toBeNull();
+    expect(marked.length).toBeGreaterThanOrEqual(
+      cards.length + 1 + keyRows.length + questionRows.length,
+    );
+  });
+
   it("REQ-I18N-01 no physical left or right utility", () => {
     const classes = [...page().querySelectorAll("[class]")]
       .map((node) => node.getAttribute("class") ?? "")

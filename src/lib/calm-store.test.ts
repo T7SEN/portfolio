@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createCalmStore } from "./calm-store";
+import { CALM_ATTRIBUTE, createCalmStore } from "./calm-store";
 
 const KEY = "portfolio:calm";
 
@@ -279,6 +279,64 @@ describe("calm store", () => {
     expect(store.getServerSnapshot()).toBe(server);
     expect(Object.isFrozen(server)).toBe(true);
     expect(store.getSnapshot().calm).toBe(true);
+  });
+
+  it("REQ-A11Y-04 the mirror writes data-calm on its element while calm is on, and keeps it current", () => {
+    const store = createCalmStore(fakeWindow().win);
+    const element = document.createElement("div");
+
+    store.mirror(element);
+    expect(CALM_ATTRIBUTE).toBe("data-calm");
+    expect(element.hasAttribute("data-calm")).toBe(false);
+
+    store.setChosen(true);
+    expect(element.getAttribute("data-calm")).toBe("");
+    store.setChosen(false);
+    expect(element.hasAttribute("data-calm")).toBe(false);
+  });
+
+  it("REQ-A11Y-03 the OS setting reaches the mirror, from its first moment and live", () => {
+    const device = fakeWindow({ system: true });
+    const store = createCalmStore(device.win);
+    const element = document.createElement("div");
+
+    store.mirror(element);
+    expect(element.getAttribute("data-calm")).toBe("");
+    device.setSystem(false);
+    expect(element.hasAttribute("data-calm")).toBe(false);
+    device.setSystem(true);
+    expect(element.getAttribute("data-calm")).toBe("");
+  });
+
+  it("REQ-A11Y-04 letting go removes the attribute, but only once the last holder lets go", () => {
+    const store = createCalmStore(fakeWindow({ stored: "on" }).win);
+    const element = document.createElement("div");
+
+    const first = store.mirror(element);
+    const second = store.mirror(element);
+    expect(element.getAttribute("data-calm")).toBe("");
+
+    first();
+    // A second call from the same holder changes nothing.
+    first();
+    expect(element.getAttribute("data-calm")).toBe("");
+    second();
+    expect(element.hasAttribute("data-calm")).toBe(false);
+
+    store.setChosen(false);
+    store.setChosen(true);
+    expect(element.hasAttribute("data-calm")).toBe(false);
+  });
+
+  it("REQ-A11Y-03 with no mirror and no listener left, the store stops watching the OS setting", () => {
+    const device = fakeWindow();
+    const store = createCalmStore(device.win);
+    const release = store.mirror(document.createElement("div"));
+    expect(device.query.addEventListener).toHaveBeenCalledTimes(1);
+
+    release();
+    expect(device.listeners.size).toBe(0);
+    expect(device.query.removeEventListener).toHaveBeenCalledTimes(1);
   });
 
   it("REQ-A11Y-03 a window without matchMedia counts as no OS request", () => {

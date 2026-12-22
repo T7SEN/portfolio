@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type {
   AudioLevels,
+  CarryMove,
   EggId,
   PassCard,
   SkyView,
@@ -39,6 +40,9 @@ function recorder() {
     }),
     ripple: vi.fn(() => {
       calls.push("ripple");
+    }),
+    carry: vi.fn((move: CarryMove | null) => {
+      calls.push(`carry ${move === null ? "none" : move.type}`);
     }),
     setAudio: vi.fn((levels: AudioLevels | null) => {
       calls.push(`audio ${levels === null ? "none" : levels.join(",")}`);
@@ -381,6 +385,62 @@ describe("story bridge", () => {
     bridge.ripple();
     expect(first.calls).toEqual(["ripple"]);
     expect(second.calls).toEqual([]);
+  });
+
+  it("REQ-MOT-02 REQ-MOT-03 a carry reaches the target connected now, null included, and is never replayed to a later one", () => {
+    const bridge = createStoryBridge();
+    bridge.carry({ type: "scatter" });
+    const first = recorder();
+    bridge.connect(first.target);
+    expect(first.calls).toEqual([]);
+
+    bridge.carry({ type: "scatter" });
+    bridge.carry(null);
+    bridge.carry({ type: "gather" });
+    expect(first.calls).toEqual([
+      "carry scatter",
+      "carry none",
+      "carry gather",
+    ]);
+
+    const second = recorder();
+    bridge.connect(second.target);
+    expect(second.calls).toEqual([]);
+  });
+
+  it("REQ-MOT-02 a re-form keeps the lines and picture it can place, and with no line left it is dropped", () => {
+    const bridge = createStoryBridge();
+    const { target } = recorder();
+    bridge.connect(target);
+    const good = { x: 0, y: 0.5, halfWidth: 0.3, halfHeight: 0.05 };
+    const broken = { x: Number.NaN, y: 0, halfWidth: 0.1, halfHeight: 0.1 };
+
+    bridge.carry({
+      type: "reform",
+      title: {
+        lines: [
+          { text: "Coup", stage: good },
+          { text: "Online", stage: broken },
+        ],
+        font: "700 64px Unbounded",
+      },
+      picture: { ...broken, halfWidth: Number.POSITIVE_INFINITY },
+    });
+    expect(target.carry).toHaveBeenLastCalledWith({
+      type: "reform",
+      title: {
+        lines: [{ text: "Coup", stage: good }],
+        font: "700 64px Unbounded",
+      },
+      picture: null,
+    });
+
+    bridge.carry({
+      type: "reform",
+      title: { lines: [{ text: "Online", stage: broken }], font: "700 64px x" },
+      picture: good,
+    });
+    expect(target.carry).toHaveBeenCalledTimes(1);
   });
 
   it("REQ-NAV-05 an id that is not an egg is dropped", () => {

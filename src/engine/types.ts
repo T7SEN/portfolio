@@ -155,6 +155,43 @@ export interface SkyView {
   } | null;
 }
 
+/**
+ * One line of a study page's title as the page lays it out: its words and
+ * the box of those words on the screen (the line's own text, measured with a
+ * Range, not the block it sits in), as a Stage. The engine draws the words
+ * with the title's font and fits them inside the box, keeping their shape.
+ */
+export interface CarryLine {
+  text: string;
+  stage: Stage;
+}
+
+/**
+ * The title a re-form lands in: its lines, and the CSS font they are set in
+ * as the canvas takes it, read from the page so the letters match, for
+ * example "700 48px Unbounded".
+ */
+export interface CarryTitle {
+  lines: readonly CarryLine[];
+  font: string;
+}
+
+/**
+ * The field carrying a page change (REQ-MOT-02, REQ-MOT-03). scatter: the
+ * field flies outward from where it is, away from the hero's dot while the
+ * dot shows and from the middle of the screen otherwise, and fades out.
+ * reform: it flies into the study page's title and, when picture is not
+ * null, a filled dot grid inside the picture's box, lands, then fades.
+ * gather: it flies into what the story shows, from where it is when a carry
+ * was still under way, else from beyond the screen's edges, and is then the
+ * field as normal. Their lengths are CARRY_SCATTER_MS, CARRY_REFORM_MS and
+ * CARRY_GATHER_MS (story.ts).
+ */
+export type CarryMove =
+  | { type: "scatter" }
+  | { type: "reform"; title: CarryTitle; picture: Stage | null }
+  | { type: "gather" };
+
 export interface Engine {
   /**
    * Picks the tier and starts the field inside the host. Resolves once
@@ -218,6 +255,20 @@ export interface Engine {
    * from its own stores before it sends one.
    */
   ripple(): void;
+  /**
+   * The field carries a page change (CarryMove; REQ-MOT-02, REQ-MOT-03):
+   * scatters when the page leaves home, re-forms into a study page's title
+   * and picture, gathers when the page comes home. A new move starts from
+   * wherever the last one has the particles. null ends any carry at once and
+   * puts the field back on the story. A scatter or a re-form holds its end,
+   * the field dark, until the next move or null; a gather ends by itself.
+   * Only a settled tier 1 or 2 field plays one, running or paused (a paused
+   * field plays it once it runs again); tier 3, calm, a field still in its
+   * probe and a disposed engine ignore it, and nothing is kept for a later
+   * runtime. Nothing comes back: the page times the move by the lengths in
+   * story.ts.
+   */
+  carry(move: CarryMove | null): void;
   /**
    * The sound's band levels while sound is on (REQ-SND-03), sent on every
    * frame by the page's sound module; null when sound is off. The about
@@ -317,6 +368,7 @@ export interface Runtime {
   setSky(view: SkyView | null): void;
   playEgg(egg: EggId): void;
   ripple(): void;
+  carry(move: CarryMove | null): void;
   setAudio(levels: AudioLevels | null): void;
   dispose(): Promise<void>;
 }

@@ -19,9 +19,18 @@ import {
 } from "@/engine/sky/sky";
 import { EGG_SECONDS } from "@/engine/runtime/eggs";
 import { RIPPLE_SECONDS } from "@/engine/runtime/ripple";
-import { EGGS, PASSES, type EggId, type PassId } from "@/engine/story";
+import {
+  CARRY_GATHER_MS,
+  CARRY_REFORM_MS,
+  CARRY_SCATTER_MS,
+  EGGS,
+  PASSES,
+  type EggId,
+  type PassId,
+} from "@/engine/story";
 import type {
   AudioLevels,
+  CarryMove,
   ChapterId,
   Engine,
   EngineEvent,
@@ -108,6 +117,52 @@ function skyViewFor(host: HTMLElement, query: SkyQuery): SkyView {
   };
 }
 
+// The carry's test moves (REQ-MOT-02, REQ-MOT-03): ?carry=scatter, reform or
+// gather plays one on the first ready of a live tier, and the Scatter,
+// Re-form and Gather buttons play one each. The re-form lands in a sample
+// title, "Coup Online" in the site's display font, and a sample picture box,
+// both fixed shares of the host the canvas fills, so a test can read them.
+type CarryType = CarryMove["type"];
+
+const CARRY_TYPES = [
+  "scatter",
+  "reform",
+  "gather",
+] as const satisfies readonly CarryType[];
+
+const CARRY_MS: Readonly<Record<CarryType, number>> = {
+  scatter: CARRY_SCATTER_MS,
+  reform: CARRY_REFORM_MS,
+  gather: CARRY_GATHER_MS,
+};
+
+const SAMPLE_TITLE = "Coup Online";
+const SAMPLE_TITLE_STAGE: Stage = {
+  x: 0,
+  y: 0.42,
+  halfWidth: 0.4,
+  halfHeight: 0.1,
+};
+const SAMPLE_PICTURE: Stage = {
+  x: 0,
+  y: -0.35,
+  halfWidth: 0.6,
+  halfHeight: 0.3,
+};
+
+/** A move of that type, the re-form with the sample title in the given font. */
+function carryMoveFor(type: CarryType, font: string): CarryMove {
+  if (type !== "reform") return { type };
+  return {
+    type,
+    title: {
+      lines: [{ text: SAMPLE_TITLE, stage: SAMPLE_TITLE_STAGE }],
+      font,
+    },
+    picture: SAMPLE_PICTURE,
+  };
+}
+
 // ?audio=<low>,<mid>,<high> sends fixed levels once; ?audio=wave sends
 // levels that move on every animation frame, each band at its own pace, as
 // the sound module sends them while sound is on (REQ-SND-03).
@@ -179,6 +234,8 @@ function readOptions(search: string) {
     egg,
     // ?ripple=1 sends one ripple on the first ready of a live tier.
     hasRipple: params.get("ripple") === "1",
+    // ?carry=<type> plays one carry on the first ready of a live tier.
+    carry: CARRY_TYPES.find((value) => value === params.get("carry")) ?? null,
     audio: readAudio(params.get("audio")),
     sky: {
       at: Number.isFinite(when) ? when : Date.now(),
@@ -350,6 +407,10 @@ export function EngineView() {
   const playEggRef = useRef<((egg: EggId) => void) | null>(null);
   // Sends a ripple and mirrors it as data-ripple; set by the effect.
   const rippleRef = useRef<(() => void) | null>(null);
+  // Plays a carry and mirrors it as data-carry; set by the effect.
+  const carryRef = useRef<((type: CarryType) => void) | null>(null);
+  // Set in the site's display font, so the sample title is drawn in it.
+  const fontRef = useRef<HTMLSpanElement>(null);
 
   const sendStoryNow = () => {
     const view = viewRef.current;
@@ -368,6 +429,7 @@ export function EngineView() {
     const range = progressRef.current;
     const passes = passesRef.current;
     const layer = layerRef.current;
+    const fontSample = fontRef.current;
     if (
       view === null ||
       host === null ||
@@ -376,7 +438,8 @@ export function EngineView() {
       select === null ||
       range === null ||
       passes === null ||
-      layer === null
+      layer === null ||
+      fontSample === null
     ) {
       return;
     }
@@ -393,17 +456,20 @@ export function EngineView() {
       sky,
       egg,
       hasRipple,
+      carry,
       audio,
     } = readOptions(window.location.search);
     let engine: Engine | null = null;
     let isCancelled = false;
     let eggTimer: ReturnType<typeof setTimeout> | null = null;
     let rippleTimer: ReturnType<typeof setTimeout> | null = null;
+    let carryTimer: ReturnType<typeof setTimeout> | null = null;
     let wave: number | null = null;
     // ?egg plays once, on the first ready of a live tier.
     let eggPending = egg;
-    // ?ripple=1 too.
+    // ?ripple=1 too, and ?carry.
     let ripplePending = hasRipple;
+    let carryPending = carry;
     let events = 0;
     let renderers = 0;
     let probes = 0;
@@ -464,6 +530,26 @@ export function EngineView() {
       }, RIPPLE_SECONDS * 1000);
     };
     rippleRef.current = ripple;
+    // data-carry names the carry while it plays, for its length, then says
+    // "held" after a scatter or a re-form, whose end the engine holds dark
+    // until the next move, as the site's hidden field would be; empty after
+    // a gather, and wherever the engine plays none: tier 3 or calm. The
+    // sample stages go as data-carry-title and data-carry-picture. The
+    // engine sends nothing back, so the page keeps the time (REQ-ENG-03).
+    const playCarry = (type: CarryType) => {
+      if (engine === null) return;
+      const { fontFamily } = getComputedStyle(fontSample);
+      engine.carry(carryMoveFor(type, `700 64px ${fontFamily}`));
+      const live = view.dataset.status === "running" && !isPressed(calm);
+      if (!live) return;
+      if (carryTimer !== null) clearTimeout(carryTimer);
+      view.dataset.carry = type;
+      carryTimer = setTimeout(() => {
+        view.dataset.carry = type === "gather" ? "" : "held";
+        carryTimer = null;
+      }, CARRY_MS[type]);
+    };
+    carryRef.current = playCarry;
     // The faces follow the layout, so a new window size measures them again.
     window.addEventListener("resize", send);
 
@@ -489,6 +575,9 @@ export function EngineView() {
       sky: "",
       egg: "",
       ripple: "",
+      carry: "",
+      carryTitle: JSON.stringify(SAMPLE_TITLE_STAGE),
+      carryPicture: JSON.stringify(SAMPLE_PICTURE),
       audio: audio === null ? "" : JSON.stringify(audio),
     });
     // A bare view covers the window, so the page under it must not scroll:
@@ -534,6 +623,11 @@ export function EngineView() {
           if (ripplePending && event.tier !== 3) {
             ripplePending = false;
             ripple();
+          }
+          if (carryPending !== null && event.tier !== 3) {
+            const type = carryPending;
+            carryPending = null;
+            playCarry(type);
           }
           break;
         // The loading signals (REQ-LOAD-01): data-backend is the backend of
@@ -602,11 +696,14 @@ export function EngineView() {
       sendLayoutRef.current = null;
       playEggRef.current = null;
       rippleRef.current = null;
+      carryRef.current = null;
       if (eggTimer !== null) clearTimeout(eggTimer);
       if (rippleTimer !== null) clearTimeout(rippleTimer);
+      if (carryTimer !== null) clearTimeout(carryTimer);
       if (wave !== null) cancelAnimationFrame(wave);
       view.dataset.egg = "";
       view.dataset.ripple = "";
+      view.dataset.carry = "";
       window.removeEventListener("resize", send);
       delete view.dataset.bare;
       root.style.overflow = rootOverflow;
@@ -642,9 +739,24 @@ export function EngineView() {
       data-sky=""
       data-egg=""
       data-ripple=""
+      data-carry=""
+      data-carry-title=""
+      data-carry-picture=""
       data-audio=""
       className="group mt-4"
     >
+      {/* The engine alone: this page scrolls with the bar and the footer, so
+          the site's scroll rail (D-228) would draw down the edge of every
+          capture taken here. */}
+      <style>{'[data-part="scroll-rail"] { display: none; }'}</style>
+      {/* Never seen: it only gives the sample title its font. */}
+      <span
+        ref={fontRef}
+        aria-hidden="true"
+        className="invisible absolute font-display font-bold"
+      >
+        {SAMPLE_TITLE}
+      </span>
       <div className="flex flex-wrap gap-3 group-data-[bare=true]:hidden">
         {TIERS.map((tier) => (
           <button
@@ -707,6 +819,27 @@ export function EngineView() {
           onClick={() => rippleRef.current?.()}
         >
           Ripple
+        </button>
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => carryRef.current?.("scatter")}
+        >
+          Scatter
+        </button>
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => carryRef.current?.("reform")}
+        >
+          Re-form
+        </button>
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => carryRef.current?.("gather")}
+        >
+          Gather
         </button>
         <label className="inline-flex min-h-11 items-center gap-2 font-mono text-sm">
           Chapter

@@ -28,6 +28,7 @@ import { Vector2, Vector3, type DataTexture, type Node } from "three/webgpu";
 
 import type { ShapeId } from "../story";
 import { ATLAS_WIDTH, POINTS_PER_SHAPE, ROWS_PER_SHAPE } from "./atlas";
+import { createCarryNodes } from "./carry-nodes";
 import {
   CHUNK_SCATTER,
   CHUNK_SOFT,
@@ -430,6 +431,9 @@ export function createSimulation(
   // Seconds since the ripple began (ripple.ts); 0 while none plays, when the
   // field is the story's alone.
   const rippleSeconds = uniform(0);
+  // The carry (carry.ts): its uniforms, its targets' texture and its rules,
+  // all at rest while none plays.
+  const carry = createCarryNodes(frame, focusZ, view.cameraDistance);
 
   const texelAt = (texture: DataTexture, index: Node<"int">) =>
     textureLoad(
@@ -658,6 +662,9 @@ export function createSimulation(
     const position = positions.element(instanceIndex);
     const velocity = velocities.element(instanceIndex);
     const seed = seeds.element(instanceIndex);
+    // Where the particle was before this step, which a carry steps from.
+    const was = position.toVar();
+    const wasMoving = velocity.toVar();
     const traits = traitsFor(seed);
     const star = starFor(traits);
     const skyLine = lineFor(traits);
@@ -878,6 +885,27 @@ export function createSimulation(
     const snap = max(reseat, wrapped);
     velocity.mulAssign(snap.oneMinus());
     position.assign(mix(position, target, snap));
+
+    // A carry (carry-nodes.ts) takes the particle from where it was, in
+    // place of the story's step, and keeps a reseat; a gather from beyond
+    // the edges puts it there on its first step. Both tests read uniforms
+    // only, so a field with no carry pays nothing more.
+    If(carry.on.greaterThan(0.5), () => {
+      const next = carry.step({
+        place: mix(was, target, reseat),
+        speed: wasMoving.mul(reseat.oneMinus()),
+        seed,
+        target,
+        inDot: leaving.oneMinus(),
+        seconds: stepSeconds,
+      });
+      velocity.assign(next.velocity);
+      position.assign(next.place);
+    });
+    If(carry.seat.greaterThan(0.5), () => {
+      position.assign(carry.edge(seed, target));
+      velocity.assign(vec3(0, 0, 0));
+    });
   })().compute(count);
 
   return {
@@ -917,6 +945,7 @@ export function createSimulation(
     eggShown,
     eggRain,
     rippleSeconds,
+    carry,
     atlas,
     update,
 

@@ -5,6 +5,14 @@ import type {
   EngineOptions,
 } from "@/engine/types";
 import { calmStore, type CalmStore } from "@/lib/calm-store";
+import {
+  CARRY_VEIL,
+  CARRY_VEIL_DELAY_MS,
+  CARRY_VEIL_IN_MS,
+  carryStore,
+  isLiveCarry,
+  type CarryStore,
+} from "@/lib/carry";
 import { loaderStore, type LoaderStore } from "@/lib/loader-store";
 import {
   storyBridge,
@@ -40,6 +48,8 @@ export type EngineSessionOptions = {
   loader?: Pick<LoaderStore, "engineLoaded" | "apply" | "reset">;
   /** The palette's tier choice (REQ-TIER-04). Replaced in unit tests. */
   choice?: Pick<TierChoiceStore, "getSnapshot" | "subscribe">;
+  /** The carry's hold, which sets the veil (REQ-MOT-02, REQ-MOT-03). */
+  carry?: Pick<CarryStore, "getSnapshot" | "subscribe">;
 };
 
 /**
@@ -70,6 +80,7 @@ export function createEngineSession(
     bridge = storyBridge,
     loader = loaderStore,
     choice = tierChoiceStore,
+    carry = carryStore,
   }: EngineSessionOptions = {},
 ): EngineSession {
   let engine: Engine | null = null;
@@ -85,16 +96,37 @@ export function createEngineSession(
   let choiceTimer: ReturnType<typeof setTimeout> | null = null;
   // The veil the page asks for (story-veil.ts), null for the wrapper's own.
   let pageVeil: number | null = null;
+  const veilElement = wrapper.querySelector<HTMLElement>('[data-part="veil"]');
 
   // Only a live field takes the page's veil. Tier 3's still is one picture
   // behind every chapter and keeps the wrapper's own measured veil (0.75
-  // on tier 3, engine-host.tsx).
+  // on tier 3, engine-host.tsx). While the field carries a move onto a page
+  // without it, the veil closes to the carry's in step with the new page's
+  // fade in (globals.css: 0.21 s after 0.15 s), not over its own 0.7 s: the
+  // burst leaves the dot at its brightest while the new page's words are not
+  // yet there, and every word is over the full veil once it shows.
   function applyVeil() {
     const tier = wrapper.dataset.tier;
-    if (!isDisposed && pageVeil !== null && (tier === "1" || tier === "2")) {
-      wrapper.style.setProperty("--field-veil", String(pageVeil));
+    const isLive = !isDisposed && (tier === "1" || tier === "2");
+    const isCarrying = isLive && isLiveCarry(carry.getSnapshot().hold);
+    const veil = isCarrying ? CARRY_VEIL : pageVeil;
+    if (isLive && veil !== null) {
+      wrapper.style.setProperty("--field-veil", String(veil));
     } else {
       wrapper.style.removeProperty("--field-veil");
+    }
+    if (isCarrying) {
+      veilElement?.style.setProperty(
+        "transition-duration",
+        `${CARRY_VEIL_IN_MS}ms`,
+      );
+      veilElement?.style.setProperty(
+        "transition-delay",
+        `${CARRY_VEIL_DELAY_MS}ms`,
+      );
+    } else {
+      veilElement?.style.removeProperty("transition-duration");
+      veilElement?.style.removeProperty("transition-delay");
     }
   }
 
@@ -143,9 +175,10 @@ export function createEngineSession(
   }
 
   // Before the engine exists, and when it cannot load, the chapter is still
-  // mirrored, so the wrapper says where the story is on every tier. An egg
-  // or a ripple sent then has no field to reach and is dropped; the bridge keeps the
-  // latest sound levels and hands them to the engine once it connects.
+  // mirrored, so the wrapper says where the story is on every tier. An egg,
+  // a ripple or a carry sent then has no field to reach and is dropped; the
+  // bridge keeps the latest sound levels and hands them to the engine once
+  // it connects.
   const mirrorOnly: StoryTarget = {
     setStory: (chapter) => mirrorChapter(chapter),
     setStage: () => undefined,
@@ -154,14 +187,15 @@ export function createEngineSession(
     setPointer: () => undefined,
     playEgg: () => undefined,
     ripple: () => undefined,
+    carry: () => undefined,
     setAudio: () => undefined,
     setVeil,
   };
 
   // The engine keeps the latest story, stage, passes, sky and pointer itself,
   // tier 3 included, and hands them to a GPU tier that a later setTier
-  // brings back. Tier 3 and calm ignore eggs, ripples and sound levels by
-  // themselves.
+  // brings back. Tier 3 and calm ignore eggs, ripples, carries and sound
+  // levels by themselves.
   function forwardTo(live: Engine): StoryTarget {
     return {
       setStory(chapter, progress) {
@@ -174,12 +208,14 @@ export function createEngineSession(
       setPointer: (x, y, active) => live.setPointer(x, y, active),
       playEgg: (egg) => live.playEgg(egg),
       ripple: () => live.ripple(),
+      carry: (move) => live.carry(move),
       setAudio: (levels) => live.setAudio(levels),
       setVeil,
     };
   }
 
   let disconnectBridge = bridge.connect(mirrorOnly);
+  const unsubscribeCarry = carry.subscribe(applyVeil);
 
   function connect(target: StoryTarget) {
     disconnectBridge();
@@ -261,6 +297,7 @@ export function createEngineSession(
     choiceTimer = null;
     // The bridge keeps its values: the page owns them, not the session.
     disconnectBridge();
+    unsubscribeCarry();
     tierStore.reset();
     loader.reset();
     delete wrapper.dataset.tier;
@@ -270,6 +307,8 @@ export function createEngineSession(
     delete wrapper.dataset.fps;
     delete wrapper.dataset.chapter;
     wrapper.style.removeProperty("--field-veil");
+    veilElement?.style.removeProperty("transition-duration");
+    veilElement?.style.removeProperty("transition-delay");
 
     try {
       await engine?.dispose();

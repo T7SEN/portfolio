@@ -19,6 +19,17 @@ import {
   eggPlacement,
   heldShare,
 } from "./eggs";
+import {
+  CARRY_KIND,
+  DOT_BACK,
+  DOT_GONE,
+  PICTURE_STEP_PX,
+  REFORM_LAND,
+  TITLE_STEP_PX,
+  areaShare,
+  carryLength,
+  carryLights,
+} from "./carry";
 import { viewFor } from "./field";
 import { sprinkle } from "./halftone-rules";
 import { RIPPLE_SECONDS } from "./ripple";
@@ -137,6 +148,16 @@ const fakes = vi.hoisted(() => {
     }>,
     simulationAtlas: [] as unknown[],
     packs: 0,
+    /** The carry's first and seat values each compute call ran with. */
+    carrySteps: [] as Array<{ kind: number; first: number; seat: number }>,
+    /** Every re-form's packed targets and lights, as the simulation got them. */
+    carryTargets: [] as Array<{
+      titleCount: number;
+      pictureCount: number;
+      lights: { title: number; picture: number };
+    }>,
+    /** The points the fake title sampler hands out, x, y pairs in CSS px. */
+    titlePoints: [] as number[],
     /** What the fake Timer hands out as the time since the last frame. */
     delta: 1 / 60,
     /** The options each renderer was built with. */
@@ -170,6 +191,51 @@ const fakes = vi.hoisted(() => {
       state.log.push(`${name} dispose`);
     },
   });
+
+  /** The carry's uniforms, as the fake simulation hands them out. */
+  const carry = {
+    kind: { value: 0 },
+    clock: { value: 0 },
+    length: { value: 1 },
+    first: { value: 0 },
+    seat: { value: 0 },
+    centre: { value: vector() },
+    far: { value: 1 },
+    pixel: { value: 0 },
+    light: { value: 1 },
+    fade: { value: 1 },
+    targets: part("carry targets"),
+    // As carry-nodes.ts does.
+    apply(
+      moment: { kind: number; light: number; fade: number },
+      clock: number,
+      length: number,
+    ) {
+      carry.kind.value = moment.kind;
+      carry.clock.value = clock;
+      carry.length.value = length;
+      carry.light.value = moment.light;
+      carry.fade.value = moment.fade;
+    },
+    rest() {
+      carry.kind.value = 0;
+      carry.clock.value = 0;
+      carry.first.value = 0;
+      carry.seat.value = 0;
+      carry.light.value = 1;
+      carry.fade.value = 1;
+    },
+    setTargets(
+      packed: { titleCount: number; pictureCount: number },
+      lights: { title: number; picture: number },
+    ) {
+      state.carryTargets.push({
+        titleCount: packed.titleCount,
+        pictureCount: packed.pictureCount,
+        lights: { ...lights },
+      });
+    },
+  };
 
   class DataTexture {
     minFilter = "";
@@ -241,6 +307,11 @@ const fakes = vi.hoisted(() => {
       if (state.computeThrows) throw new Error("compute broke");
       state.computes.push(state.reseat.value);
       state.pushes.push(state.pointerStrength.value);
+      state.carrySteps.push({
+        kind: carry.kind.value,
+        first: carry.first.value,
+        seat: carry.seat.value,
+      });
     }
 
     render() {
@@ -355,6 +426,7 @@ const fakes = vi.hoisted(() => {
   return {
     state,
     part,
+    carry,
     PUSH,
     DataTexture,
     Timer,
@@ -382,6 +454,11 @@ vi.mock("./halftone", () => ({
 
 vi.mock("./passes", () => ({
   createPasses: fakes.createPasses,
+}));
+
+// jsdom draws no text; the title's points are handed out as set.
+vi.mock("./carry-title", () => ({
+  sampleTitle: () => [...fakes.state.titlePoints],
 }));
 
 // Every shape gets the same square box, so its fit is easy to predict.
@@ -443,6 +520,7 @@ vi.mock("./simulation", () => ({
       orbit: fakes.state.orbit,
       ...uniforms,
       update: fakes.part("update"),
+      carry: fakes.carry,
       // As simulation.ts does: every target uniform from the targets.
       applyTargets(
         targets: {
@@ -661,6 +739,14 @@ afterEach(() => {
   state.skyUpdates.length = 0;
   state.simulationAtlas.length = 0;
   state.packs = 0;
+  state.carrySteps.length = 0;
+  state.carryTargets.length = 0;
+  state.titlePoints = [];
+  fakes.carry.rest();
+  fakes.carry.length.value = 1;
+  fakes.carry.centre.value.set(0, 0);
+  fakes.carry.far.value = 1;
+  fakes.carry.pixel.value = 0;
   state.delta = 1 / 60;
   state.rendererOptions.length = 0;
   state.isWebGL = false;
@@ -1216,6 +1302,7 @@ describe("teardown", () => {
       "positions dispose",
       "velocities dispose",
       "seeds dispose",
+      "carry targets dispose",
       "atlas dispose",
       "sky dispose",
       "timer dispose",
@@ -1238,6 +1325,7 @@ describe("teardown", () => {
     "velocity draw",
     "halftone",
     "passes",
+    "carry targets",
     "atlas",
     "sky",
   ])(
@@ -1260,6 +1348,7 @@ describe("teardown", () => {
           "positions dispose",
           "velocities dispose",
           "seeds dispose",
+          "carry targets dispose",
           "atlas dispose",
           "sky dispose",
           "timer dispose",
@@ -2769,5 +2858,277 @@ describe("the sound", () => {
     await runtime.drawStill();
     expect(state.strands.length).toBeGreaterThan(0);
     for (const { lifts } of state.strands) expect(lifts).toEqual([1, 1, 1]);
+  });
+});
+
+describe("the carry", () => {
+  /** Runs frames of the fake timer's step until the field's time reaches seconds. */
+  function runFor(seconds: number, from = { time: 0 }) {
+    const frames = Math.ceil(seconds / state.delta - 1e-9);
+    for (let index = 0; index < frames; index += 1) {
+      from.time += 16;
+      state.loop?.(from.time);
+    }
+    return from;
+  }
+
+  const heroLight = () => state.halftones[0]?.hero?.light;
+
+  const reform = (picture: boolean) =>
+    ({
+      type: "reform",
+      title: {
+        lines: [
+          {
+            text: "Coup Online",
+            stage: { x: 0, y: 0.5, halfWidth: 0.4, halfHeight: 0.1 },
+          },
+        ],
+        font: "700 48px sans-serif",
+      },
+      picture: picture
+        ? { x: 0, y: -0.5, halfWidth: 0.5, halfHeight: 0.2 }
+        : null,
+    }) as const;
+
+  test("REQ-MOT-03 a scatter runs to its length, then holds the field dark until the next move; only its first step gives the start speed, and the hero's dot gives its light up from the dot", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStage({ hero: { x: 0.5, y: 0.5, halfWidth: 0, halfHeight: 0 } });
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    expect(heroLight()).toBe(1);
+    state.carrySteps.length = 0;
+
+    runtime.carry({ type: "scatter" });
+    runFor(DOT_GONE * carryLength("scatter") + 0.05, clock);
+    expect(state.carrySteps[0]).toEqual({
+      kind: CARRY_KIND.scatter,
+      first: 1,
+      seat: 0,
+    });
+    expect(state.carrySteps.slice(1).every((at) => at.first === 0)).toBe(true);
+    expect(state.carrySteps.every((at) => at.seat === 0)).toBe(true);
+    expect(heroLight()).toBe(0);
+    // The dot shows, so the field flies out from it: half the frame's half
+    // width and height from its middle on the 1000 by 500 canvas.
+    expect(fakes.carry.centre.value.x).toBeCloseTo(1, 6);
+    expect(fakes.carry.centre.value.y).toBeCloseTo(0.5, 6);
+    expect(fakes.carry.far.value).toBeGreaterThan(0);
+
+    runFor(carryLength("scatter"), clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.held);
+    expect(fakes.carry.light.value).toBe(0);
+    runFor(2, clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.held);
+    expect(heroLight()).toBe(0);
+    // Held, not seated: the story never takes the field back by itself.
+    expect(state.computes.slice(-120).every((reseat) => reseat === 0)).toBe(
+      true,
+    );
+  });
+
+  test("REQ-MOT-03 away from the hero the scatter flies out from the middle of the screen", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("work", 0.5);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    runFor(0.1, clock);
+    expect(fakes.carry.centre.value.x).toBe(0);
+    expect(fakes.carry.centre.value.y).toBe(0);
+  });
+
+  test("REQ-MOT-03 a gather with none under way starts from beyond the edges on its first step, lights the dot again over its last quarter and ends by itself, the story's field again", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    runFor(carryLength("scatter") + 0.1, clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.held);
+    state.carrySteps.length = 0;
+    state.computes.length = 0;
+
+    runtime.carry({ type: "gather" });
+    runFor(0.1, clock);
+    expect(state.carrySteps[0]).toEqual({
+      kind: CARRY_KIND.gather,
+      first: 1,
+      seat: 1,
+    });
+    expect(state.carrySteps.slice(1).every((at) => at.seat === 0)).toBe(true);
+    // From beyond the edges, dark: each particle is lit as it starts.
+    expect(fakes.carry.light.value).toBe(0);
+    runFor(DOT_BACK * carryLength("gather") - 0.15, clock);
+    expect(heroLight()).toBe(0);
+
+    runFor(
+      carryLength("gather") - DOT_BACK * carryLength("gather") + 0.1,
+      clock,
+    );
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+    expect(fakes.carry.light.value).toBe(1);
+    expect(heroLight()).toBe(1);
+    // It flew the particles home; nothing was seated.
+    expect(state.computes.every((reseat) => reseat === 0)).toBe(true);
+  });
+
+  test("REQ-MOT-03 a gather sent while a scatter is under way starts from where the particles are, with the light the scatter had there", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    // Most of the way through its fade.
+    runFor(0.7, clock);
+    const light = fakes.carry.light.value;
+    expect(light).toBeGreaterThan(0);
+    expect(light).toBeLessThan(1);
+    state.carrySteps.length = 0;
+
+    runtime.carry({ type: "gather" });
+    runFor(1 / 60, clock);
+    expect(state.carrySteps[0]).toEqual({
+      kind: CARRY_KIND.gather,
+      first: 1,
+      seat: 0,
+    });
+    expect(fakes.carry.light.value).toBeCloseTo(light, 9);
+  });
+
+  test("REQ-MOT-02 a re-form packs the title's letters and the picture's grid with the light that brings each to its tone, turns the densest cells white as it lands and holds dark at its end", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("work", 0.5);
+    runtime.run();
+    const clock = runFor(0.5);
+    state.titlePoints = Array.from({ length: 100 }, (_, index) =>
+      index % 2 === 0 ? 300 + index : 120,
+    );
+
+    runtime.carry(reform(true));
+    // The picture's box is 500 by 100 CSS px on the 1000 by 500 canvas.
+    const grid = (500 / PICTURE_STEP_PX) * (100 / PICTURE_STEP_PX);
+    expect(state.carryTargets).toEqual([
+      {
+        titleCount: 50,
+        pictureCount: grid,
+        lights: carryLights(
+          areaShare(50, TITLE_STEP_PX, 1000, 500),
+          areaShare(grid, PICTURE_STEP_PX, 1000, 500),
+        ),
+      },
+    ]);
+    runFor(REFORM_LAND * carryLength("reform"), clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.reform);
+    expect(state.halftones[0]?.formed).toBeCloseTo(1, 2);
+
+    runFor(carryLength("reform"), clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.held);
+    expect(fakes.carry.fade.value).toBe(0);
+
+    // With no picture on the first screen, the picture's share drifts.
+    runtime.carry(reform(false));
+    expect(state.carryTargets.at(-1)?.pictureCount).toBe(0);
+  });
+
+  test("REQ-MOT-03 REQ-A11Y-03 calm ignores a carry, and calm and null each end one at once and seat the field on the story", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    await runtime.drawStill();
+    runtime.carry({ type: "scatter" });
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+
+    runtime.run();
+    const clock = runFor(0.3);
+    expect(state.carrySteps.every((at) => at.kind === CARRY_KIND.none)).toBe(
+      true,
+    );
+    runtime.carry({ type: "scatter" });
+    runFor(0.2, clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.scatter);
+
+    runtime.pause();
+    state.computes.length = 0;
+    await runtime.drawStill();
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+    expect(state.computes[0]).toBe(1);
+    expect(heroLight()).toBe(1);
+
+    runtime.run();
+    runFor(0.3, clock);
+    runtime.carry({ type: "scatter" });
+    runFor(0.2, clock);
+    state.computes.length = 0;
+    runtime.carry(null);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+    runFor(1 / 60, clock);
+    expect(state.computes[0]).toBe(1);
+  });
+
+  test("REQ-MOT-03 a carry ends an egg and a ripple, and neither plays while a carry has the field", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("about", 0.5);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.playEgg("flip");
+    runtime.ripple();
+    runFor(0.3, clock);
+    expect(story.rippleSeconds.value).toBeGreaterThan(0);
+    expect(state.eggs.at(-1)?.frame.rain).toBeGreaterThan(0);
+
+    runtime.carry({ type: "scatter" });
+    expect(story.rippleSeconds.value).toBe(0);
+    expect(state.eggs.at(-1)?.frame.rain).toBe(0);
+    const eggs = state.eggs.length;
+    runtime.playEgg("gg");
+    runtime.ripple();
+    runFor(0.3, clock);
+    expect(story.rippleSeconds.value).toBe(0);
+    expect(state.eggs).toHaveLength(eggs);
+  });
+
+  test("REQ-MOT-03 a carry the page sent wrong is ignored, and a paused field keeps one until it runs", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.carry({ type: "spin" } as unknown as Parameters<
+      typeof runtime.carry
+    >[0]);
+    runtime.carry(undefined as unknown as null);
+    runtime.run();
+    const clock = runFor(0.2);
+    expect(state.carrySteps.every((at) => at.kind === CARRY_KIND.none)).toBe(
+      true,
+    );
+
+    runtime.pause();
+    runtime.carry({ type: "gather" });
+    expect(state.carrySteps.at(-1)?.kind).toBe(CARRY_KIND.none);
+    state.carrySteps.length = 0;
+    runtime.run();
+    runFor(1 / 60, clock);
+    expect(state.carrySteps[0]).toEqual({
+      kind: CARRY_KIND.gather,
+      first: 1,
+      seat: 1,
+    });
+  });
+
+  test("REQ-MOT-03 REQ-ENG-07 a disposed runtime ignores a carry", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.run();
+    state.loop?.(16);
+    await runtime.dispose();
+    expect(() => runtime.carry({ type: "scatter" })).not.toThrow();
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
   });
 });

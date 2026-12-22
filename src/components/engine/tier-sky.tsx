@@ -34,6 +34,7 @@ export function TierSky() {
     let isCancelled = false;
     let draw: (() => void) | null = null;
     let timer: number | null = null;
+    let resizes: ResizeObserver | null = null;
 
     const cancel = afterFirstContent(() => {
       void Promise.all([
@@ -90,13 +91,21 @@ export function TierSky() {
             context.globalAlpha = 1;
             canvas.dataset.drawn = "true";
           };
-          draw();
-          window.addEventListener("resize", draw);
+          // Drawn on the observer's first report, again when its box changes
+          // size, and never while the field's wrapper is hidden on a page
+          // without the field (a phone resizes as its address bar comes and
+          // goes): the box is 0 then, and showing it again changes its
+          // size, which draws it afresh.
+          const shown = () => canvas.clientWidth > 0;
+          resizes = new ResizeObserver(() => {
+            if (shown()) draw?.();
+          });
+          resizes.observe(canvas);
           // The sky turns about a quarter of a degree a minute: drawn again
           // each minute, the names (ContactSky, on the live clock) stay on
           // its stars. Calm keeps the still it has (REQ-A11Y-03).
           timer = window.setInterval(() => {
-            if (!calmStore.getSnapshot().calm) draw?.();
+            if (!calmStore.getSnapshot().calm && shown()) draw?.();
           }, REDRAW_MS);
         })
         .catch(() => undefined);
@@ -105,7 +114,7 @@ export function TierSky() {
     return () => {
       isCancelled = true;
       cancel();
-      if (draw !== null) window.removeEventListener("resize", draw);
+      resizes?.disconnect();
       if (timer !== null) window.clearInterval(timer);
     };
   }, []);

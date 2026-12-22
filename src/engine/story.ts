@@ -49,6 +49,21 @@ export const EGGS = ["gg", "mark", "flip"] as const;
 export type EggId = (typeof EGGS)[number];
 
 /**
+ * How long each carry lasts (types.ts, Engine.carry; REQ-MOT-02, REQ-MOT-03),
+ * in ms of the field's own time. The engine sends no event when one ends
+ * (REQ-ENG-03 keeps five events), so the page times its side of the move by
+ * these: how long it keeps the field shown on a page that is not a field
+ * route, and when the real title and picture fade in under a re-form.
+ * scatter: the field flies outward from where it is and fades out. reform:
+ * it flies on arcs into a study page's title and picture, lands by about 70%
+ * of the length and fades by its end. gather: it flies in from where it is,
+ * or from beyond the screen's edges, into what the page shows.
+ */
+export const CARRY_SCATTER_MS = 900;
+export const CARRY_REFORM_MS = 1300;
+export const CARRY_GATHER_MS = 1400;
+
+/**
  * The sound's loudness in the bands the about chapter's three strands follow
  * (REQ-SND-03): the low, middle and high band, each 0 to 1, in the order of
  * the strands (runtime/story.ts STRANDS).

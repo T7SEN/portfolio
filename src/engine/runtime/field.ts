@@ -190,10 +190,15 @@ export function createField(
     elapsedSeconds,
     eggShown,
     eggRain,
+    carry,
   } = simulation;
 
   const released = releasedFor(seed, release, dotSeed, rankScale);
   const leaving = step(1e-4, released);
+  // The carry on this particle (carry-nodes.ts look): what its own light is
+  // multiplied by, the light of the point it lands on, how far it has taken
+  // it, and how far its flight bows. (1, 0, 0, 0) while none plays.
+  const move = carry.look(seed, leaving.oneMinus());
   const home = homeFor(seed, simulation.frame, CAMERA_DISTANCE);
   // The flip's rain (eggs.ts rainAt): how far above its place in the story a
   // particle is drawn, and its share of the rain's light. The simulation
@@ -207,12 +212,15 @@ export function createField(
   const rainLit = rain.y;
   // An easter egg also shows the particles the hero's dot still holds, while
   // they form it and fall (eggs.ts EggFrame, shown), and the rain each one
-  // while it rises; the soft look's dot sprites step aside meanwhile.
-  const seen = max(released, eggShown, rainLit);
+  // while it rises; the soft look's dot sprites step aside meanwhile. A
+  // carry shows every particle while it moves, so the hero's dot breaks into
+  // the particles it holds as they scatter, and gathers from them.
+  const seen = max(released, eggShown, rainLit, carry.shown);
   const isDot = step(float(instanceIndex), DOT_PARTICLES - 0.5);
   const dotness = isDot
     .mul(smoothstep(0, DOT_FADE, release).oneMinus())
-    .mul(eggShown.oneMinus());
+    .mul(eggShown.oneMinus())
+    .mul(carry.shown.oneMinus());
   const blooming = smoothstep(BLOOM_LIFTS, 1, release).oneMinus();
   const arrival = position.xy
     .sub(dotCentre)
@@ -229,15 +237,26 @@ export function createField(
   // (simulation.ts look). They read the atlas by the instance index, so
   // they are worked out in the vertex stage and carried to the fragments.
   const traits = simulation.look(seed);
-  // A raining particle is in the front layer and has no rim.
-  const back = traits.layer.oneMinus().clamp(0, 1).mul(rainLit.oneMinus());
-  const rim = traits.rim.mul(rainLit.oneMinus());
+  // A raining particle is in the front layer and has no rim, and so is one
+  // that has landed in a re-form's title or picture.
+  const landed = move.z.oneMinus();
+  const back = traits.layer
+    .oneMinus()
+    .clamp(0, 1)
+    .mul(rainLit.oneMinus())
+    .mul(landed);
+  const rim = traits.rim.mul(rainLit.oneMinus()).mul(landed);
 
-  // An egg's falling piece keeps its light however fast it falls.
+  // An egg's falling piece keeps its light however fast it falls, and a
+  // carried particle the carry's own light: its flights are the move.
   const flight = mix(
-    smoothstep(FLIGHT_SLOW, FLIGHT_FAST, speed).mul(FLIGHT_DIM).oneMinus(),
+    mix(
+      smoothstep(FLIGHT_SLOW, FLIGHT_FAST, speed).mul(FLIGHT_DIM).oneMinus(),
+      float(1),
+      traits.steady,
+    ),
     float(1),
-    traits.steady,
+    carry.on,
   );
 
   // halftone-rules particleWeight: a formed particle at the formation's
@@ -268,7 +287,13 @@ export function createField(
     float(rainLight(look)),
     rainLit,
   );
-  const ownWeight = share.mul(seen).mul(arrived).mul(flight);
+  // A carried particle's light: its own times the carry's, leaning to the
+  // light of the point it lands on as it lands (carry-nodes.ts look).
+  const ownWeight = mix(
+    share.mul(seen).mul(arrived).mul(flight).mul(move.x),
+    move.y,
+    move.z,
+  );
 
   // The drawn place: formed particles carried by the stage follow's offset,
   // then every particle turned about the pointer (halftone-rules swirlTurn).
@@ -283,9 +308,18 @@ export function createField(
     .clamp(0, 1);
   const left = streamed.oneMinus();
   const toGo = left.mul(left).mul(left);
+  // While a carry has the particles, the stage follow's trail and the
+  // stream are off: the carry draws each particle where it is, its flight
+  // bowed to one side by its speed turned a quarter (carry.ts bow).
   const placed = rainsFrom.xy
-    .add(drawOffset.add(streamFrom.mul(toGo)).mul(traits.carry.mul(leaving)))
-    .add(vec2(0, rain.x));
+    .add(
+      drawOffset
+        .add(streamFrom.mul(toGo))
+        .mul(traits.carry.mul(leaving))
+        .mul(carry.on.oneMinus()),
+    )
+    .add(vec2(0, rain.x))
+    .add(vec2(motion.y.negate(), motion.x).mul(move.w));
   // The ripple (ripple.ts rippleAt): each particle drawn a little outward
   // from the middle of the screen and a little brighter while the ring
   // passes it. Only the drawn place and light change, so the field is the

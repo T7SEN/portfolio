@@ -20,9 +20,11 @@ export default function EnginePage() {
         with the mark inside it in one pass with ?pass= (points, velocity,
         density, glow or final), play an easter egg once it is ready with ?egg=
         (gg, mark or flip), send one ripple across the field once it is ready
-        with ?ripple=1, send the sound&apos;s levels to the about strands with
-        ?audio= (three numbers from 0 to 1, or wave for moving ones), and show
-        only the field with ?bare=1.
+        with ?ripple=1, play one carry of a page change once it is ready with
+        ?carry= (scatter, reform into a sample title and picture, or gather),
+        send the sound&apos;s levels to the about strands with ?audio= (three
+        numbers from 0 to 1, or wave for moving ones), and show only the field
+        with ?bare=1.
       </p>
       <EngineView />
     </div>

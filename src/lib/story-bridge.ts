@@ -1,20 +1,22 @@
 import { EGGS } from "@/engine/story";
 import type {
   AudioLevels,
+  CarryMove,
   ChapterId,
   EggId,
   Engine,
   PassCard,
   Point,
   SkyView,
+  Stage,
   Stages,
 } from "@/engine/types";
 
 /**
  * What the page drives: the engine's story, stage, passes, sky, pointer,
- * egg, ripple and audio commands, and the veil, which the engine session lays over
- * the field (it never reaches the engine). A veil of null is the session's
- * own default.
+ * egg, ripple, carry and audio commands, and the veil, which the engine
+ * session lays over the field (it never reaches the engine). A veil of null
+ * is the session's own default.
  */
 export type StoryTarget = Pick<
   Engine,
@@ -25,6 +27,7 @@ export type StoryTarget = Pick<
   | "setPointer"
   | "playEgg"
   | "ripple"
+  | "carry"
   | "setAudio"
 > & {
   setVeil(veil: number | null): void;
@@ -64,6 +67,13 @@ export type StoryBridge = {
    * connected now and to no later one: a moment, as an egg is.
    */
   ripple(): void;
+  /**
+   * The field carrying a page change (REQ-MOT-02, REQ-MOT-03), or null to
+   * end one, handed to the target connected now and to no later one: a
+   * moment, as a ripple is. A re-form keeps only its title lines and
+   * picture with finite numbers, and with no line left it is dropped.
+   */
+  carry(move: CarryMove | null): void;
   /**
    * The sound's band levels while sound is on, null when it is off
    * (REQ-SND-03). Each level is clamped to 0 to 1, and one that is not a
@@ -107,6 +117,24 @@ function cleanCards(
   if (cards === null) return null;
   const kept = cards.filter((card) => card.corners.every(isFinitePoint));
   return kept.length > 0 ? kept : null;
+}
+
+function isFiniteStage({ x, y, halfWidth, halfHeight }: Stage): boolean {
+  return [x, y, halfWidth, halfHeight].every(Number.isFinite);
+}
+
+// A re-form keeps what it can place; the engine cleans the rest (sizes,
+// lengths, the font) itself. Undefined: nothing to land in, so no move.
+function cleanMove(move: CarryMove | null): CarryMove | null | undefined {
+  if (move === null || move.type !== "reform") return move;
+  const lines = move.title.lines.filter((line) => isFiniteStage(line.stage));
+  if (lines.length === 0) return undefined;
+  const { picture } = move;
+  return {
+    type: "reform",
+    title: { lines, font: move.title.font },
+    picture: picture !== null && isFiniteStage(picture) ? picture : null,
+  };
 }
 
 // A trace with a whole constellation index and finite counts, its partial
@@ -197,6 +225,11 @@ export function createStoryBridge(): StoryBridge {
 
     ripple() {
       target?.ripple();
+    },
+
+    carry(move) {
+      const clean = cleanMove(move);
+      if (clean !== undefined) target?.carry(clean);
     },
 
     setAudio(next) {

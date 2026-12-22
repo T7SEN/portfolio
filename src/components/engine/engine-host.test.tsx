@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CARRY_REFORM_MS, CARRY_SCATTER_MS } from "@/engine/story";
 import type {
   Engine,
   EngineEvent,
@@ -10,6 +11,16 @@ import type {
   EngineOptions,
 } from "@/engine/types";
 import { calmStore, createCalmStore } from "@/lib/calm-store";
+import {
+  CARRY_FADE_MS,
+  CARRY_MARGIN_MS,
+  CARRY_VEIL,
+  CARRY_VEIL_DELAY_MS,
+  CARRY_VEIL_IN_MS,
+  type CarryHold,
+  type CarrySnapshot,
+  carryStore,
+} from "@/lib/carry";
 import { loaderStore } from "@/lib/loader-store";
 import { createStoryBridge, storyBridge } from "@/lib/story-bridge";
 import {
@@ -106,6 +117,7 @@ function createFakeEngine(host: HTMLElement, options?: EngineOptions) {
     setPointer: vi.fn(),
     playEgg: vi.fn(),
     ripple: vi.fn(),
+    carry: vi.fn(),
     setAudio: vi.fn(),
     setCalm: vi.fn(),
     on: (listener) => {
@@ -172,6 +184,28 @@ function fakeChoice() {
   return { store, subscribe };
 }
 
+/** A carry hold of the test's own, with its listeners. */
+function fakeCarry() {
+  let snapshot: CarrySnapshot = { hold: null, id: 0 };
+  const listeners = new Set<() => void>();
+  return {
+    store: {
+      getSnapshot: () => snapshot,
+      subscribe(listener: () => void) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    },
+    set(hold: CarryHold | null) {
+      snapshot = { hold, id: snapshot.id + 1 };
+      listeners.forEach((listener) => listener());
+    },
+    listeners,
+  };
+}
+
 /** Runs what afterFirstContent was given, as the browser would when idle. */
 async function passFirstContent() {
   const due = mocks.scheduled.filter((entry) => !entry.isCancelled);
@@ -198,6 +232,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  carryStore.reset();
   tierStore.reset();
   loaderStore.reset();
   storyBridge.reset();
@@ -214,16 +249,20 @@ describe("engine session", () => {
     calm = fakeCalm(),
     bridge = createStoryBridge(),
     choice = fakeChoice(),
+    carry = fakeCarry(),
   } = {}) {
     const wrapper = document.createElement("div");
     const host = document.createElement("div");
-    wrapper.append(host);
+    const veil = document.createElement("div");
+    veil.dataset.part = "veil";
+    wrapper.append(host, veil);
     const session = createEngineSession(wrapper, host, {
       calm: calm.store,
       bridge,
       choice: choice.store,
+      carry: carry.store,
     });
-    return { wrapper, host, calm, bridge, choice, session };
+    return { wrapper, host, veil, calm, bridge, choice, carry, session };
   }
 
   it("REQ-PERF-04 loads nothing until the field is asked for and first content has passed", async () => {
@@ -384,6 +423,7 @@ describe("engine session", () => {
       setPointer: vi.fn(),
       playEgg: vi.fn(),
       ripple: vi.fn(),
+      carry: vi.fn(),
       setAudio: vi.fn(),
       setVeil: vi.fn(),
     };
@@ -586,6 +626,78 @@ describe("engine session", () => {
 
     bridge.ripple();
     expect(engine.ripple).toHaveBeenCalledTimes(1);
+  });
+
+  it("REQ-MOT-02 REQ-MOT-03 a carry reaches the live engine, null included; one sent before it exists goes nowhere and is never played late", async () => {
+    const { bridge, session } = setUp();
+    bridge.carry({ type: "scatter" });
+    session.request();
+    await passFirstContent();
+
+    const engine = engines[0];
+    if (engine === undefined) throw new Error("No engine was created");
+    expect(engine.carry).not.toHaveBeenCalled();
+
+    bridge.carry({ type: "gather" });
+    bridge.carry(null);
+    expect(vi.mocked(engine.carry).mock.calls).toEqual([
+      [{ type: "gather" }],
+      [null],
+    ]);
+  });
+
+  it("REQ-ENG-08 REQ-MOT-03 when the engine cannot load, a carry is dropped", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.loadEngine.mockRejectedValue(new Error("chunk failed"));
+    const { bridge, session } = setUp();
+    session.request();
+    await passFirstContent();
+    expect(() => bridge.carry({ type: "scatter" })).not.toThrow();
+    expect(engines).toHaveLength(0);
+  });
+
+  it("REQ-MOT-02 REQ-MOT-03 REQ-A11Y-06 while the live field carries a move the veil closes to the carry's in step with the new page's fade in; a fade, tier 3 and a closed session keep their own", async () => {
+    const { bridge, carry, session, wrapper, veil } = setUp();
+    const strength = () => wrapper.style.getPropertyValue("--field-veil");
+    const fade = () => veil.style.getPropertyValue("transition-duration");
+    const wait = () => veil.style.getPropertyValue("transition-delay");
+    session.request();
+    await passFirstContent();
+    const engine = engines[0];
+    if (engine === undefined) throw new Error("No engine was created");
+    engine.emit({ type: "tierChosen", tier: 1, reason: "probe-pass" });
+    bridge.setVeil(0.35);
+
+    for (const hold of ["scatter", "await", "reform"] as const) {
+      carry.set(hold);
+      expect(strength()).toBe(String(CARRY_VEIL));
+      expect(fade()).toBe(`${CARRY_VEIL_IN_MS}ms`);
+      expect(wait()).toBe(`${CARRY_VEIL_DELAY_MS}ms`);
+      // The page's own veil waits under the carry's.
+      bridge.setVeil(0.4);
+      expect(strength()).toBe(String(CARRY_VEIL));
+    }
+    carry.set(null);
+    expect(strength()).toBe("0.4");
+    expect(fade()).toBe("");
+    expect(wait()).toBe("");
+
+    carry.set("fade");
+    expect(strength()).toBe("0.4");
+    expect(fade()).toBe("");
+
+    carry.set("scatter");
+    engine.emit({ type: "tierChosen", tier: 3, reason: "device-lost" });
+    expect(strength()).toBe("");
+    expect(fade()).toBe("");
+
+    engine.emit({ type: "tierChosen", tier: 2, reason: "forced" });
+    expect(strength()).toBe(String(CARRY_VEIL));
+    await session.dispose();
+    expect(strength()).toBe("");
+    expect(fade()).toBe("");
+    expect(wait()).toBe("");
+    expect(carry.listeners.size).toBe(0);
   });
 
   it("REQ-ENG-08 REQ-FORM-05 when the engine cannot load, a ripple is dropped", async () => {
@@ -1014,7 +1126,7 @@ describe("EngineHost", () => {
     return {
       wrapper,
       host: wrapper.querySelector('[data-part="host"]'),
-      veil: wrapper.querySelector('[data-part="veil"]'),
+      veil: wrapper.querySelector<HTMLElement>('[data-part="veil"]'),
       still: wrapper.querySelector<HTMLImageElement>('[data-part="still"]'),
     };
   }
@@ -1299,16 +1411,18 @@ describe("EngineHost", () => {
     expect(container.querySelector("picture")).toBeNull();
   });
 
-  it("REQ-TIER-03 the still leaves when the tier rises and on routes without the field", async () => {
+  it("REQ-TIER-03 REQ-MOT-03 the still leaves when the tier rises; on a route without the field it waits in the hidden wrapper, loaded for the way home", async () => {
     await render();
     await passFirstContent();
     await emit({ type: "tierChosen", tier: 3, reason: "save-data" });
-    expect(parts().still).not.toBeNull();
+    const still = parts().still;
+    expect(still).not.toBeNull();
 
     await goTo("/work");
-    expect(parts().still).toBeNull();
+    expect(parts().wrapper.hidden).toBe(true);
+    expect(parts().still).toBe(still);
     await goTo("/");
-    expect(parts().still).not.toBeNull();
+    expect(parts().still).toBe(still);
 
     await emit({ type: "tierChosen", tier: 2, reason: "forced" });
     expect(parts().still).toBeNull();
@@ -1469,5 +1583,204 @@ describe("EngineHost", () => {
     await goTo("/");
     await unmount();
     expect(pointerTypes(removed.mock.calls)).toHaveLength(4);
+  });
+
+  describe("the carry", () => {
+    type Fade = {
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      cancel: ReturnType<typeof vi.fn>;
+    };
+    const fades: Fade[] = [];
+    const TARGET = {
+      title: {
+        lines: [
+          {
+            text: "Coup Online",
+            stage: { x: -0.4, y: 0.6, halfWidth: 0.3, halfHeight: 0.06 },
+          },
+        ],
+        font: "700 64px Unbounded",
+      },
+      picture: { x: 0, y: -0.3, halfWidth: 0.6, halfHeight: 0.3 },
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      fades.length = 0;
+      Object.defineProperty(HTMLElement.prototype, "animate", {
+        configurable: true,
+        value(keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+          const fade = { keyframes, options, cancel: vi.fn() };
+          fades.push(fade);
+          return fade;
+        },
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+      vi.useRealTimers();
+    });
+
+    async function drawTier(tier: 1 | 2 | 3) {
+      await render();
+      await passFirstContent();
+      await emit({ type: "tierChosen", tier, reason: "forced" });
+      await emit({ type: "ready", tier, particles: tier === 3 ? 0 : 250_000 });
+      const engine = engines[0];
+      if (engine === undefined) throw new Error("No engine was created");
+      return engine;
+    }
+
+    async function wait(ms: number) {
+      await act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    }
+
+    const fadeOut = {
+      keyframes: [{ opacity: 1 }, { opacity: 0 }],
+      options: { duration: CARRY_FADE_MS, fill: "forwards" },
+    };
+    const fadeIn = {
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      options: { duration: CARRY_FADE_MS, fill: "none" },
+    };
+
+    it("REQ-MOT-03 REQ-ENG-01 leaving home on a live tier keeps the wrapper shown while the field scatters on the new page, then hides it and ends the carry", async () => {
+      const engine = await drawTier(1);
+      const canvas = document.createElement("canvas");
+      parts().host?.append(canvas);
+
+      await goTo("/about");
+      const { wrapper, veil } = parts();
+      expect(engine.carry).toHaveBeenCalledExactlyOnceWith({ type: "scatter" });
+      expect(wrapper.hidden).toBe(false);
+      expect(wrapper.dataset.carry).toBe("scatter");
+      expect(wrapper.style.getPropertyValue("--field-veil")).toBe(
+        String(CARRY_VEIL),
+      );
+      expect(veil?.style.transitionDuration).toBe(`${CARRY_VEIL_IN_MS}ms`);
+      expect(veil?.style.transitionDelay).toBe(`${CARRY_VEIL_DELAY_MS}ms`);
+
+      await wait(CARRY_SCATTER_MS + CARRY_MARGIN_MS - 1);
+      expect(parts().wrapper.hidden).toBe(false);
+      await wait(1);
+      expect(parts().wrapper.hidden).toBe(true);
+      expect(parts().wrapper.dataset.carry).toBeUndefined();
+      expect(engine.carry).toHaveBeenLastCalledWith(null);
+      expect(veil?.style.transitionDuration).toBe("");
+      expect(veil?.style.transitionDelay).toBe("");
+      expect(parts().host?.firstChild).toBe(canvas);
+      expect(engines).toHaveLength(1);
+      expect(fades).toEqual([]);
+    });
+
+    it("REQ-MOT-03 coming home after a carry sends the gather and fades the wrapper in over 0.3 s", async () => {
+      const engine = await drawTier(2);
+      await goTo("/work");
+      await wait(CARRY_SCATTER_MS + CARRY_MARGIN_MS);
+
+      await goTo("/");
+      expect(parts().wrapper.hidden).toBe(false);
+      expect(engine.carry).toHaveBeenLastCalledWith({ type: "gather" });
+      expect(fades).toMatchObject([fadeIn]);
+    });
+
+    it("REQ-MOT-02 a study opened from home keeps the wrapper shown while the field waits for the measure, re-forms, then hides", async () => {
+      const engine = await drawTier(1);
+      await goTo("/work/coup-online");
+      expect(parts().wrapper.hidden).toBe(false);
+      expect(parts().wrapper.dataset.carry).toBe("await");
+      expect(engine.carry).not.toHaveBeenCalled();
+
+      await act(async () => {
+        carryStore.reform(carryStore.getSnapshot().id, TARGET);
+      });
+      expect(engine.carry).toHaveBeenCalledExactlyOnceWith({
+        type: "reform",
+        ...TARGET,
+      });
+      expect(parts().wrapper.dataset.carry).toBe("reform");
+
+      await wait(CARRY_REFORM_MS + CARRY_MARGIN_MS);
+      expect(parts().wrapper.hidden).toBe(true);
+      expect(engine.carry).toHaveBeenLastCalledWith(null);
+    });
+
+    it("REQ-MOT-02 the wait for the measure has a time limit, after which the field scatters instead", async () => {
+      const engine = await drawTier(2);
+      await goTo("/work/archelab");
+      await wait(500);
+      expect(engine.carry).toHaveBeenCalledExactlyOnceWith({ type: "scatter" });
+      expect(parts().wrapper.dataset.carry).toBe("scatter");
+    });
+
+    it("REQ-MOT-03 a second move during a carry ends it with null and hides the wrapper at once", async () => {
+      const engine = await drawTier(1);
+      await goTo("/about");
+      await goTo("/contact");
+      expect(parts().wrapper.hidden).toBe(true);
+      expect(vi.mocked(engine.carry).mock.calls).toEqual([
+        [{ type: "scatter" }],
+        [null],
+      ]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("REQ-MOT-03 REQ-TIER-03 tier 3 carries nothing: its still fades out over 0.3 s, the wrapper hides, and it fades in coming home", async () => {
+      const engine = await drawTier(3);
+      await goTo("/work");
+      expect(parts().wrapper.hidden).toBe(false);
+      expect(parts().wrapper.dataset.carry).toBe("fade");
+      expect(parts().still).not.toBeNull();
+      expect(fades).toMatchObject([fadeOut]);
+
+      await wait(CARRY_FADE_MS + CARRY_MARGIN_MS);
+      expect(parts().wrapper.hidden).toBe(true);
+      expect(fades[0]?.cancel).toHaveBeenCalledTimes(1);
+
+      await goTo("/");
+      expect(fades).toMatchObject([fadeOut, fadeIn]);
+      expect(engine.carry).not.toHaveBeenCalled();
+    });
+
+    it("REQ-MOT-03 REQ-A11Y-03 in calm the field fades out and back in, and nothing scatters or gathers", async () => {
+      await act(async () => {
+        calmStore.setChosen(true);
+      });
+      const engine = await drawTier(1);
+      await goTo("/work/coup-online");
+      expect(parts().wrapper.dataset.carry).toBe("fade");
+      await wait(CARRY_FADE_MS + CARRY_MARGIN_MS);
+      expect(parts().wrapper.hidden).toBe(true);
+
+      await goTo("/");
+      expect(fades).toMatchObject([fadeOut, fadeIn]);
+      expect(engine.carry).not.toHaveBeenCalled();
+    });
+
+    it("REQ-MOT-03 REQ-LOAD-01 before the field has drawn, leaving home hides the wrapper at once and coming home sends no gather and no fade", async () => {
+      await render();
+      await passFirstContent();
+      await emit({ type: "tierChosen", tier: 1, reason: "probe-pass" });
+      await goTo("/work");
+      expect(parts().wrapper.hidden).toBe(true);
+      expect(parts().wrapper.dataset.carry).toBeUndefined();
+
+      await goTo("/");
+      expect(engines[0]?.carry).not.toHaveBeenCalled();
+      expect(fades).toEqual([]);
+    });
+
+    it("REQ-ENG-07 unmounting during a carry ends the hold and clears its timer", async () => {
+      await drawTier(1);
+      await goTo("/about");
+      expect(vi.getTimerCount()).toBe(1);
+      await unmount();
+      expect(carryStore.getSnapshot().hold).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

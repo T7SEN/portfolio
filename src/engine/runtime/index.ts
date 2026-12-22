@@ -13,6 +13,7 @@ import { LIVE_PASSES } from "../story";
 import { adapterPowerPreference } from "../tier/environment";
 import { median } from "../tier/probe";
 import type {
+  CarryMove,
   ChapterId,
   EggId,
   FieldLook,
@@ -29,6 +30,27 @@ import { skyFrame, type SkyCatalogue } from "../sky/sky";
 import { nextResolution, startResolution } from "./adaptive";
 import { packAtlas, type Atlas } from "./atlas";
 import { liveBackend } from "./backend";
+import {
+  CARRY_DARK,
+  CARRY_NONE,
+  CARRY_REST,
+  PICTURE_STEP_PX,
+  SCATTER_FAR,
+  TITLE_STEP_PX,
+  areaShare,
+  carryCentre,
+  carryFrom,
+  carryLength,
+  carryLights,
+  carryMoment,
+  cleanCarry,
+  packTargets,
+  pictureGrid,
+  type CarryFrom,
+  type CarryMoment,
+  type CarryType,
+} from "./carry";
+import { sampleTitle } from "./carry-title";
 import {
   EGG_CHUNK,
   EGG_REST,
@@ -50,6 +72,8 @@ import {
 import { createField, viewFor } from "./field";
 import { createHalftone, halftoneWorks } from "./halftone";
 import {
+  CELL_PX,
+  cellFor,
   gridFor,
   halftoneLight,
   haloReach,
@@ -334,6 +358,21 @@ function startRuntime(
   // How long the ripple has played, in the field's own time (ripple.ts);
   // null while none does.
   let rippleClock: number | null = null;
+  // The carry that has the particles (carry.ts), its clock in the field's
+  // own time and what it started from; null while none does. first and seat
+  // are owed to its next step: the start speed and kick, the seat beyond the
+  // edges. centred: its centre has been taken, on its first step, once the
+  // page has sent the story it moves with. now: its moment as last stepped,
+  // which the halftone's dot, lattice and white follow.
+  let carrying: {
+    type: CarryType;
+    clock: number;
+    from: CarryFrom;
+    first: boolean;
+    seat: boolean;
+    centred: boolean;
+  } | null = null;
+  let carryNow: CarryMoment = CARRY_NONE;
   // The sound's levels as last sent, as eased toward on each step, and each
   // about strand's wave phase (eggs.ts); silence until the page sends any.
   let audioTarget: Levels = [...SILENT];
@@ -414,11 +453,14 @@ function startRuntime(
       bufferWidth,
       bufferHeight,
     );
+    // A carry hands the dot's light to the particles leaving it and takes
+    // it back as they gather, dims the frame's lattice with the field and
+    // turns a re-formed title's densest cells white (carry.ts carryMoment).
     halftone.setHero({
       x: dot.x,
       y: dot.y,
       reach: haloReach(stages.hero, bufferWidth, bufferHeight),
-      light: heroLight(followed.release),
+      light: heroLight(followed.release) * carryNow.hero,
       pulse: simulation.pulse.value,
       swell: followed.dotSwell,
     });
@@ -426,8 +468,13 @@ function startRuntime(
       stages.work === undefined
         ? { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }
         : stageToCss(finiteStage(stages.work), bufferWidth, bufferHeight);
-    halftone.setFrame({ ...frame, light: followed.frame });
-    halftone.setFormed(followed.white + (1 - followed.white) * eggLook.held);
+    halftone.setFrame({ ...frame, light: followed.frame * carryNow.frame });
+    halftone.setFormed(
+      Math.max(
+        followed.white + (1 - followed.white) * eggLook.held,
+        carryNow.white,
+      ),
+    );
   };
 
   const showFollowed = () => {
@@ -446,7 +493,8 @@ function startRuntime(
     simulation.rankScale.value = releaseRankScale(seedX, seedY);
     field.setDrawOffset(followed.shapeX - trail.x, followed.shapeY - trail.y);
     field.setStream(stream.x, stream.y, stream.seconds);
-    field.setSwirl(followed.swirl);
+    // A carried field turns about no pointer: the page under it has gone.
+    field.setSwirl(carrying === null ? followed.swirl : 0);
     showLook();
   };
 
@@ -621,6 +669,7 @@ function startRuntime(
     renderer.setDrawingBufferSize(width, height, ratio);
     view = field.setAspect(width / height);
     placeOrbit();
+    placeCarry(width, height);
     // The cell grid comes from the CSS size alone, so a new pixel ratio
     // draws each dot more or less finely and never moves the lattice.
     const grid = gridFor(width, height);
@@ -639,6 +688,85 @@ function startRuntime(
     eggLook.held = 0;
     eggLook.lit = 0;
     simulation.applyEgg(EGG_REST, 0, 1);
+  };
+
+  /**
+   * The carry's sizes for this frame: how far a scatter flies, in world
+   * units at the focus plane (carry.ts SCATTER_FAR of the longer side), and
+   * a CSS pixel there, smaller on a narrow screen for the burst, as its
+   * cells are (halftone-rules.ts cellFor).
+   */
+  const placeCarry = (width: number, height: number) => {
+    simulation.carry.far.value =
+      SCATTER_FAR * 2 * Math.max(view.halfWidth, view.halfHeight);
+    simulation.carry.pixel.value =
+      ((2 * view.halfHeight) / height) * (cellFor(width) / CELL_PX);
+  };
+
+  /**
+   * Ends the carry at once. The particles stay where it left them; the
+   * caller seats them on the story where the field must be its own again.
+   */
+  const endCarry = () => {
+    carrying = null;
+    carryNow = CARRY_NONE;
+    simulation.carry.rest();
+  };
+
+  /**
+   * A re-form's targets for the screen as it is now: the title's letters
+   * drawn with the page's font, the picture's dot grid, packed into the
+   * targets' texture, with the light that brings each to its tone.
+   */
+  const placeTargets = (move: Extract<CarryMove, { type: "reform" }>) => {
+    const { width, height } = cssSize();
+    const title = sampleTitle(canvas.ownerDocument, move.title, width, height);
+    const picture =
+      move.picture === null
+        ? []
+        : pictureGrid(move.picture, width, height, PICTURE_STEP_PX);
+    simulation.carry.setTargets(
+      packTargets(title, picture, width, height),
+      carryLights(
+        areaShare(title.length / 2, TITLE_STEP_PX, width, height),
+        areaShare(picture.length / 2, PICTURE_STEP_PX, width, height),
+      ),
+    );
+  };
+
+  /**
+   * One step of the carry's clock: its moment, and on its first step its
+   * centre, the hero's dot while the dot shows and the middle of the screen
+   * otherwise, from the story the page has sent by then. A scatter or a
+   * re-form at its length is held; a gather at its length ends, and the
+   * story has the field again.
+   */
+  const stepCarry = (seconds: number) => {
+    if (carrying === null) return;
+    const nodes = simulation.carry;
+    if (!carrying.centred) {
+      carrying.centred = true;
+      const gathering = carrying.type === "gather";
+      const point = carryCentre(
+        gathering
+          ? { x: centre.dotX, y: centre.dotY }
+          : { x: followed.dotX, y: followed.dotY },
+        heroLight(gathering ? targets.release : followed.release),
+      );
+      nodes.centre.value.set(point.x, point.y);
+    }
+    carrying.clock += seconds;
+    const length = carryLength(carrying.type);
+    carryNow = carryMoment(carrying.type, carrying.clock, carrying.from);
+    if (carryNow.done && carrying.type === "gather") {
+      endCarry();
+      return;
+    }
+    nodes.apply(carryNow, Math.min(carrying.clock, length), length);
+    nodes.first.value = carrying.first ? 1 : 0;
+    nodes.seat.value = carrying.seat ? 1 : 0;
+    carrying.first = false;
+    carrying.seat = false;
   };
 
   /** Ends the ripple at once: every particle is drawn where it is. */
@@ -763,6 +891,7 @@ function startRuntime(
     stepEgg(seconds);
     stepRipple(seconds);
     stepAudio(seconds);
+    stepCarry(seconds);
     // A still holds the dot at rest (REQ-A11Y-03).
     simulation.pulse.value = still
       ? 0
@@ -1019,6 +1148,7 @@ function startRuntime(
       () => simulation.positions.value.dispose(),
       () => simulation.velocities.value.dispose(),
       () => simulation.seeds.value.dispose(),
+      () => simulation.carry.targets.dispose(),
       () => shapes.dispose(),
       () => skyField.dispose(),
       () => timer.dispose(),
@@ -1079,6 +1209,11 @@ function startRuntime(
         // particles are seated and settled again, wherever the egg left them.
         if (egg !== null) {
           endEgg();
+          seatPending = true;
+        }
+        // And a carry, wherever it had the particles (REQ-A11Y-03).
+        if (carrying !== null) {
+          endCarry();
           seatPending = true;
         }
         // Calm ends a ripple at once too. It moved no particle, only where
@@ -1212,18 +1347,63 @@ function startRuntime(
     },
     playEgg(id) {
       // Only a running field plays one, and only one at a time; a still,
-      // calm's, ignores it (types.ts, Engine.playEgg).
+      // calm's, ignores it (types.ts, Engine.playEgg), and so does a field
+      // a carry has: the page it was sent from has gone.
       if (disposal !== null || loss.message !== null) return;
-      if (!running || still || egg !== null || !isEgg(id)) return;
+      if (!running || still || egg !== null || carrying !== null) return;
+      if (!isEgg(id)) return;
       egg = { id, seconds: 0 };
     },
     ripple() {
       // Only a running field plays one; a still, calm's, ignores it. A call
       // while one plays is ignored as well: starting again would snap the
-      // ring back to the middle of the screen (types.ts, Engine.ripple).
+      // ring back to the middle of the screen (types.ts, Engine.ripple). A
+      // carried field ignores it too.
       if (disposal !== null || loss.message !== null) return;
-      if (!running || still || rippleClock !== null) return;
+      if (!running || still || rippleClock !== null || carrying !== null) {
+        return;
+      }
       rippleClock = 0;
+    },
+    carry(move) {
+      if (disposal !== null || loss.message !== null) return;
+      const clean = cleanCarry(move);
+      if (clean === undefined) return;
+      // null ends any carry at once, and the field is the story's again from
+      // its next step (types.ts, Engine.carry).
+      if (clean === null) {
+        if (carrying !== null) {
+          endCarry();
+          seatPending = true;
+        }
+        return;
+      }
+      // Calm's still is the story's own and moves nothing (REQ-A11Y-03).
+      if (still) return;
+      // A carry takes every particle: an egg or a ripple ends where it is.
+      if (egg !== null) endEgg();
+      endRipple();
+      // A move starts from wherever the last one has the particles: one
+      // still under way hands on its light, its dot and its lattice; a held
+      // end hands on the dark. A gather with none under way starts from
+      // beyond the screen's edges, dark.
+      const underWay = carrying !== null && !carryNow.done;
+      const from =
+        carrying === null
+          ? CARRY_REST
+          : underWay
+            ? carryFrom(carryNow)
+            : CARRY_DARK;
+      if (clean.type === "reform") placeTargets(clean);
+      const seat = clean.type === "gather" && !underWay;
+      carrying = {
+        type: clean.type,
+        clock: 0,
+        from: seat ? CARRY_DARK : from,
+        first: true,
+        seat,
+        centred: false,
+      };
     },
     setAudio(levels) {
       if (disposal !== null || loss.message !== null) return;

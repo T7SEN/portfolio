@@ -108,6 +108,9 @@ function stubRuntimes(outcomes: readonly Outcome[] = []) {
       ripple() {
         stub.log.push("ripple");
       },
+      carry(move) {
+        stub.log.push(`carry ${move === null ? "null" : move.type}`);
+      },
       setAudio(levels) {
         stub.log.push(`audio ${JSON.stringify(levels)}`);
       },
@@ -280,10 +283,11 @@ afterEach(async () => {
 });
 
 describe("commands and events", () => {
-  test("REQ-ENG-03 REQ-ENG-09 REQ-NAV-05 REQ-SND-03 REQ-FORM-05 the engine offers eleven commands, on and dispose", () => {
+  test("REQ-ENG-03 REQ-ENG-09 REQ-NAV-05 REQ-SND-03 REQ-FORM-05 REQ-MOT-02 the engine offers twelve commands, on and dispose", () => {
     const { engine } = mount({});
 
     expect(Object.keys(engine).sort()).toEqual([
+      "carry",
       "dispose",
       "on",
       "playEgg",
@@ -713,6 +717,93 @@ describe("commands and events", () => {
     await live.engine.dispose();
     live.engine.ripple();
     expect(live.runtime.log).not.toContain("ripple");
+  });
+
+  test("REQ-MOT-02 REQ-MOT-03 carry reaches the settled field on tier 1 and on tier 2, running or paused, each call as sent, and is never sent to a new runtime", async () => {
+    const first = await startTier1();
+    first.runtime.frame();
+    first.engine.carry({ type: "scatter" });
+    expect(
+      first.runtime.log.filter((line) => line.startsWith("carry")),
+    ).toEqual(["carry scatter"]);
+
+    const { engine, stubs, runtime } = await startTier2();
+    runtime.frame();
+    engine.carry({
+      type: "reform",
+      title: { lines: [], font: "700 48px sans-serif" },
+      picture: null,
+    });
+    // A paused field hears the gather the page sends as it shows the field
+    // again, and plays it once it runs.
+    setHidden(true);
+    expect(runtime.running).toBe(false);
+    engine.carry({ type: "gather" });
+    setHidden(false);
+    engine.carry(null);
+    expect(runtime.log.filter((line) => line.startsWith("carry"))).toEqual([
+      "carry reform",
+      "carry gather",
+      "carry null",
+    ]);
+
+    engine.setTier(2);
+    await settle();
+    expect(
+      nth(stubs.built, 1).log.filter((line) => line.startsWith("carry")),
+    ).toEqual([]);
+  });
+
+  test("REQ-MOT-03 REQ-A11Y-03 carry is dropped before a tier is settled, on tier 3, while calm and after dispose", async () => {
+    const stubs = stubRuntimes();
+    const { engine } = mount({
+      environment: facts(),
+      loadRuntime: stubs.loadRuntime,
+    });
+    engine.carry({ type: "scatter" });
+    void engine.start();
+    await settle();
+    // The probe runs unseen: a carry then is dropped, not kept for later.
+    const probing = nth(stubs.built, 0);
+    engine.carry({ type: "gather" });
+    await playProbe(probing, 10);
+    const carries = () =>
+      probing.log.filter((line) => line.startsWith("carry"));
+    expect(carries()).toEqual([]);
+
+    engine.setCalm(true);
+    engine.carry({ type: "scatter" });
+    engine.carry(null);
+    engine.setCalm(false);
+    expect(carries()).toEqual([]);
+
+    engine.carry({ type: "scatter" });
+    expect(carries()).toEqual(["carry scatter"]);
+
+    engine.setTier(3);
+    await settle();
+    engine.carry({ type: "gather" });
+    expect(stubs.built).toHaveLength(1);
+    expect(carries()).toEqual(["carry scatter"]);
+
+    const live = await startTier2();
+    live.runtime.frame();
+    await live.engine.dispose();
+    live.engine.carry({ type: "scatter" });
+    expect(live.runtime.log.some((line) => line.startsWith("carry"))).toBe(
+      false,
+    );
+  });
+
+  test("REQ-MOT-03 REQ-ENG-08 a runtime that throws on a carry is treated as lost, not thrown at the page", async () => {
+    const { engine, events, runtime } = await startTier2();
+    runtime.frame();
+    runtime.carry = () => {
+      throw new Error("the context is gone");
+    };
+    expect(() => engine.carry({ type: "scatter" })).not.toThrow();
+    await settle();
+    expect(events.at(-1)).toEqual({ type: "ready", tier: 3, particles: 0 });
   });
 
   test("REQ-FORM-05 REQ-ENG-08 a runtime that throws on the ripple is treated as lost, not thrown at the page", async () => {

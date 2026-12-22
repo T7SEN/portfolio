@@ -820,6 +820,26 @@ for (const size of [
         const box = form.locator(WIDGET_BOX);
         await box.scrollIntoViewIfNeeded();
         await asked.promise;
+        // Its block rises 18 px as it comes into view (REQ-MOT-05), so the
+        // form is measured once that is over.
+        await expect
+          .poll(() =>
+            form.evaluate((element) => {
+              for (
+                let at: Element | null = element;
+                at !== null;
+                at = at.parentElement
+              ) {
+                const { opacity, transform, translate } = getComputedStyle(at);
+                const isMoved =
+                  !["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(transform) ||
+                  !["none", "0px"].includes(translate);
+                if (isMoved || opacity !== "1") return "rising";
+              }
+              return "at rest";
+            }),
+          )
+          .toBe("at rest");
 
         const measure = () =>
           page.evaluate(

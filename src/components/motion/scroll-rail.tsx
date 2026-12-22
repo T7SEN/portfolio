@@ -48,6 +48,7 @@ export function ScrollRail() {
           isLoading = false;
           if (isCancelled || !fine.matches || rail.current !== null) return;
           rail.current = startScrollRail();
+          document.documentElement.removeAttribute(NATIVE_SCROLLBAR_ATTRIBUTE);
         })
         .catch((error: unknown) => {
           isLoading = false;

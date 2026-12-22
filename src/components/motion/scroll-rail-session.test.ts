@@ -321,4 +321,20 @@ describe("scroll rail session", () => {
     rail?.measure();
     expect(host?.hasAttribute("data-empty")).toBe(true);
   });
+
+  it("REQ-MOT-08 a rail that fails part way leaves nothing on the page before the failure is passed on", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor() {
+          throw new Error("no observer");
+        }
+      },
+    );
+    expect(() => startScrollRail({ overlay: overlayStore })).toThrow(
+      "no observer",
+    );
+    expect(document.querySelector('[data-part="scroll-rail"]')).toBeNull();
+    expect(overlayListeners.size).toBe(0);
+  });
 });

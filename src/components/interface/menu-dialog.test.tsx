@@ -601,7 +601,7 @@ describe("MenuDialog", () => {
     expect(dialog()?.getAttribute("data-settled")).toBe("true");
     expect(dialog()?.hasAttribute("data-sweep")).toBe(false);
     expect(band?.getAttribute("aria-hidden")).toBe("true");
-    expect(band?.style.top).toBe("0px");
+    expect(band?.style.transform).toBe("translateY(0px)");
     expect(band?.className).toContain(
       "group-data-[settled=true]/menu:opacity-100",
     );
@@ -626,7 +626,7 @@ describe("MenuDialog", () => {
         "data-[state=closed]:[animation:menu-hold_var(--menu-hold)_linear_both]",
       );
       expect(element?.className).toContain(
-        "calm:data-[state=open]:[animation:menu-fade-in_200ms_ease-out]!",
+        "data-[fade-in=true]:data-[state=open]:[animation:menu-fade-in_200ms_ease-out]!",
       );
       expect(element?.className).toContain(
         "calm:data-[state=closed]:[animation:menu-fade-out_150ms_ease-out_both]!",
@@ -634,6 +634,43 @@ describe("MenuDialog", () => {
       expect(element?.className).toContain("data-[sweep]:bg-transparent");
       expect(element?.className).toContain("data-[instant=true]:animate-none!");
     }
+  });
+
+  it("REQ-MOT-07 REQ-NAV-04 only an open menu gives way to the palette at once; one already closing keeps its own way out", async () => {
+    await render();
+    await openMenu();
+    expect(dialog()?.hasAttribute("data-instant")).toBe(false);
+    const states: Array<string | null> = [];
+    const menu = dialog();
+    const watch = new MutationObserver(() => {
+      states.push(menu?.getAttribute("data-instant") ?? null);
+    });
+    watch.observe(menu as Node, {
+      attributes: true,
+      attributeFilter: ["data-instant"],
+    });
+    await act(async () => {
+      overlayStore.open("palette");
+    });
+    expect(states).toContain("true");
+    watch.disconnect();
+  });
+
+  it("REQ-MOT-07 REQ-A11Y-04 a menu opened in calm fades in; Calm pressed inside an open one never starts that fade", async () => {
+    await render();
+    await openMenu();
+    expect(dialog()?.hasAttribute("data-fade-in")).toBe(false);
+    await act(async () => {
+      calmStore.setChosen(true);
+    });
+    expect(dialog()?.hasAttribute("data-fade-in")).toBe(false);
+    await act(async () => overlayStore.close());
+    await settle();
+    await openMenu();
+    expect(dialog()?.getAttribute("data-fade-in")).toBe("true");
+    await act(async () => {
+      calmStore.setChosen(false);
+    });
   });
 
   it("REQ-MOT-07 the row in hover or focus nudges its title on and slides its arrow in, mirrored right to left, and calm keeps them still", async () => {

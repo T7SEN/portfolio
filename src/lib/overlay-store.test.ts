@@ -92,6 +92,24 @@ describe("overlay store", () => {
     expect(store.takeReturnFocus()).toBe(opener);
   });
 
+  it("REQ-NAV-04 REQ-A11Y-02 opened over a dialog still closing, it keeps the element recorded for that one, not the control inside it", () => {
+    const store = createOverlayStore();
+    const opener = button("Menu");
+    opener.focus();
+    store.open("menu");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("data-state", "closed");
+    const close = document.createElement("button");
+    dialog.append(close);
+    document.body.append(dialog);
+    close.focus();
+    store.close();
+    store.open("palette");
+    store.close();
+    expect(store.takeReturnFocus()).toBe(opener);
+  });
+
   it("REQ-A11Y-02 focus recorded inside a part that goes is handed to the control that stays; focus elsewhere is kept", () => {
     const store = createOverlayStore();
     const pill = button("Sound off");

@@ -8,7 +8,9 @@ export type OverlayStore = {
   /**
    * Shows one overlay; any other one closes, since only one is ever open
    * (REQ-NAV-03, REQ-NAV-04). Opening from nothing records the element that
-   * had focus, so closing can give it back.
+   * had focus, so closing can give it back. Opening over a dialog still on
+   * its way out (the menu holds for its halftone, D-227) keeps the element
+   * recorded for that one, since focus is still inside what is going.
    */
   open(kind: "menu" | "palette"): void;
   close(): void;
@@ -47,6 +49,9 @@ function focusedElement(doc: Document | undefined): HTMLElement | null {
     : active;
 }
 
+/** A dialog Radix keeps mounted while it animates out. */
+const CLOSING_DIALOG = '[role="dialog"][data-state="closed"]';
+
 // A plain store with no React import, read through useSyncExternalStore like
 // the tier and calm stores. The overlays, the bar's buttons, the keys and the
 // smooth scroll all read it, so none of them imports another.
@@ -65,7 +70,11 @@ export function createOverlayStore(
   }
 
   function open(kind: "menu" | "palette") {
-    if (overlay === null) returnFocus = focusedElement(getDocument());
+    if (overlay === null) {
+      const focused = focusedElement(getDocument());
+      const isInClosing = focused?.closest(CLOSING_DIALOG) != null;
+      if (returnFocus === null || !isInClosing) returnFocus = focused;
+    }
     set(kind);
   }
 

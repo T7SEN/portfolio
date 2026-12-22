@@ -52,6 +52,8 @@ export type MoveRecord = {
 
 type MotionLog = {
   moves: MoveRecord[];
+  /** The paths whose page data the router has been sent whole. */
+  fetched: string[];
   scan: () => { uses: NameUse[]; duplicates: string[] };
 };
 
@@ -105,11 +107,31 @@ export async function recordMoves(
         .map(([name, count]) => `${name} x${count}`);
       return { uses, duplicates };
     };
-    const log: MotionLog = { moves: [], scan };
+    const log: MotionLog = { moves: [], fetched: [], scan };
     Object.defineProperty(window, "__motion", { value: log });
-    // routerHasFetched reads the resource entries; a long test makes more
-    // than the browser's 250 by default, and it drops the rest.
-    performance.setResourceTimingBufferSize(5_000);
+    // Every page the router fetches whole: its own part of a prefetch, or a
+    // plain fetch at a press.
+    const pageFetch = window.fetch;
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      const part = request.headers.get("next-router-segment-prefetch");
+      const response = await pageFetch(input, init);
+      const isPage =
+        url.origin === location.origin &&
+        url.searchParams.has("_rsc") &&
+        (part === null
+          ? !request.headers.has("next-router-prefetch")
+          : part.endsWith("/__PAGE__"));
+      if (isPage && response.ok) {
+        void response
+          .clone()
+          .arrayBuffer()
+          .then(() => log.fetched.push(url.pathname))
+          .catch(() => undefined);
+      }
+      return response;
+    };
 
     const proto = Document.prototype as Document & {
       startViewTransition?: (arg?: unknown) => ViewTransition;
@@ -311,11 +333,13 @@ export async function moveBy(
 export const FETCH_WAIT_MS = 5_000;
 
 /**
- * Waits until the router has fetched the data of the page at path (its
- * prefetch, made once the link is near the screen), as it has by the time a
- * reader who scrolled to a link presses it. A move whose data is fetched only
- * at the press once started no view transition on the phone under the gate's
- * load (P6.5, 21 Nov 2026). Gives up quietly after FETCH_WAIT_MS.
+ * Waits until the router has the page at path in hand (its prefetch, made
+ * once the link is near the screen), as it has by the time a reader who
+ * scrolled to a link presses it: a press that lands sooner changes the page
+ * with no view transition (D-223). Next prefetches a page in parts, its
+ * route's outline (/_tree) first and the page itself (/__PAGE__) after, so
+ * only the page's own part counts (recordMoves notes it). Gives up quietly
+ * after FETCH_WAIT_MS.
  */
 export async function routerHasFetched(
   page: Page,
@@ -324,21 +348,21 @@ export async function routerHasFetched(
   try {
     await page.waitForFunction(
       (target) =>
-        performance.getEntriesByType("resource").some((entry) => {
-          const url = new URL(entry.name);
-          return (
-            url.origin === location.origin &&
-            url.pathname === target &&
-            url.searchParams.has("_rsc")
-          );
-        }),
+        (window as MotionWindow).__motion?.fetched.includes(target) ?? false,
       path,
       { timeout: FETCH_WAIT_MS },
     );
-    return true;
   } catch {
     return false;
   }
+  // The router reads the answer on its own turn, after this one.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+  return true;
 }
 
 /** The view transition names on the page now, and any held twice. */

@@ -158,7 +158,7 @@ export async function withSoundHintSeen(
 /** The longest wait for a dialog's code on its first open. */
 export const DIALOG_CODE_MS = 15_000;
 
-/** Opens the menu from the bar and waits for its fade in to end. */
+/** Opens the menu from the bar and waits until every part is at rest. */
 export async function openMenu(page: Page): Promise<Locator> {
   await waitForHydration(page);
   const button = menuButton(page);

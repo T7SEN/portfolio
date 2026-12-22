@@ -50,6 +50,12 @@ export const pairsInUse: readonly ContrastPair[] = [
     use: "Text on panels",
   },
   {
+    foreground: "paper",
+    background: "raised",
+    needs: 4.5,
+    use: "A link in hover on a lit row",
+  },
+  {
     foreground: "muted",
     background: "void",
     needs: 4.5,

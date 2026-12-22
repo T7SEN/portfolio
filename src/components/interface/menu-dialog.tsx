@@ -47,6 +47,7 @@ import {
   canSweep,
   closeSweep,
   HOVER_HELD_ATTRIBUTE,
+  isBarInPlace,
   MENU_COVER_ATTRIBUTE,
   MENU_STILL_ATTRIBUTE,
   MENU_STILL_MS,
@@ -72,17 +73,20 @@ const STANDARD = "cubic-bezier(0.4, 0, 0.2, 1)";
 // How the menu opens and closes (REQ-MOT-07, D-227). Radix keeps a closing
 // menu mounted while a CSS animation runs, so a close holds for the length of
 // the halftone's way back (menu-sweep.ts) and calm fades. data-sweep turns
-// the menu's black off while the dots draw it; data-instant, set when the
-// palette takes the menu's place, closes it at once.
+// the menu's black off while the dots draw it; data-fade-in marks a menu
+// that opened in calm, so calm turned on inside an open menu starts no fade;
+// data-instant, set when the palette takes an open menu's place, closes it at
+// once.
 const MENU_MOTION = cx(
   "data-[sweep]:bg-transparent",
   "data-[state=closed]:[animation:menu-hold_var(--menu-hold)_linear_both]",
-  "calm:data-[state=open]:[animation:menu-fade-in_200ms_ease-out]!",
+  "data-[fade-in=true]:data-[state=open]:[animation:menu-fade-in_200ms_ease-out]!",
   "calm:data-[state=closed]:[animation:menu-fade-out_150ms_ease-out_both]!",
   "data-[instant=true]:animate-none!",
 );
 
-const HOLD = { "--menu-hold": `${MENU_CLOSE_HOLD_MS}ms` } as CSSProperties;
+const HOLD_NAME = "--menu-hold";
+const HOLD = { [HOLD_NAME]: `${MENU_CLOSE_HOLD_MS}ms` } as CSSProperties;
 
 const SETTLED = "data-settled";
 
@@ -106,6 +110,24 @@ export default function MenuDialog() {
   const pathname = usePathname();
   const shownPath = useRef(pathname);
   const isOpen = overlay === "menu";
+
+  // What this change of overlay means for the menu, settled in the render
+  // that makes it, before Radix reads the menu's animations: opened in calm,
+  // it fades in; with the palette taking the place of an open menu, it goes
+  // at once. A menu already on its way out when the palette opens keeps
+  // its close, or Radix would wait for an animation that never ends.
+  const [change, setChange] = useState(() => ({
+    overlay,
+    fadesIn: isOpen && calmStore.getSnapshot().calm,
+    isInstant: false,
+  }));
+  if (change.overlay !== overlay) {
+    setChange({
+      overlay,
+      fadesIn: isOpen ? calmStore.getSnapshot().calm : change.fadesIn,
+      isInstant: change.overlay === "menu" && overlay === "palette",
+    });
+  }
 
   const backdrop = useRef<HTMLDivElement | null>(null);
   const content = useRef<HTMLDivElement | null>(null);
@@ -212,6 +234,9 @@ export default function MenuDialog() {
         sweep.current?.cancel();
         sweep.current = null;
         isClosing.current = false;
+        for (const element of [node, backdrop.current]) {
+          element?.style.setProperty(HOLD_NAME, `${MENU_CLOSE_HOLD_MS}ms`);
+        }
         node.setAttribute(SETTLED, "true");
       }
       return;
@@ -221,19 +246,29 @@ export default function MenuDialog() {
       leaveTimer.current = null;
     }
     if (node === null) return;
-    sweep.current?.cancel();
-    sweep.current = null;
     node.removeAttribute(SETTLED);
     node.removeAttribute("data-leaving");
+    const root = node.ownerDocument.documentElement;
     if (
       overlayStore.getSnapshot() === "palette" ||
       calmStore.getSnapshot().calm ||
       !canSweep(node)
     ) {
+      sweep.current?.cancel();
+      sweep.current = null;
+      // The page's bar is there under the menu as it fades.
+      root.removeAttribute(MENU_COVER_ATTRIBUTE);
       return;
     }
+    // Closed while still opening, the halftone goes back from where it is.
+    const from = sweep.current?.interrupt?.() ?? null;
+    if (!isBarInPlace(node)) root.removeAttribute(MENU_COVER_ATTRIBUTE);
     isClosing.current = true;
-    sweep.current = closeSweep(node, backdrop.current);
+    const close = closeSweep(node, backdrop.current, from);
+    sweep.current = close;
+    for (const element of [node, backdrop.current]) {
+      element?.style.setProperty(HOLD_NAME, `${close.holdMs}ms`);
+    }
   }, [isOpen]);
 
   useEffect(
@@ -270,7 +305,8 @@ export default function MenuDialog() {
     overlayStore.close();
   }
 
-  const isInstant = overlay === "palette" ? "true" : undefined;
+  const isInstant = change.isInstant ? "true" : undefined;
+  const fadesIn = change.fadesIn ? "true" : undefined;
 
   return (
     <Dialog.Root
@@ -286,6 +322,7 @@ export default function MenuDialog() {
           ref={backdrop}
           data-lenis-prevent
           data-instant={isInstant}
+          data-fade-in={fadesIn}
           style={HOLD}
           className={cx("fixed inset-0 z-60 bg-void", MENU_MOTION)}
         />
@@ -294,6 +331,7 @@ export default function MenuDialog() {
           data-lenis-prevent
           data-part="menu"
           data-instant={isInstant}
+          data-fade-in={fadesIn}
           style={HOLD}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -310,7 +348,9 @@ export default function MenuDialog() {
             // the place to return to stays with it.
             if (overlayStore.getSnapshot() !== null) return;
             const opener = overlayStore.takeReturnFocus();
-            if (opener?.isConnected) opener.focus();
+            // Without a scroll: after a browser back with the menu open,
+            // Menu can be far above the place the page went back to.
+            if (opener?.isConnected) opener.focus({ preventScroll: true });
           }}
           onClick={onMenuClick}
           className={cx(
@@ -363,16 +403,22 @@ function MenuBody({ pathname }: { pathname: string | null }) {
   const band = useRef<HTMLDivElement>(null);
 
   // The light behind the row in hover or focus, moved to it; it glides
-  // there unless calm (REQ-MOT-07).
+  // there unless calm (REQ-MOT-07). One box as tall as the tallest row,
+  // moved by its transform and cut to the row by its clip: a box that moved
+  // by its top, or changed height, would count as a layout shift
+  // (REQ-PERF-03).
   useLayoutEffect(() => {
     const nav = list.current;
     const light = band.current;
     if (nav === null || light === null) return;
     const place = () => {
-      const row = nav.querySelector<HTMLElement>(`li[data-slug="${active}"]`);
-      if (row === null) return;
-      light.style.top = `${row.offsetTop}px`;
-      light.style.height = `${row.offsetHeight}px`;
+      const rows = [...nav.querySelectorAll<HTMLElement>("li[data-slug]")];
+      const row = rows.find((each) => each.dataset.slug === active);
+      if (row === undefined) return;
+      const tallest = Math.max(...rows.map((each) => each.offsetHeight));
+      light.style.height = `${tallest}px`;
+      light.style.transform = `translateY(${row.offsetTop}px)`;
+      light.style.clipPath = `inset(0 0 ${tallest - row.offsetHeight}px round 10px)`;
     };
     place();
     if (typeof ResizeObserver === "undefined") return;
@@ -436,7 +482,7 @@ function MenuBody({ pathname }: { pathname: string | null }) {
               ref={band}
               aria-hidden="true"
               data-part="menu-band"
-              className="pointer-events-none absolute -start-3 -end-3 top-0 -z-10 h-0 rounded-[10px] bg-raised/80 opacity-0 [transition:top_380ms_cubic-bezier(0.16,1,0.3,1),height_380ms_cubic-bezier(0.16,1,0.3,1),opacity_200ms_cubic-bezier(0.4,0,0.2,1)] group-data-[settled=true]/menu:opacity-100 motion-reduce:[transition:opacity_200ms_ease-out]! calm:[transition:opacity_200ms_ease-out]!"
+              className="pointer-events-none absolute -start-3 -end-3 top-0 -z-10 h-0 bg-raised/80 opacity-0 [transition:transform_380ms_cubic-bezier(0.16,1,0.3,1),clip-path_380ms_cubic-bezier(0.16,1,0.3,1),opacity_200ms_cubic-bezier(0.4,0,0.2,1)] group-data-[settled=true]/menu:opacity-100 motion-reduce:[transition:opacity_200ms_ease-out]! calm:[transition:opacity_200ms_ease-out]!"
             />
             {/* The rules are lines of their own, not borders, so each can
                 draw in from the inline start as the menu opens. */}

@@ -8,8 +8,12 @@ export const COUNT_MS = 1400;
 // timer writes it this long after the count should have ended.
 const LIMIT_SLACK_MS = 250;
 
-// Some browsers report a box wholly in view as a ratio a hair under 1.
+// Some browsers report a box wholly in view as a ratio a hair under 1, so
+// the count is asked for from here on.
 const WHOLE_RATIO = 0.99;
+
+// The screen and everything above it: further up than any page is long.
+const ABOVE_MARGIN = "1000000px 0px 0px 0px";
 
 const GROUPING = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
@@ -89,7 +93,8 @@ function whenRevealed(block: Element, run: () => void): () => void {
  * below the view, unseen, it waits at 0, so the real figure never drops to 0
  * on screen; it counts once it is wholly on screen and, inside a block a
  * reveal still holds hidden, when that reveal plays, so the two start
- * together. Passing it unseen leaves it as it is. Calm mode turning on writes
+ * together. Passing it unseen, by a scroll or by a jump from any distance,
+ * leaves it as it is for good. Calm mode turning on writes
  * the exact value at once (REQ-A11Y-03, REQ-A11Y-04).
  */
 export function startCountUp(
@@ -222,11 +227,26 @@ export function startCountUp(
       }
       if (state === "waiting" || state === "primed") begin();
     },
-    { threshold: 1 },
+    { threshold: [WHOLE_RATIO, 1] },
   );
-  observers.push(reach, whole);
-  reach.observe(digits);
-  whole.observe(digits);
+  // A jump from further down than reach sees to above the screen changes
+  // nothing for reach, out of its view before and after, so it never calls
+  // back: this one sees every way past.
+  const above = createObserver(
+    (entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry === undefined || state === "counting") return;
+      if (entry.isIntersecting && entry.boundingClientRect.bottom <= 0) {
+        finish();
+      }
+    },
+    { rootMargin: ABOVE_MARGIN },
+  );
+  observers.push(reach, whole, above);
+  for (const observer of [reach, whole, above]) {
+    // One of them may have ended it already.
+    if (observers.includes(observer)) observer.observe(digits);
+  }
 
   return finish;
 }

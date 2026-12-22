@@ -322,11 +322,6 @@
     opacity: 0;
   }
 
-  /* The overlay menu (menu-dialog.tsx, D-227). Radix keeps a closing menu
-     mounted while a CSS animation runs: the hold changes nothing itself and
-     lasts as long as the halftone takes to shrink back into Close
-     (--menu-hold, from MENU_CLOSE_HOLD_MS). Calm and reduced motion fade
-     the menu instead, 0.2 s in and 0.15 s out. */
   /* While the halftone draws (menu-sweep.ts), the menu's bar holds the page
      bar's place from the first frame of the open to the last of the close:
      its controls black inside, at once rather than through their colour
@@ -354,8 +349,10 @@
   /* The scroll rail (scroll-rail-session.ts, D-228, REQ-MOT-08). On a fine
      pointer with scripts on, the native bar is hidden from the first paint,
      so nothing shifts when the rail arrives; data-native-scrollbar gives it
-     back when the rail cannot start. JavaScript off, or a phone, keeps it. */
-  @media (scripting: enabled) and (pointer: fine) {
+     back when the rail cannot start. JavaScript off, a phone, or a contrast
+     theme keeps it: forced colours take the gradients the rail is drawn
+     with, and the native bar is drawn in the theme's own colours. */
+  @media (scripting: enabled) and (pointer: fine) and (forced-colors: none) {
     html:not([data-native-scrollbar]) {
       scrollbar-width: none;
     }
@@ -416,6 +413,12 @@
   html[data-loader="up"] [data-part="scroll-rail"] {
     opacity: 0;
     pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    [data-part="scroll-rail"] {
+      display: none;
+    }
   }
 
   :root:active-view-transition [data-part="scroll-rail"] {
@@ -620,6 +623,12 @@
     }
   }
 
+  /* The overlay menu (menu-dialog.tsx, D-227). Radix keeps a closing menu
+     mounted while a CSS animation runs: the hold changes nothing itself and
+     lasts as long as the halftone takes to shrink back into Close
+     (--menu-hold: MENU_CLOSE_HOLD_MS, or less for a menu closed while it
+     was still opening). Calm and reduced motion fade the menu instead,
+     0.2 s in and 0.15 s out. */
   @keyframes menu-hold {
     to {
       opacity: 1;
@@ -741,6 +750,35 @@
       transition-duration: 0.01ms !important;
       transition-delay: 0s !important;
       scroll-behavior: auto !important;
+    }
+  }
+
+  /* On paper, and in a page saved as PDF, everything is there, scrolled to
+     or not: each title and block still waiting for its reveal shows whole
+     (page-reveals-session.ts, story-runner.ts), a figure waiting to count
+     shows its value from the copy that holds its width (count-up.tsx), and
+     the parts that sit fixed over the screen are left out, since they would
+     print over every sheet. */
+  @media print {
+    [data-reveal],
+    [data-story-intro],
+    main h2,
+    main h2 * {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    [data-count-up] [data-part="digits"] {
+      visibility: hidden !important;
+    }
+
+    [data-count-up] [data-part="exact"] {
+      visibility: visible !important;
+    }
+
+    [data-part="scroll-rail"],
+    [data-part="consent-card"] {
+      display: none !important;
     }
   }
 }

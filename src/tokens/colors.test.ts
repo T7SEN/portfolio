@@ -14,6 +14,7 @@ const documented: Readonly<Record<string, number>> = {
   "text on void": 17.24,
   "text on surface": 16.13,
   "text on raised": 14.5,
+  "paper on raised": 15.42,
   "muted on void": 7.27,
   "muted on surface": 6.8,
   "muted on raised": 6.11,

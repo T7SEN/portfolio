@@ -4,6 +4,7 @@ import {
   cssEase,
   cubicBezier,
   closeFront,
+  closeMs,
   coverAt,
   dotColour,
   dotFill,
@@ -19,7 +20,6 @@ import {
   SWEEP_CELL,
   SWEEP_CLOSE_EASE,
   SWEEP_CLOSE_LEAD_MS,
-  SWEEP_CLOSE_MS,
   SWEEP_DOT_MAX,
   SWEEP_MAX_STEP_MS,
   SWEEP_OPEN_EASE,
@@ -37,7 +37,27 @@ import {
  * in calm mode or under reduced motion: the dialog fades instead.
  */
 
-export type SweepHandle = { cancel(): void };
+/** An open stopped part way, for the close to go back from. */
+export type SweepStart = {
+  /** Where the front had got to, in px from the control's middle. */
+  front: number;
+  /** Whether the front had passed the far corner: the menu's black is whole. */
+  isWhole: boolean;
+  /** How far the lines had turned into the cross, 0 to 1. */
+  icon: number;
+  /** Lets the parts go from where the open left them, back to rest. */
+  release(): void;
+};
+
+export type SweepHandle = {
+  /** Ends it at rest, at once. */
+  cancel(): void;
+  /** An open only: stops it where it is, every part held there. */
+  interrupt?(): SweepStart;
+};
+
+/** A close, and how long the menu has to stay mounted for it. */
+export type CloseHandle = SweepHandle & { holdMs: number };
 
 const NONE: SweepHandle = { cancel() {} };
 
@@ -96,16 +116,57 @@ function partsOf(content: HTMLElement): Parts {
   };
 }
 
+/** The page bar's own Menu control, under the open menu. */
+function pageControl(content: HTMLElement) {
+  return content.ownerDocument.querySelector(
+    'header [data-part="menu-button"]',
+  );
+}
+
+/**
+ * Whether Close stands where the page's Menu does, so one bar can hold the
+ * other's place. Not once the menu itself has been scrolled (a phone's, when
+ * it is taller than the screen), nor over a page that came back further
+ * down. True with no page bar to compare.
+ */
+export function isBarInPlace(content: HTMLElement) {
+  const menu = pageControl(content)?.getBoundingClientRect();
+  const close = content
+    .querySelector('[data-part="menu-close"]')
+    ?.getBoundingClientRect();
+  if (menu === undefined || close === undefined) return true;
+  return (
+    Math.abs(menu.left - close.left) <= 1 && Math.abs(menu.top - close.top) <= 1
+  );
+}
+
+/** Whether any of a box shows in a screen this large. */
+function isOnScreen(box: DOMRect | undefined, width: number, height: number) {
+  return (
+    box !== undefined &&
+    box.right > 0 &&
+    box.bottom > 0 &&
+    box.left < width &&
+    box.top < height
+  );
+}
+
 /**
  * Where the dots start and end: the Close control's middle, where Menu
  * was, and its rim, half its width, from which they grow and to which they
- * shrink back while the control stays on top.
+ * shrink back while the control stays on top. With Close scrolled off the
+ * screen, the page's own Menu where that shows.
  */
 function geometry(content: HTMLElement) {
   const width = window.innerWidth;
   const height = window.innerHeight;
   const control = content.querySelector('[data-part="menu-close"]');
-  const box = control?.getBoundingClientRect() ?? null;
+  const own = control?.getBoundingClientRect();
+  const page = pageControl(content)?.getBoundingClientRect();
+  const box =
+    (!isOnScreen(own, width, height) && isOnScreen(page, width, height)
+      ? page
+      : own) ?? null;
   const origin: Point =
     box === null
       ? { x: width - 40, y: 40 }
@@ -270,11 +331,15 @@ function tracker(content: HTMLElement) {
         return false;
       });
     },
-    stop() {
+    /** No timer or frame goes on; every animation stays where it is. */
+    halt() {
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
       for (const id of frames) cancelAnimationFrame(id);
       frames.clear();
+    },
+    stop() {
+      this.halt();
       for (const animation of animations) animation.cancel();
       animations.length = 0;
     },
@@ -423,7 +488,9 @@ export function openSweep(
   for (const animation of held) animation.pause();
   const front = cubicBezier(SWEEP_OPEN_EASE);
   const turn = cubicBezier(EASE_OUT_EXPO);
+  let at = 0;
   run.clock(SWEEP_MAX_STEP_MS, (elapsed) => {
+    at = elapsed;
     for (const animation of held) animation.currentTime = elapsed;
     icon?.setAttribute(
       "d",
@@ -449,6 +516,20 @@ export function openSweep(
       icon?.setAttribute("d", iconPath(1));
       for (const row of rows) row.style.overflow = "";
     },
+    interrupt() {
+      clearTimeout(limit);
+      settled = true;
+      run.halt();
+      return {
+        front: openFront(front(Math.min(1, at / SWEEP_OPEN_MS)), reach, rim),
+        isWhole: isDrawn,
+        icon: turn(Math.min(1, at / ICON_MORPH_MS)),
+        release() {
+          run.stop();
+          for (const row of rows) row.style.overflow = "";
+        },
+      };
+    },
   };
 }
 
@@ -456,13 +537,18 @@ export function openSweep(
  * The close: every part but the bar goes at once, the cross turns back
  * into the lines, then the dots shrink back to the rim of Close; the bar
  * stays on top to the end. Radix keeps the menu mounted through its CSS
- * hold, MENU_CLOSE_HOLD_MS, which this fills; then the page's own bar,
- * hidden under the menu's until then, is in the same place.
+ * hold, holdMs, which this fills; then the page's own bar, hidden under the
+ * menu's until then, is in the same place. Where the two bars are apart
+ * (isBarInPlace) the menu's goes with its other parts instead, over the
+ * page's. An open stopped part way goes back from where it was: each part
+ * from the strength it had, and the dots at once from the front they had
+ * reached, never over a menu drawn whole first.
  */
 export function closeSweep(
   content: HTMLElement,
   overlay: HTMLElement | null,
-): SweepHandle {
+  from: SweepStart | null = null,
+): CloseHandle {
   const canvas = content.querySelector<HTMLCanvasElement>(
     'canvas[data-part="menu-sweep"]',
   );
@@ -471,9 +557,16 @@ export function closeSweep(
   const { parts, topRule } = partsOf(content);
   const run = tracker(content);
 
-  const going = [...parts, ...(topRule ? [topRule] : [])];
-  for (const element of going) {
-    run.play(element, [{ opacity: 1 }, { opacity: 0 }], {
+  const bar = isBarInPlace(content)
+    ? []
+    : content.querySelectorAll<HTMLElement>('[data-sweep-part="bar"]');
+  const going = [...parts, ...(topRule ? [topRule] : []), ...bar];
+  // Read before any of them moves again.
+  const strengths = going.map((element) =>
+    from === null ? 1 : Number(getComputedStyle(element).opacity || 1),
+  );
+  for (const [index, element] of going.entries()) {
+    run.play(element, [{ opacity: strengths[index]! }, { opacity: 0 }], {
       duration: PART.fadeOutMs,
       easing: STANDARD,
       fill: "forwards",
@@ -481,25 +574,33 @@ export function closeSweep(
   }
   const icon = iconOf(content);
   if (icon !== null) {
+    const turned = from?.icon ?? 1;
     run.over(ICON_MORPH_MS, EASE_OUT_EXPO, (e) =>
-      icon.setAttribute("d", iconPath(1 - e)),
+      icon.setAttribute("d", iconPath(turned * (1 - e))),
     );
   }
 
-  if (canvas !== null && paint !== null) {
-    run.after(SWEEP_CLOSE_LEAD_MS, () => {
-      setSweep([content, overlay], "close");
-      canvas.hidden = false;
-      paint(closeFront(0, reach, rim));
-      run.over(SWEEP_CLOSE_MS, SWEEP_CLOSE_EASE, (e) =>
-        paint(closeFront(e, reach, rim)),
-      );
-    });
+  const full = closeFront(0, reach, rim);
+  const start = from === null || from.isWhole ? full : from.front;
+  const lead = start === full ? SWEEP_CLOSE_LEAD_MS : 0;
+  const ms = closeMs(start, reach, rim);
+  const shrink = (draw: Painter) => {
+    setSweep([content, overlay], "close");
+    if (canvas !== null) canvas.hidden = false;
+    draw(start);
+    run.over(ms, SWEEP_CLOSE_EASE, (e) => draw(rim + (1 - e) * (start - rim)));
+  };
+  if (paint !== null) {
+    // Part way, the dots are on the screen now: no frame without them.
+    if (lead === 0) shrink(paint);
+    else run.after(lead, () => shrink(paint));
   }
 
   return {
+    holdMs: lead + ms,
     cancel() {
       run.stop();
+      from?.release();
       setSweep([content, overlay], null);
       if (canvas !== null) canvas.hidden = true;
       icon?.setAttribute("d", iconPath(1));

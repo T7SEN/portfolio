@@ -45,7 +45,9 @@ export function CountUp({ value, className }: CountUpProps) {
     <span data-count-up="" className={cx("tabular-nums", className)}>
       <span className="sr-only">{exact}</span>
       <span aria-hidden="true" className="inline-grid select-none">
-        <span className="invisible col-start-1 row-start-1">{exact}</span>
+        <span data-part="exact" className="invisible col-start-1 row-start-1">
+          {exact}
+        </span>
         <span
           ref={digits}
           data-part="digits"

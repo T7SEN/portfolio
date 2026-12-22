@@ -30,6 +30,7 @@ import {
   type FrameSummary,
 } from "../gpu/frame-times";
 import { cellStats, pixelStats, type Box } from "../gpu/pixels";
+import { fieldLight as lightInBoxes } from "../support/light";
 import { withoutLoader } from "../support/loader";
 import {
   calmToggle,
@@ -817,6 +818,77 @@ const MARK_BOX = (() => {
     height: Math.max(...ys) - top,
   };
 })();
+
+// A hovered row lifts its frame by 4 px (study-row.tsx), and the shape the
+// field draws behind it rises with it (story-runner.ts, frameLift). Read
+// from where the light's middle sits, over strips LIFT_STRIP_PX tall.
+const LIFT_PX = 4;
+const LIFT_STRIP_PX = 4;
+const LIFT_SHOTS = 3;
+
+/** The height of the middle of the light in a box, px from the page's top. */
+async function middleOfLight(page: Page, box: Box): Promise<number> {
+  const strips = Array.from(
+    { length: Math.ceil(box.height / LIFT_STRIP_PX) },
+    (_, index) => ({
+      x: box.x,
+      y: box.y + index * LIFT_STRIP_PX,
+      width: box.width,
+      height: LIFT_STRIP_PX,
+    }),
+  );
+  const middles: number[] = [];
+  for (let shot = 0; shot < LIFT_SHOTS; shot += 1) {
+    const { inside } = await lightInBoxes(page, strips);
+    const total = inside.reduce((sum, light) => sum + light, 0);
+    expect(total, "the shape is lit").toBeGreaterThan(0);
+    middles.push(
+      inside.reduce(
+        (sum, light, index) =>
+          sum + light * (box.y + (index + 0.5) * LIFT_STRIP_PX),
+        0,
+      ) / total,
+    );
+  }
+  return middles.sort((a, b) => a - b)[Math.floor(LIFT_SHOTS / 2)]!;
+}
+
+for (const setup of TIERS) {
+  test(`REQ-MOT-04 on tier ${setup.tier} a hovered study row lifts its live shape with its frame, and lets both back down`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openHome(page, setup);
+    await page.mouse.move(2, 400);
+    await settleAt(page, { step: 1 }, "work");
+    const rest = await frameBox(page, 1);
+    const before = await middleOfLight(page, rest);
+
+    await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2, {
+      steps: 4,
+    });
+    await expect
+      .poll(async () => rest.y - (await frameBox(page, 1)).y)
+      .toBeCloseTo(LIFT_PX, 1);
+    await page.waitForTimeout(700);
+    const lifted = await middleOfLight(page, rest);
+
+    await page.mouse.move(2, 400);
+    await expect
+      .poll(async () => rest.y - (await frameBox(page, 1)).y)
+      .toBeCloseTo(0, 1);
+    await page.waitForTimeout(700);
+    const after = await middleOfLight(page, rest);
+
+    console.log(
+      `row lift tier ${setup.tier}: the light's middle at ${before.toFixed(2)} px, ${lifted.toFixed(2)} lifted, ${after.toFixed(2)} back down`,
+    );
+    expect(before - lifted).toBeGreaterThan(LIFT_PX / 2);
+    expect(before - lifted).toBeLessThan(LIFT_PX * 1.5);
+    expect(after - lifted).toBeGreaterThan(LIFT_PX / 2);
+    expect(Math.abs(before - after)).toBeLessThan(LIFT_PX / 4);
+  });
+}
 
 /**
  * Where a point of the T7 mark, in its polygon's units, is drawn on a host of

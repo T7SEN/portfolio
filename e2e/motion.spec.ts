@@ -24,12 +24,14 @@ import {
   scrollThrough,
   translateX,
   watchShifts,
+  type MotionWindow,
   type MoveRecord,
 } from "./support/motion";
 import { quietServices } from "./support/quiet";
 import { ROUTES } from "./support/routes";
 import { waitForStory } from "./support/story";
 import {
+  asTier3,
   ENGINE_TIMEOUT_MS,
   waitForField,
   waitForFieldShown,
@@ -125,18 +127,61 @@ function expectCleanMove(
   return move;
 }
 
-/** The page pictures' slide on their first frame: from the inline end going forward. */
-function expectSlide(move: MoveRecord, step: string) {
+// The page slide's numbers (globals.css, D-206): 60 px over 0.4 s, the old
+// page fading out in 0.15 s, then the new one in over 0.21 s.
+const SLIDE_PX = 60;
+const SLIDE_MS = 400;
+const FADE_OUT_MS = 150;
+const FADE_IN_MS = 210;
+
+/**
+ * Both page pictures slide 60 px the same way, the new one from the inline
+ * end going forward and from the start going back, with their fades in turn.
+ */
+function expectSlide(move: MoveRecord, step: string, { rtl = false } = {}) {
   const forward = move.types.includes("nav-forward");
-  const arriving = move.slideStart.filter(({ pseudo }) =>
-    pseudo.startsWith("::view-transition-new("),
+  const sign = forward === rtl ? -1 : 1;
+  const pages = (side: "old" | "new") =>
+    move.slideStart.filter(({ pseudo }) =>
+      pseudo.startsWith(`::view-transition-${side}(`),
+    );
+  expect(pages("new").length, `${step}: the new page slides`).toBeGreaterThan(
+    0,
   );
-  expect(arriving.length, `${step}: the new page slides`).toBeGreaterThan(0);
-  for (const { pseudo, translate } of arriving) {
-    const x = translateX(translate);
-    if (forward)
-      expect(x, `${step}: ${pseudo} from the end`).toBeGreaterThan(0);
-    else expect(x, `${step}: ${pseudo} from the start`).toBeLessThan(0);
+  expect(pages("old").length, `${step}: the old page slides`).toBeGreaterThan(
+    0,
+  );
+  // Read on the first frame drawn, a moment into the slide at most.
+  for (const { pseudo, translate } of pages("new")) {
+    const x = translateX(translate) * sign;
+    expect(x, `${step}: ${pseudo} starts`).toBeGreaterThan(SLIDE_PX / 2);
+    expect(x, `${step}: ${pseudo} starts`).toBeLessThanOrEqual(SLIDE_PX);
+  }
+  for (const { pseudo } of pages("old")) {
+    const went = (move.samples[pseudo]?.translate ?? []).map(
+      (translate) => translateX(translate) * sign,
+    );
+    expect(
+      Math.max(...went),
+      `${step}: ${pseudo} goes the same way`,
+    ).toBeLessThanOrEqual(0);
+    expect(
+      Math.min(...went),
+      `${step}: ${pseudo} goes no further`,
+    ).toBeGreaterThanOrEqual(-SLIDE_PX);
+  }
+  for (const { pseudo, name, duration, delay } of move.animations) {
+    if (name === "vt-slide") {
+      expect(duration, `${step}: ${pseudo} slide`).toBe(SLIDE_MS);
+    } else if (name === "vt-fade") {
+      const leaving = pseudo.startsWith("::view-transition-old(");
+      expect(duration, `${step}: ${pseudo} fade`).toBe(
+        leaving ? FADE_OUT_MS : FADE_IN_MS,
+      );
+      expect(delay, `${step}: ${pseudo} fade's wait`).toBe(
+        leaving ? 0 : FADE_OUT_MS,
+      );
+    }
   }
 }
 
@@ -227,18 +272,42 @@ test.describe("with the analytics card answered", () => {
           };
           const describe = (element: Element) =>
             `${element.tagName.toLowerCase()} "${(element.textContent ?? "").trim().slice(0, 40)}"`;
+          // Put away by its own markup: a copy for another width, the form's
+          // fields, which need scripts, the hidden attribute.
+          const hiddenOnPurpose = (element: Element) => {
+            if (element.tagName === "STYLE") return true;
+            for (
+              let at: Element | null = element;
+              at !== null;
+              at = at.parentElement
+            ) {
+              if (getComputedStyle(at).display !== "none") continue;
+              if (at.matches("[hidden], [data-contact-fields]")) return true;
+              if ([...at.classList].some((name) => /(^|:)hidden$/.test(name)))
+                return true;
+            }
+            return false;
+          };
           // Every element that shows words of its own, outside what is
           // meant for screen readers only or hidden from them.
           const held: string[] = [];
+          const undrawn: string[] = [];
           for (const element of Array.from(main?.querySelectorAll("*") ?? [])) {
             const words = Array.from(element.childNodes).some(
               (node) =>
                 node.nodeType === Node.TEXT_NODE &&
                 (node.textContent ?? "").trim() !== "",
             );
-            if (!words || element.getClientRects().length === 0) continue;
+            if (!words) continue;
+            if (element.getClientRects().length === 0) {
+              if (!hiddenOnPurpose(element)) undrawn.push(describe(element));
+              continue;
+            }
             if (element.closest('[aria-hidden="true"], .sr-only')) continue;
-            if (getComputedStyle(element).visibility !== "visible") continue;
+            if (getComputedStyle(element).visibility !== "visible") {
+              held.push(`${describe(element)} hidden`);
+              continue;
+            }
             const opacity = opacityOf(element);
             if (opacity < 0.5) held.push(`${describe(element)} at ${opacity}`);
           }
@@ -249,6 +318,7 @@ test.describe("with the analytics card answered", () => {
             mode: main?.getAttribute("data-reveals") ?? null,
             waiting: body.querySelectorAll("[data-reveal-waiting]").length,
             held,
+            undrawn,
             blocks: blocks.length,
             dimmed: blocks
               .filter((element) => opacityOf(element) < 1 || moved(element))
@@ -267,7 +337,12 @@ test.describe("with the analytics card answered", () => {
         expect(found.mode, "no reveals ran").toBeNull();
         expect(found.waiting, "nothing waits to be revealed").toBe(0);
         expect(found.dimmed, "titles and blocks as they are").toEqual([]);
-        expect(found.held, "words faded out").toEqual([]);
+        expect(found.held, "words faded out or hidden").toEqual([]);
+        test.info().annotations.push({
+          type: "undrawn",
+          description: `${route.path}: ${found.undrawn.join(", ")}`,
+        });
+        expect(found.undrawn, "words with no box").toEqual([]);
         const wholes = wholesOn(route.path);
         expect(
           found.counts.map(({ heard }) => heard),
@@ -426,6 +501,23 @@ test.describe("with the analytics card answered", () => {
       ).toEqual([]);
     }
 
+    // The browser's own back and forward change the page at once: React
+    // starts no view transition for them (D-207).
+    const before = await page.evaluate(
+      () => (window as MotionWindow).__motion?.moves.length,
+    );
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === "/");
+    await page.goForward();
+    await page.waitForURL((url) => url.pathname === "/work/coup-online");
+    await expect(page.locator("[data-carry-title]")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as MotionWindow).__motion?.moves.length,
+      ),
+      "back and forward start no move",
+    ).toBe(before);
+
     const next = expectCleanMove(
       await moveBy(
         page,
@@ -445,6 +537,61 @@ test.describe("with the analytics card answered", () => {
     expect(home.types).toEqual(["nav-back", "close-archelab"]);
     expectSlide(home, "ArcheLab home");
     expect((await namesNow(page)).duplicates, "home at rest").toEqual([]);
+  });
+
+  test("REQ-MOT-01 REQ-I18N-01 on a right to left page the slide is mirrored", async ({
+    page,
+  }) => {
+    await page.goto("/work");
+    await waitForHydration(page);
+    await page.evaluate(() => {
+      document.documentElement.dir = "rtl";
+    });
+    const move = expectCleanMove(
+      await moveBy(page, () => press(footerLink(page, "About")), "/about"),
+      "/work to /about, right to left",
+    );
+    expectSlide(move, "/work to /about, right to left", { rtl: true });
+  });
+
+  test("REQ-MOT-02 REQ-TIER-03 on tier 3 a home row's title and picture morph into the study's, and the title back into the /work list as it closes", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "A phone shows one end of the pair at a time");
+    test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+    await asTier3(page);
+    await page.goto("/");
+    expect((await waitForField(page)).tier).toBe(3);
+    const study = page.locator('article[aria-labelledby="study-coup-online"]');
+    await study.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await page.waitForTimeout(800);
+    const opened = expectCleanMove(
+      await moveBy(
+        page,
+        () => press(study.locator('a[href="/work/coup-online"]')),
+        "/work/coup-online",
+      ),
+      "a home row to Coup Online on tier 3",
+    );
+    expect(opened.types).toEqual(["nav-forward", "open-coup-online"]);
+    expect(groupsOf(opened)).toEqual(
+      expect.arrayContaining([
+        "study-title-coup-online",
+        "study-picture-coup-online",
+      ]),
+    );
+    const closed = expectCleanMove(
+      await moveBy(
+        page,
+        () => press(page.locator('main a[href="/work"]').first()),
+        "/work",
+      ),
+      "Coup Online back to /work",
+    );
+    expect(groupsOf(closed)).toContain("study-title-coup-online");
   });
 
   for (const mode of ["calm mode", "reduced motion"] as const) {
@@ -578,6 +725,35 @@ test.describe("with the analytics card answered", () => {
         await scrollThrough(page, { step: 480 });
         await expect(page.locator("[data-reveal-waiting]")).toHaveCount(0);
         expect(await overflow(), "at the foot").toBe(0);
+        // Every reveal ended whole and in its place, not only with its mark
+        // cleared. The home page's titles are the story's own.
+        if (route.path === "/") return;
+        await expect
+          .poll(
+            () =>
+              page.evaluate(() =>
+                [
+                  ...document.querySelectorAll(
+                    "main [data-reveal], main h2, main h2 *",
+                  ),
+                ]
+                  .filter((element) => {
+                    const style = getComputedStyle(element);
+                    return (
+                      element.getClientRects().length > 0 &&
+                      (Number(style.opacity) < 1 ||
+                        !["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(
+                          style.transform,
+                        ))
+                    );
+                  })
+                  .map((element) =>
+                    (element.textContent ?? "").trim().slice(0, 40),
+                  ),
+              ),
+            { message: "revealed whole and in place" },
+          )
+          .toEqual([]);
       });
     }
   });

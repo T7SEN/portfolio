@@ -96,8 +96,9 @@ type FakeEntry = {
 
 /**
  * A page with one counting number on it: its place is moved by hand, and the
- * fake observers report it the way the browser would, the screen and one
- * more below it for the first, the whole box in view for the second.
+ * fake observers report it as the browser does, each once when it starts to
+ * watch and then only when the box comes into its view, leaves it or crosses
+ * a threshold.
  */
 function createPage(top: number, height = 40) {
   const host = render(renderToStaticMarkup(<CountUp value={6713} />));
@@ -111,17 +112,20 @@ function createPage(top: number, height = 40) {
     init: IntersectionObserverInit;
     callback: IntersectionObserverCallback;
     isConnected: boolean;
+    last: string | null;
   }> = [];
   let clock = 0;
   const frames = new Map<number, () => void>();
   let nextFrame = 1;
 
   function entryFor(init: IntersectionObserverInit): FakeEntry {
-    const reach = init.rootMargin === "0px 0px 100% 0px" ? SCREEN * 2 : SCREEN;
-    const visible =
-      Math.min(place.bottom, reach) - Math.max(place.top, 0) > 0
-        ? Math.min(place.bottom, reach) - Math.max(place.top, 0)
-        : 0;
+    const [above = "0px", , below = "0px"] = (init.rootMargin ?? "").split(" ");
+    const top = -Number.parseFloat(above) || 0;
+    const bottom = below === "100%" ? SCREEN * 2 : SCREEN;
+    const visible = Math.max(
+      Math.min(place.bottom, bottom) - Math.max(place.top, top),
+      0,
+    );
     return {
       isIntersecting: visible > 0,
       intersectionRatio: visible / height,
@@ -132,8 +136,15 @@ function createPage(top: number, height = 40) {
   function report() {
     for (const observer of observers) {
       if (!observer.isConnected) continue;
+      const entry = entryFor(observer.init);
+      const passed = [observer.init.threshold ?? 0]
+        .flat()
+        .filter((threshold) => entry.intersectionRatio >= threshold).length;
+      const next = `${entry.isIntersecting} ${passed}`;
+      if (next === observer.last) continue;
+      observer.last = next;
       observer.callback(
-        [entryFor(observer.init) as unknown as IntersectionObserverEntry],
+        [entry as unknown as IntersectionObserverEntry],
         {} as IntersectionObserver,
       );
     }
@@ -142,7 +153,12 @@ function createPage(top: number, height = 40) {
   const options: CountUpOptions = {
     view: { innerHeight: SCREEN },
     createObserver: (callback, init) => {
-      const observer = { init, callback, isConnected: true };
+      const observer: (typeof observers)[number] = {
+        init,
+        callback,
+        isConnected: true,
+        last: null,
+      };
       observers.push(observer);
       return {
         observe: () => report(),
@@ -314,6 +330,21 @@ describe("startCountUp", () => {
       stop();
       expect(page.digits.textContent).toBe("6,713");
       page.host.remove();
+    }
+  });
+
+  it("REQ-MOT-06 REQ-CNT-05 a figure jumped past, from any distance, keeps its value for good", () => {
+    for (const from of [SCREEN * 3, SCREEN + 300]) {
+      const page = createPage(from);
+      start(page.digits, 6713, page.options);
+      page.moveTo(-500);
+      expect(page.digits.textContent).toBe("6,713");
+      expect(page.observers.every((one) => !one.isConnected)).toBe(true);
+      for (const top of [-20, 200, SCREEN - 10, SCREEN + 300, 200]) {
+        page.moveTo(top);
+        expect(page.digits.textContent).toBe("6,713");
+      }
+      expect(page.waitingFrames).toBe(0);
     }
   });
 

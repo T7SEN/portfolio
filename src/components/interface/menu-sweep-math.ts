@@ -32,7 +32,8 @@ export const SWEEP_CLOSE_LEAD_MS = 90;
 
 /**
  * How long a closed menu stays mounted: Radix Presence keeps it while its
- * CSS hold animation runs (menu-dialog.tsx), which takes this length.
+ * CSS hold animation runs (menu-dialog.tsx), which takes this length, or
+ * less when the menu closes before it has opened (closeMs).
  */
 export const MENU_CLOSE_HOLD_MS = SWEEP_CLOSE_LEAD_MS + SWEEP_CLOSE_MS;
 
@@ -161,6 +162,19 @@ export function openFront(e: number, reach: number, rim = 0) {
 /** Where the front is on close, at eased progress e: back to the rim. */
 export function closeFront(e: number, reach: number, rim = 0) {
   return rim + (1 - e) * (reach + SWEEP_BAND - rim);
+}
+
+/** The shortest close: never less than the parts take to go. */
+export const SWEEP_CLOSE_MIN_MS = 200;
+
+/**
+ * How long the dots take back to the rim from a front this far out: the
+ * whole close from a full screen, and in proportion from an open stopped
+ * part way, so they go back at the same speed.
+ */
+export function closeMs(start: number, reach: number, rim = 0) {
+  const share = (start - rim) / (closeFront(0, reach, rim) - rim);
+  return Math.max(SWEEP_CLOSE_MIN_MS, Math.round(SWEEP_CLOSE_MS * share));
 }
 
 /**

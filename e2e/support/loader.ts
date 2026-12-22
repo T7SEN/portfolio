@@ -22,6 +22,11 @@ import { FIELD } from "./tiers";
 // loader's own specs read of it (e2e/loader.spec.ts and
 // e2e/headed/loader.spec.ts).
 
+// A fetch the server's socket drops (ECONNRESET) is asked again. Under the
+// gate's fourteen browsers next start dropped one now and then, and the
+// spec's page never loaded (22 Dec 2026).
+const FETCH_RETRIES = 3;
+
 export const COVER = "[data-loader-cover]";
 export const COVER_CANVAS = `${COVER} canvas`;
 export const COVER_STATUS = `${COVER} [role="status"]`;
@@ -80,7 +85,7 @@ export async function withoutLoader(
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: FETCH_RETRIES });
     const type = response.headers()["content-type"] ?? "";
     if (!type.includes("text/html")) {
       await route.fulfill({ response });
@@ -492,7 +497,7 @@ export async function holdEngine(
   const requested = Promise.withResolvers<void>();
   await page.route("**/_next/static/chunks/**", async (route) => {
     try {
-      const response = await route.fetch();
+      const response = await route.fetch({ maxRetries: FETCH_RETRIES });
       const body = await response.text();
       if (!body.includes(ENGINE_MARKER)) {
         await route.fulfill({ response, body });

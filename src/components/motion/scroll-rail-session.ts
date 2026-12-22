@@ -352,37 +352,49 @@ export function startScrollRail({
     }
   };
 
-  const resize = new ResizeObserver(() => measure());
-  resize.observe(doc.body);
-  view.addEventListener("scroll", onScroll, { passive: true });
-  view.addEventListener("resize", measure);
-  view.addEventListener(SLIDE_MOVED, schedule);
-  view.addEventListener("pointermove", onPointerMove, { passive: true });
-  doc.documentElement.addEventListener("pointerleave", onLeave);
-  rail.addEventListener("pointerdown", onPointerDown);
-  rail.addEventListener("pointerup", release);
-  rail.addEventListener("pointercancel", release);
-  rail.addEventListener("lostpointercapture", release);
-  const unsubscribeOverlay = overlay.subscribe(onOverlay);
-  onOverlay();
-  void doc.fonts?.ready.then(() => {
-    if (rail.isConnected) measure();
-  });
-  measure();
+  let resize: ResizeObserver | null = null;
+  let unsubscribeOverlay: (() => void) | null = null;
 
-  return {
-    measure,
-    stop() {
-      resize.disconnect();
-      view.removeEventListener("scroll", onScroll);
-      view.removeEventListener("resize", measure);
-      view.removeEventListener(SLIDE_MOVED, schedule);
-      view.removeEventListener("pointermove", onPointerMove);
-      doc.documentElement.removeEventListener("pointerleave", onLeave);
-      unsubscribeOverlay();
-      if (frame !== 0) view.cancelAnimationFrame(frame);
-      view.clearTimeout(shownTimer);
-      rail.remove();
-    },
-  };
+  function stop() {
+    resize?.disconnect();
+    view.removeEventListener("scroll", onScroll);
+    view.removeEventListener("resize", measure);
+    view.removeEventListener(SLIDE_MOVED, schedule);
+    view.removeEventListener("pointermove", onPointerMove);
+    doc.documentElement.removeEventListener("pointerleave", onLeave);
+    unsubscribeOverlay?.();
+    if (frame !== 0) view.cancelAnimationFrame(frame);
+    view.clearTimeout(shownTimer);
+    rail.remove();
+  }
+
+  // A failure part way takes the rail away again before it is passed on,
+  // so the native bar the island gives back stands alone.
+  try {
+    begin();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { measure, stop };
+
+  function begin() {
+    resize = new ResizeObserver(() => measure());
+    resize.observe(doc.body);
+    view.addEventListener("scroll", onScroll, { passive: true });
+    view.addEventListener("resize", measure);
+    view.addEventListener(SLIDE_MOVED, schedule);
+    view.addEventListener("pointermove", onPointerMove, { passive: true });
+    doc.documentElement.addEventListener("pointerleave", onLeave);
+    rail.addEventListener("pointerdown", onPointerDown);
+    rail.addEventListener("pointerup", release);
+    rail.addEventListener("pointercancel", release);
+    rail.addEventListener("lostpointercapture", release);
+    unsubscribeOverlay = overlay.subscribe(onOverlay);
+    onOverlay();
+    void doc.fonts?.ready.then(() => {
+      if (rail.isConnected) measure();
+    });
+    measure();
+  }
 }

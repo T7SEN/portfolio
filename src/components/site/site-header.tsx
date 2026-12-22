@@ -68,11 +68,9 @@ export function HomeLink({ egg = true, className }: HomeLinkProps) {
 // Every control is one 44 px row on every width, so the bar's height is set
 // by its padding alone and hero.tsx allows for it exactly: 68 px below
 // 1024 px, 100 px from 1024 px (the preview's 28 px padding). Below 640 px
-// the sound and palette controls are 44 px squares and Menu keeps its word:
-// 277 px with the logo (measured at 320 px on 14 Nov 2026, 11 px to spare
-// of the 288 px between the gutters), so the row holds there; anything wider
-// (larger text, more spacing) wraps instead of scrolling sideways (WCAG
-// 1.4.10). Not sticky. With scripts off, sound and the palette are hidden,
+// the sound, palette and menu controls are 44 px squares, so the row holds
+// beside the logo at 320 px; anything wider (larger text, more spacing)
+// wraps instead of scrolling sideways (WCAG 1.4.10). Not sticky. With scripts off, sound and the palette are hidden,
 // since neither can work, and Menu becomes a link to the footer's links.
 // The sound toggle's one-time hint is laid over the page under its pill, so
 // it never changes these heights.

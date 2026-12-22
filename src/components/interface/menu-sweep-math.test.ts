@@ -4,6 +4,7 @@ import { colors } from "@/tokens/colors";
 
 import {
   closeFront,
+  closeMs,
   coverAt,
   cubicBezier,
   dotColour,
@@ -16,6 +17,7 @@ import {
   SWEEP_BAND,
   SWEEP_CELL,
   SWEEP_CLOSE_LEAD_MS,
+  SWEEP_CLOSE_MIN_MS,
   SWEEP_CLOSE_EASE,
   SWEEP_CLOSE_MS,
   SWEEP_DOT_MAX,
@@ -25,6 +27,14 @@ import {
 } from "./menu-sweep-math";
 
 describe("the menu's halftone (D-227)", () => {
+  it("REQ-MOT-07 a close from part way takes its share of the whole close, never less than the parts take to go", () => {
+    const reach = 1500;
+    const full = closeFront(0, reach, 22);
+    expect(closeMs(full, reach, 22)).toBe(SWEEP_CLOSE_MS);
+    expect(closeMs(22 + (full - 22) / 2, reach, 22)).toBe(SWEEP_CLOSE_MS / 2);
+    expect(closeMs(22, reach, 22)).toBe(SWEEP_CLOSE_MIN_MS);
+  });
+
   it("REQ-MOT-07 a full dot fills its cell, so the menu's black is whole behind the front", () => {
     expect(SWEEP_DOT_MAX * Math.SQRT2).toBeGreaterThanOrEqual(SWEEP_CELL);
   });

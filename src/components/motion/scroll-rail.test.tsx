@@ -140,5 +140,13 @@ describe("ScrollRail", () => {
       document.documentElement.hasAttribute(NATIVE_SCROLLBAR_ATTRIBUTE),
     ).toBe(true);
     error.mockRestore();
+
+    // A later start that works takes it away again: never two bars.
+    mocks.start.mockImplementation(() => ({ measure: vi.fn(), stop: vi.fn() }));
+    await setPointer(false);
+    await setPointer(true);
+    expect(
+      document.documentElement.hasAttribute(NATIVE_SCROLLBAR_ATTRIBUTE),
+    ).toBe(false);
   });
 });

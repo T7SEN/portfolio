@@ -3,6 +3,15 @@ import { describe, expect, test } from "vitest";
 
 import { CARRY_GATHER_MS, CARRY_REFORM_MS, CARRY_SCATTER_MS } from "../story";
 import {
+  DOT_CARRY_LIGHT,
+  GATHER_FADE_IN,
+  REFORM_ARC_SPAN,
+  REFORM_DRIFT_FADE,
+  REFORM_LIGHT_LAND,
+  SCATTER_TURN,
+  burstKick,
+  carryLook,
+  fitPicture,
   CARRY_DARK,
   CARRY_KIND,
   CARRY_NONE,
@@ -23,11 +32,9 @@ import {
   PICTURE_TONE,
   REFORM_BURST,
   REFORM_BURST_MAX_PX,
-  REFORM_BURST_SLOW,
   REFORM_DELAY,
   REFORM_FADE_FROM,
   REFORM_LAND,
-  REFORM_UP,
   SCATTER_LIFT,
   SCATTER_START,
   TARGET_CAPACITY,
@@ -96,7 +103,7 @@ describe("the carry's lengths and moments", () => {
     expect(CARRY_GATHER_MS).toBeLessThanOrEqual(1500);
   });
 
-  test("REQ-MOT-03 a scatter lifts the moving light a little, fades it to nothing by its end and takes the hero's dot and the frame's lattice away first", () => {
+  test("REQ-MOT-03 a scatter nearly doubles the moving light, fades it to nothing by its end and takes the hero's dot and the frame's lattice away first", () => {
     expect(scatterLight(0)).toBe(1);
     expect(scatterLight(1)).toBe(0);
     let peak = 0;
@@ -202,7 +209,29 @@ describe("the scatter's path", () => {
     expect(scatterSpread(0.25)).toBeCloseTo(0.8, 12);
   });
 
-  test("REQ-MOT-03 REQ-ENG-05 stepped as the compute node steps it, from its own place and speed alone, a scattering particle lands within 4% of its way at every frame rate", () => {
+  test("REQ-MOT-03 REQ-ENG-05 stepped as the compute node steps it, its way out taken again from its place on every step and leaning, a scattering particle flies its whole distance to within 4% and ends within 20 degrees of the straight line", () => {
+    const seconds = carryLength("scatter");
+    const distance = 5;
+    for (const step of STEPS) {
+      for (const from of [0.03, 0.22, 2]) {
+        for (const turn of [-SCATTER_TURN, 0, SCATTER_TURN]) {
+          let body: Body = { x: from, y: 0, vx: 0, vy: 0 };
+          const frames = Math.round(seconds / step);
+          for (let frame = 0; frame < frames; frame += 1) {
+            const way = outwardFrom({ x: 0, y: 0 }, body, turn, { x: 1, y: 0 });
+            body = stepScatter(body, way, distance, seconds, frame === 0, step);
+          }
+          const flown = Math.hypot(body.x - from, body.y);
+          expect(Math.abs(flown / distance - 1)).toBeLessThan(0.04);
+          const off =
+            Math.abs(Math.atan2(body.y, body.x - from)) - Math.abs(turn);
+          expect(off).toBeLessThan((20 * Math.PI) / 180);
+        }
+      }
+    }
+  });
+
+  test("REQ-MOT-03 REQ-ENG-05 along one straight way a scattering particle lands within 4% of its way at every frame rate", () => {
     const seconds = carryLength("scatter");
     const distance = 9;
     for (const step of STEPS) {
@@ -255,14 +284,12 @@ describe("the re-form's flights", () => {
   ) {
     const seconds = carryLength("reform");
     const start = reformStart(traitOf("delay", seed), seconds);
-    const angle = traitOf("kick", seed) * 2 * Math.PI;
-    const speed =
-      (12 + (REFORM_BURST_MAX_PX - 12) * traitOf("speed", seed)) /
-      (REFORM_BURST_SLOW * seconds);
-    const kick = {
-      x: Math.cos(angle) * speed,
-      y: (Math.sin(angle) + REFORM_UP) * speed,
-    };
+    const kick = burstKick(
+      traitOf("kick", seed),
+      traitOf("speed", seed),
+      1,
+      seconds,
+    );
     let body: Body = { x: 640, y: 400, vx: 20, vy: -10 };
     const frames = Math.round(until / step);
     for (let frame = 0; frame < frames; frame += 1) {
@@ -429,7 +456,104 @@ describe("the gather's flights", () => {
   });
 });
 
+describe("the carry's look on one particle", () => {
+  const lights = { title: 0.6, picture: 0.4 };
+  const particle = { delay: 0, arc: 1, inDot: false, target: null } as const;
+
+  test("REQ-MOT-02 REQ-MOT-03 a particle has its own light with no carry, none while held, and the hero dot's own are dimmed while a carry moves them", () => {
+    expect(carryLook(CARRY_NONE, 0, 1, particle, lights).factor).toBe(1);
+    const held = carryMoment("scatter", 9, CARRY_REST);
+    expect(carryLook(held, 1, 1, particle, lights).factor).toBe(0);
+    const start = carryMoment("scatter", 0, CARRY_REST);
+    const inDot = { ...particle, inDot: true };
+    expect(carryLook(start, 0, 1, inDot, lights).factor).toBe(DOT_CARRY_LIGHT);
+  });
+
+  test("REQ-MOT-02 in a re-form a particle with a point takes the point's light over the first part of its flight, and one with none has faded before the end", () => {
+    const seconds = carryLength("reform");
+    const at = (share: number, target: "title" | "picture" | null) =>
+      carryLook(
+        carryMoment("reform", share * seconds, CARRY_REST),
+        share * seconds,
+        seconds,
+        { ...particle, target },
+        lights,
+      );
+    expect(at(REFORM_BURST, "title").landed).toBe(0);
+    const landed = at(REFORM_BURST + REFORM_LIGHT_LAND, "picture");
+    expect(landed.landed).toBeCloseTo(1, 9);
+    expect(landed.point).toBe(lights.picture);
+    expect(at(REFORM_LAND, "title").point).toBe(lights.title);
+    expect(at(REFORM_BURST, null).factor).toBe(1);
+    expect(at(REFORM_BURST + REFORM_DRIFT_FADE, null).factor).toBeCloseTo(0, 9);
+    // Its bow is gone before it lands, and one with no point has none.
+    expect(at(REFORM_BURST + REFORM_ARC_SPAN / 2, "title").bow).toBeGreaterThan(
+      0,
+    );
+    expect(at(REFORM_LAND, "title").bow).toBeCloseTo(0, 9);
+    expect(at(0.5, null).bow).toBe(0);
+  });
+
+  test("REQ-MOT-03 in a gather a particle keeps the light it came with until its own start, then is lit whole within GATHER_FADE_IN", () => {
+    const seconds = carryLength("gather");
+    const at = (share: number) =>
+      carryLook(
+        carryMoment("gather", share * seconds, CARRY_DARK),
+        share * seconds,
+        seconds,
+        { ...particle, delay: 1 },
+        lights,
+      ).factor;
+    expect(at(GATHER_DELAY_SEEN)).toBe(0);
+    expect(at(GATHER_DELAY_SEEN + GATHER_FADE_IN)).toBeCloseTo(1, 9);
+  });
+
+  test("REQ-MOT-03 the hero dot's own particles come in from every side, not one", () => {
+    const frame = { halfWidth: 3.7, halfHeight: 2.3 };
+    const sides = new Set<string>();
+    for (let index = 0; index < 8; index += 1) {
+      const angle = (index / 8) * 2 * Math.PI;
+      const start = edgeStart(
+        { x: 0, y: 0 },
+        { x: 0.01, y: 0 },
+        frame,
+        0,
+        0.1,
+        {
+          x: Math.cos(angle),
+          y: Math.sin(angle),
+        },
+      );
+      sides.add(
+        `${Math.sign(Math.round(start.x))} ${Math.sign(Math.round(start.y))}`,
+      );
+    }
+    expect(sides.size).toBeGreaterThanOrEqual(6);
+  });
+});
+
 describe("the re-form's targets", () => {
+  test("REQ-MOT-02 a picture with more points than there is room for takes a wider even grid instead of losing points", () => {
+    const stage = { x: 0, y: 0, halfWidth: 0.6, halfHeight: 0.45 };
+    const small = fitPicture({ ...stage, halfHeight: 0.1 }, 1280, 800, 4000);
+    expect(small.step).toBe(PICTURE_STEP_PX);
+    const tall = fitPicture(stage, 1947, 1378, 4000);
+    expect(tall.step).toBeGreaterThan(PICTURE_STEP_PX);
+    const count = tall.points.length / 2;
+    expect(count).toBeLessThanOrEqual(TARGET_CAPACITY - 4000);
+    expect(count).toBeGreaterThan(0.9 * (TARGET_CAPACITY - 4000));
+    // Every point is kept, each with the wider share round it.
+    const packed = packTargets(
+      Array.from({ length: 8000 }, () => 10),
+      tall.points,
+      1947,
+      1378,
+      { pictureStep: tall.step },
+    );
+    expect(packed.pictureCount).toBe(count);
+    expect(packed.data[4000 * 4 + 2]).toBeCloseTo(tall.step / 1947, 6);
+  });
+
   test("REQ-MOT-02 a move from the page is copied and made safe: broken lines dropped, at most four kept, a picture with no size taken as none, anything else ignored", () => {
     expect(cleanCarry(null)).toBeNull();
     expect(cleanCarry({ type: "scatter" })).toEqual({ type: "scatter" });
@@ -530,7 +654,9 @@ describe("the re-form's targets", () => {
   });
 
   test("REQ-MOT-02 the targets hold the title's points first, then the picture's, in normalised device coordinates with half a step to land in, and an even part of each past the capacity", () => {
-    const packed = packTargets([0, 0, 800, 400], [400, 200], 800, 400, 8);
+    const packed = packTargets([0, 0, 800, 400], [400, 200], 800, 400, {
+      capacity: 8,
+    });
     expect(packed.titleCount).toBe(2);
     expect(packed.pictureCount).toBe(1);
     const expected = [

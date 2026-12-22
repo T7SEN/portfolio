@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 
 import { restProgress } from "../../src/components/home/pass-slide";
-import { PASSES } from "../../src/engine/story";
+import { CARRY_REFORM_MS, PASSES } from "../../src/engine/story";
 import {
   BLOOM_AT,
   BLOOM_MARK_AT,
@@ -742,5 +742,141 @@ for (const { name, viewport, tier, setup } of CHAPTER_CASES) {
     } finally {
       await context.close();
     }
+  });
+}
+
+// While the field re-forms into a study it draws over the study page, which
+// has no plates: the carry's veil alone keeps the page's words readable
+// (CARRY_VEIL, D-213). The title's words and the picture wait for the
+// particles that form them, so they are left out; every other line in view
+// is measured from the moment the page has faded in to the re-form's end.
+const CARRY_MOVES = 3;
+// A browser window that Windows slows to a frame a second (something covers
+// it) scatters instead, past CARRY_AWAIT_MS, or shows no carry at all, as it
+// should (D-212). There is no re-form to measure then, so the study is
+// opened again, this many times in all.
+const CARRY_TRIES = 6;
+const CARRY_MEASURE_FROM_MS = 420;
+
+for (const tier of [1, 2] as const) {
+  test(`REQ-A11Y-06 REQ-MOT-02 a study page's words keep 4.5 to 1 while the field re-forms over it, on tier ${tier}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await withoutLoader(page);
+    if (tier === 2) {
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(Navigator.prototype, "gpu");
+      });
+    }
+    await page.goto("/");
+    const field = page.locator(FIELD);
+    await expect(field).toHaveAttribute("data-ready", "true", {
+      timeout: 90_000,
+    });
+    test.skip(
+      (await field.getAttribute("data-tier")) !== String(tier),
+      `This machine gave tier ${await field.getAttribute("data-tier")}`,
+    );
+    let worst = Infinity;
+    let where = "nowhere";
+    let measured = 0;
+    let lit = 0;
+    let move = 0;
+    for (let tries = 0; move < CARRY_MOVES; tries += 1) {
+      expect(tries, "openings with no re-form").toBeLessThan(CARRY_TRIES);
+      const row = page.locator('article[aria-labelledby="study-coup-online"]');
+      await row.locator('[data-stage="frame"]').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(2_500);
+      // Noted on the page's own clock as the re-form starts.
+      await page.evaluate((selector) => {
+        const wrapper = document.querySelector(selector);
+        if (wrapper === null) throw new Error("No field");
+        const start = { at: 0, carry: "" };
+        Object.defineProperty(window, "__reform", {
+          value: start,
+          configurable: true,
+        });
+        const watch = new MutationObserver(() => {
+          const carry = wrapper.getAttribute("data-carry");
+          if (carry !== "reform" && carry !== "scatter") return;
+          start.at = performance.now();
+          start.carry = carry;
+          watch.disconnect();
+        });
+        watch.observe(wrapper, { attributeFilter: ["data-carry"] });
+      }, FIELD);
+      await row.locator('a[href="/work/coup-online"]').click();
+      const since = () =>
+        page.evaluate(() => {
+          const { __reform } = window as Window & {
+            __reform?: { at: number; carry: string };
+          };
+          return __reform === undefined || __reform.at === 0
+            ? -1
+            : performance.now() - __reform.at;
+        });
+      const goHome = async () => {
+        await page
+          .getByRole("link", { name: "T7SEN, home", exact: true })
+          .click();
+        await page.waitForURL((url) => url.pathname === "/");
+      };
+      const carry = await page
+        .waitForFunction(
+          () =>
+            (window as Window & { __reform?: { carry: string } }).__reform
+              ?.carry || null,
+          undefined,
+          { timeout: 5_000 },
+        )
+        .then((handle) => handle.jsonValue())
+        .catch(() => "none");
+      if (carry !== "reform") {
+        console.log(`contrast re-form tier ${tier}: opened with ${carry}`);
+        await page.waitForTimeout(CARRY_REFORM_MS);
+        await goHome();
+        continue;
+      }
+      const { boxes } = await textOnField(page);
+      expect(boxes.length, "lines in view").toBeGreaterThan(3);
+      const style = await page.addStyleTag({ content: HIDE_TEXT });
+      const frames: Buffer[] = [];
+      const times: number[] = [];
+      for (;;) {
+        const at = await since();
+        if (at > CARRY_REFORM_MS) break;
+        if (at < CARRY_MEASURE_FROM_MS) {
+          await page.waitForTimeout(CARRY_MEASURE_FROM_MS - at);
+          continue;
+        }
+        frames.push(await page.screenshot());
+        times.push(Math.round(at));
+      }
+      expect(frames.length, "frames of the re-form").toBeGreaterThan(1);
+      const colours = [...new Set(boxes.map(({ colour }) => colour))];
+      for (const [index, png] of frames.entries()) {
+        const all = await pixelStats(page, png);
+        lit = Math.max(lit, all.maxLuminance);
+        for (const colour of colours) {
+          const own = boxes.filter((box) => box.colour === colour);
+          const stats = await pixelStats(page, png, own);
+          const ratio = contrast(colour, stats.maxLuminance);
+          measured += 1;
+          if (ratio < worst) {
+            worst = ratio;
+            where = `${colour} over ${stats.brightest}, move ${move + 1}, ${times[index]} ms into the re-form`;
+          }
+        }
+      }
+      await style.evaluate((element) => (element as Element).remove());
+      await goHome();
+      move += 1;
+    }
+    console.log(
+      `contrast re-form tier ${tier}: worst ${worst.toFixed(2)} to 1 (${where}), ${measured} readings, brightest pixel on the page ${lit.toFixed(4)}`,
+    );
+    expect(lit, "the field was drawing").toBeGreaterThan(0.05);
+    expect(worst).toBeGreaterThanOrEqual(MINIMUM);
   });
 }

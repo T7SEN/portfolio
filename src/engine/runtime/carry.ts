@@ -2,8 +2,8 @@
 // the field scattering as the page leaves home, re-forming into a study
 // page's title and picture, gathering as the page comes home. No three.js
 // here, so it is tested in Node; carry-nodes.ts builds the same rules in TSL
-// for the compute node and the field's vertex stage, and each TSL line names
-// the rule it mirrors. Every particle's part comes from its own seed, its
+// for the compute node and the field's vertex stage, and names the rule each
+// part mirrors. Every particle's part comes from its own seed, its
 // own place and speed and the carry's clock, with no other particle read or
 // written, so it runs the same on WebGPU and on WebGL2 (REQ-ENG-05).
 
@@ -62,10 +62,10 @@ export const CARRY_TRAITS = {
   jitterY: [5.93, 87.61, 13.27],
 } as const;
 
-// The scatter, timed as the mockup of 21 Nov 2026 has it (3-field.html):
-// each particle flies outward from where it is along the line from the
-// centre through it, at a start speed and an even acceleration, so it goes
-// SCATTER_START of its way at the start speed and the rest by speeding up.
+// The scatter, timed as the mockup of 21 Nov 2026 has it: each particle
+// flies outward from where it is along the line from the centre through it,
+// at a start speed and an even acceleration, so it goes SCATTER_START of its
+// way at the start speed and the rest by speeding up.
 /**
  * How far a particle flies, as a share of the frame's longer side: from 21
  * Nov 2026 a wider burst than first built (1.15; T7SEN's answer 61).
@@ -90,14 +90,16 @@ export const SCATTER_FADE_FROM = 0.5;
 /**
  * The hero's dot, drawn by the halftone's screen pass, gives its light up to
  * the particles leaving it by this share of the length (120 ms of 900); the
- * work frame's lattice by this one.
+ * work frame's lattice, and the white of a shape that flies apart, by this
+ * one: the new page's words come in over the burst, and its veil keeps muted
+ * text readable over the glow, not over white (REQ-A11Y-06, D-230).
  */
 export const DOT_GONE = 0.13;
 export const FRAME_GONE = 0.3;
 
-// The re-form, as the mockup of 21 Nov 2026 times it (2-study-open.html,
-// option D): a short burst, then each particle's flight into its point,
-// starting after its own delay; landed by REFORM_LAND, faded by the end.
+// The re-form, as the mockup of 21 Nov 2026 times it: a short burst, then
+// each particle's flight into its point, starting after its own delay;
+// landed by REFORM_LAND, faded by the end.
 /** The burst, as a share of the length (240 ms of 1.3 s). */
 export const REFORM_BURST = 0.185;
 /** The most a flight waits after the burst, as a share (180 ms). */
@@ -153,7 +155,7 @@ export const PICTURE_TONE = FILL_TONE;
 export const REFORM_WHITE_FROM = 0.45;
 export const REFORM_WHITE_TO = REFORM_LAND;
 
-// The gather, as the mockup times it (3-field.html): each particle starts
+// The gather, as the mockup times it: each particle starts
 // after its own delay, the hero dot's own last, and flies into its place in
 // the story, slowing as it lands.
 /** The most a particle the story shows waits, as a share (250 ms of 1.4 s). */
@@ -271,6 +273,28 @@ export function targetClass(
     return picturePoints > 0 ? "picture" : null;
   }
   return null;
+}
+
+/**
+ * The burst's kick, in the units of pixel (world units, or CSS pixels at 1),
+ * a second: at the particle's own angle, leaning up, fast enough to travel
+ * its own share of REFORM_BURST_MIN_PX to REFORM_BURST_MAX_PX as it slows.
+ */
+export function burstKick(
+  kickTrait: number,
+  speedTrait: number,
+  pixel: number,
+  seconds: number,
+): Point {
+  const angle = kickTrait * 2 * Math.PI;
+  const speed =
+    (mixed(REFORM_BURST_MIN_PX, REFORM_BURST_MAX_PX, unit(speedTrait)) *
+      pixel) /
+    (seconds * REFORM_BURST_SLOW);
+  return {
+    x: Math.cos(angle) * speed,
+    y: (Math.sin(angle) + REFORM_UP) * speed,
+  };
 }
 
 /** A flight's bow: 0 at its start, most halfway, 0 again at its span. */
@@ -408,7 +432,9 @@ export function outwardFrom(
  * the centre through its place, leaning by turn radians, extra past the
  * edge of a frame of these halves (the focus plane's, centred on 0), or
  * past its place where that lies beyond the edge already (a flow line runs
- * past the screen's sides), so it always flies inward to it.
+ * past the screen's sides), so it always flies inward to it. own is the
+ * particle's own way out, for a place near the centre: the hero dot's
+ * particles come in from every side.
  */
 export function edgeStart(
   centre: Point,
@@ -416,8 +442,9 @@ export function edgeStart(
   frame: { halfWidth: number; halfHeight: number },
   turn: number,
   extra: number,
+  own?: Point,
 ): Point {
-  const way = outwardFrom(centre, place, turn);
+  const way = outwardFrom(centre, place, turn, own);
   // How far along the line the edge on one axis is; a line along the other
   // axis meets it far away, so the nearer edge decides.
   const reach = (half: number, from: number, along: number) => {
@@ -462,6 +489,7 @@ export interface CarryMoment {
   /** A re-form's title and picture light, as a share of theirs. */
   fade: number;
   hero: number;
+  /** What the work frame's lattice and a formed shape's white are multiplied by. */
   frame: number;
   /** The least formed share the halftone's white rule takes. */
   white: number;
@@ -525,6 +553,81 @@ export function carryMoment(
     frame,
     white: smoothstep(REFORM_WHITE_FROM, REFORM_WHITE_TO, k) * fade,
   };
+}
+
+/** One particle's carried look, as the vertex stage draws it. */
+export interface CarryLook {
+  /** What the particle's own light is multiplied by. */
+  factor: number;
+  /** The light of the point it lands on. */
+  point: number;
+  /** How far it has taken that light in place of its own. */
+  landed: number;
+  /** How far its flight bows, as a multiple of its speed turned a quarter. */
+  bow: number;
+}
+
+/**
+ * The carry on one particle at a moment of it (carry-nodes.ts look): its own
+ * light while nothing is carried, dark while held. In a re-form one with a
+ * point takes the point's light as it lands and one with none fades as it
+ * drifts; in a gather each is lit as its own flight starts.
+ */
+export function carryLook(
+  moment: CarryMoment,
+  clock: number,
+  seconds: number,
+  particle: {
+    delay: number;
+    /** From -1 to 1, the side its flight bows to. */
+    arc: number;
+    inDot: boolean;
+    target: TargetClass;
+  },
+  lights: { title: number; picture: number },
+): CarryLook {
+  const { kind, light, fade } = moment;
+  if (kind === CARRY_KIND.none) {
+    return { factor: 1, point: 0, landed: 0, bow: 0 };
+  }
+  const own = particle.inDot ? DOT_CARRY_LIGHT : 1;
+  if (kind === CARRY_KIND.scatter) {
+    return { factor: light * own, point: 0, landed: 0, bow: 0 };
+  }
+  if (kind === CARRY_KIND.reform) {
+    const since = clock - reformStart(particle.delay, seconds);
+    const { target } = particle;
+    if (target === null) {
+      const drifting = 1 - smoothstep(0, seconds * REFORM_DRIFT_FADE, since);
+      return {
+        factor: drifting * light * own,
+        point: lights.title * fade,
+        landed: 0,
+        bow: 0,
+      };
+    }
+    return {
+      factor: light * own,
+      point: lights[target] * fade,
+      landed: smoothstep(0, seconds * REFORM_LIGHT_LAND, since),
+      bow:
+        (particle.arc * REFORM_ARC * bow(since, seconds * REFORM_ARC_SPAN)) /
+        (REFORM_RATE / seconds),
+    };
+  }
+  if (kind === CARRY_KIND.gather) {
+    const since = clock - gatherStart(particle.delay, particle.inDot, seconds);
+    return {
+      factor:
+        mixed(light, 1, smoothstep(0, seconds * GATHER_FADE_IN, since)) * own,
+      point: 0,
+      landed: 0,
+      bow:
+        (particle.arc * GATHER_ARC * bow(since, seconds * GATHER_ARC_SPAN)) /
+        (GATHER_RATE / seconds),
+    };
+  }
+  return { factor: 0, point: 0, landed: 0, bow: 0 };
 }
 
 /** What a carry under way leaves the next one to start from. */
@@ -698,6 +801,30 @@ export function pictureGrid(
   return points;
 }
 
+/**
+ * The picture's grid and its step: PICTURE_STEP_PX, or wider where the part
+ * of the picture on the screen has more points than the texture has room for
+ * beside the title's (a tall window). Dropping points from a finer grid
+ * instead would leave uneven bands.
+ */
+export function fitPicture(
+  stage: Stage,
+  cssWidth: number,
+  cssHeight: number,
+  titlePoints: number,
+  capacity: number = TARGET_CAPACITY,
+): { points: number[]; step: number } {
+  const room =
+    capacity - Math.min(Math.ceil(titlePoints), Math.floor(capacity / 2));
+  let step = PICTURE_STEP_PX;
+  let points = pictureGrid(stage, cssWidth, cssHeight, step);
+  while (points.length / 2 > room) {
+    step *= Math.max(Math.sqrt(points.length / 2 / room), 1.01);
+    points = pictureGrid(stage, cssWidth, cssHeight, step);
+  }
+  return { points, step };
+}
+
 /** An even subset of count pairs from a list of x, y pairs. */
 function evenPairs(pairs: readonly number[], count: number): number[] {
   const total = Math.floor(pairs.length / 2);
@@ -715,14 +842,18 @@ function evenPairs(pairs: readonly number[], count: number): number[] {
  * the picture's, each texel x and y in normalised device coordinates and the
  * half size of the share round it a landing particle may fall in (half its
  * sampling step, on each axis). Over the capacity, each keeps an even
- * subset: the title at least half, the picture what it leaves.
+ * subset: the title at least half, the picture what it leaves (fitPicture
+ * sends a picture that fits).
  */
 export function packTargets(
   title: readonly number[],
   picture: readonly number[],
   cssWidth: number,
   cssHeight: number,
-  capacity: number = TARGET_CAPACITY,
+  {
+    capacity = TARGET_CAPACITY,
+    pictureStep = PICTURE_STEP_PX,
+  }: { capacity?: number; pictureStep?: number } = {},
 ): { data: Float32Array; titleCount: number; pictureCount: number } {
   const titleTotal = Math.floor(title.length / 2);
   const pictureTotal = Math.floor(picture.length / 2);
@@ -750,7 +881,7 @@ export function packTargets(
     }
   };
   write(title, titleCount, 0, TITLE_STEP_PX);
-  write(picture, pictureCount, titleCount, PICTURE_STEP_PX);
+  write(picture, pictureCount, titleCount, pictureStep);
   return { data, titleCount, pictureCount };
 }
 

@@ -23,6 +23,7 @@ import {
   CARRY_KIND,
   DOT_BACK,
   DOT_GONE,
+  FRAME_GONE,
   PICTURE_STEP_PX,
   REFORM_LAND,
   TITLE_STEP_PX,
@@ -2929,6 +2930,40 @@ describe("the carry", () => {
     );
   });
 
+  test("REQ-MOT-02 REQ-MOT-03 a window resized in the middle of a carry sizes it afresh and lets it run on, and a gather still ends by itself", async () => {
+    const { options, resizeTo } = mount("webgpu", 1000, 500);
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    runFor(0.3, clock);
+    const far = fakes.carry.far.value;
+    const light = fakes.carry.light.value;
+    const at = state.carrySteps.length;
+    // Half as wide: the frame's longer side is now its height.
+    resizeTo(500, 500);
+    expect(fakes.carry.far.value).toBeCloseTo(far / 2, 6);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.scatter);
+    // Not begun again: no first step, no seat, the light no brighter.
+    runFor(0.1, clock);
+    expect(
+      state.carrySteps.slice(at).every((step) => !step.first && !step.seat),
+    ).toBe(true);
+    expect(fakes.carry.light.value).toBeLessThanOrEqual(light);
+    runFor(carryLength("scatter"), clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.held);
+
+    runtime.carry({ type: "gather" });
+    runFor(0.4, clock);
+    resizeTo(1000, 500);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.gather);
+    expect(fakes.carry.far.value).toBeCloseTo(far, 6);
+    runFor(carryLength("gather"), clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+    expect(heroLight()).toBe(1);
+  });
+
   test("REQ-MOT-03 away from the hero the scatter flies out from the middle of the screen", async () => {
     const { options } = mount();
     const runtime = await createRuntime(options);
@@ -3037,19 +3072,141 @@ describe("the carry", () => {
     expect(state.carryTargets.at(-1)?.pictureCount).toBe(0);
   });
 
-  test("REQ-MOT-03 REQ-A11Y-03 calm ignores a carry, and calm and null each end one at once and seat the field on the story", async () => {
+  test.each([
+    ["scatter", { type: "scatter" } as const],
+    ["re-form", reform(true)],
+  ])(
+    "REQ-A11Y-06 REQ-MOT-02 a formed shape's white goes with a %s's burst, before the new page's words are in, and a gather brings it back",
+    async (_, move) => {
+      const { options } = mount();
+      const runtime = await createRuntime(options);
+      runtime.setStory("work", 0.5);
+      runtime.run();
+      const clock = runFor(3);
+      const formed = () => state.halftones[0]?.formed ?? Number.NaN;
+      expect(formed()).toBeCloseTo(1, 2);
+      runtime.carry(move);
+      runFor(FRAME_GONE * carryLength(move.type), clock);
+      expect(formed()).toBeLessThan(0.01);
+
+      runFor(carryLength(move.type), clock);
+      runtime.carry({ type: "gather" });
+      runFor(0.1, clock);
+      expect(formed()).toBeLessThan(0.01);
+      runFor(carryLength("gather"), clock);
+      expect(formed()).toBeCloseTo(1, 2);
+    },
+  );
+
+  test.each([
+    ["scatter", { type: "scatter" } as const],
+    ["re-form", reform(true)],
+  ])(
+    "REQ-MOT-02 REQ-MOT-03 frames slower than the field's longest step still bring a %s to its dark end on time",
+    async (_, move) => {
+      const { options } = mount();
+      const runtime = await createRuntime(options);
+      runtime.setStory("hero", 0);
+      runtime.run();
+      const clock = runFor(0.5);
+      state.delta = 0.05;
+      runtime.carry(move);
+      // The first frame may have begun before the move, so it counts for one
+      // step only: the page's margin of 100 ms covers what that loses.
+      runFor(carryLength(move.type) + 0.05, clock);
+      expect(fakes.carry.kind.value).toBe(CARRY_KIND.held);
+      expect(fakes.carry.light.value).toBe(0);
+      // The particles keep their own longest step.
+      expect(state.stepSeconds.value).toBeLessThanOrEqual(1 / 30);
+    },
+  );
+
+  test("REQ-MOT-03 a second carry before the first has stepped starts from what the first was to start from", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry(reform(false));
+    runtime.carry({ type: "scatter" });
+    runFor(1 / 60, clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.scatter);
+    expect(fakes.carry.light.value).toBeGreaterThan(0.99);
+    // Two gathers from beyond the edges: the second still starts there.
+    runFor(carryLength("scatter"), clock);
+    state.carrySteps.length = 0;
+    runtime.carry({ type: "gather" });
+    runtime.carry({ type: "gather" });
+    runFor(1 / 60, clock);
+    expect(state.carrySteps[0]?.seat).toBe(1);
+  });
+
+  test("REQ-MOT-02 a re-form sent during a scatter starts from the scatter's light", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    runFor(0.7, clock);
+    const light = fakes.carry.light.value;
+    runtime.carry(reform(false));
+    runFor(1 / 60, clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.reform);
+    expect(fakes.carry.light.value).toBeCloseTo(light, 9);
+  });
+
+  test("REQ-MOT-03 a carry paused half way goes on from where it was, with the time away left out", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("hero", 0);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    runFor(0.4, clock);
+    const at = fakes.carry.clock.value;
+    runtime.pause();
+    runtime.run();
+    runFor(1 / 60, clock);
+    expect(fakes.carry.kind.value).toBe(CARRY_KIND.scatter);
+    expect(fakes.carry.clock.value).toBeCloseTo(at + state.delta, 6);
+  });
+
+  test("REQ-MOT-03 REQ-SCR-07 the flow clock holds while a gather plays, so no line's end pulls a particle across the screen, and runs through a scatter", async () => {
+    const { options } = mount();
+    const runtime = await createRuntime(options);
+    runtime.setStory("work", 0.5);
+    runtime.run();
+    const clock = runFor(0.5);
+    runtime.carry({ type: "scatter" });
+    runFor(0.1, clock);
+    expect(state.flows.at(-1)?.[0]).toBeGreaterThan(0);
+    runtime.carry({ type: "gather" });
+    runFor(0.5, clock);
+    expect(state.flows.slice(-20).every(([seconds]) => seconds === 0)).toBe(
+      true,
+    );
+    runFor(carryLength("gather"), clock);
+    expect(state.flows.at(-1)?.[0]).toBeGreaterThan(0);
+  });
+
+  test("REQ-MOT-03 REQ-A11Y-03 a still left from calm turned off elsewhere keeps a gather until the field runs, and calm and null each end a carry at once and seat the field on the story", async () => {
     const { options } = mount();
     const runtime = await createRuntime(options);
     runtime.setStory("hero", 0);
     await runtime.drawStill();
-    runtime.carry({ type: "scatter" });
+    runtime.carry({ type: "gather" });
     expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+    state.carrySteps.length = 0;
 
     runtime.run();
     const clock = runFor(0.3);
-    expect(state.carrySteps.every((at) => at.kind === CARRY_KIND.none)).toBe(
-      true,
-    );
+    expect(state.carrySteps[0]).toEqual({
+      kind: CARRY_KIND.gather,
+      first: 1,
+      seat: 1,
+    });
+    runFor(carryLength("gather"), clock);
     runtime.carry({ type: "scatter" });
     runFor(0.2, clock);
     expect(fakes.carry.kind.value).toBe(CARRY_KIND.scatter);

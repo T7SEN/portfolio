@@ -150,9 +150,11 @@ function awaiting() {
     },
     tier: {
       getSnapshot: () => ({ ...snapshot, particles: null, look: null }),
+      subscribe: () => () => undefined,
     },
     calm: {
       getSnapshot: () => ({ calm: false, system: false, chosen: false }),
+      subscribe: () => () => undefined,
     },
   });
   store.move("/", "/work/coup-online");

@@ -27,8 +27,8 @@ export const CARRY_FADE_MS = 300;
 /**
  * When the study page's real title and picture start to fade in under a
  * re-form, from the moment it was sent, and over how long: the particles
- * have landed by 0.7 of CARRY_REFORM_MS and fade from 1,000 ms
- * (2-study-open.html, option D).
+ * have landed by 0.7 of CARRY_REFORM_MS and fade from 1,000 ms, as the
+ * mockup of 21 Nov 2026 times it.
  */
 export const CARRY_REVEAL_FROM_MS = 950;
 export const CARRY_REVEAL_MS = 300;
@@ -36,12 +36,13 @@ export const CARRY_REVEAL_MS = 300;
 /**
  * The veil over the field while it carries a move on a page without it,
  * reached with the new page's fade in rather than over the veil's own 0.7 s
- * fade, since the new page's text comes in over it. 0.7 is the strength
- * measured for text over the live field and, by WCAG's contrast arithmetic,
- * the least at which muted text keeps 4.5 to 1 over a full glow pixel. Not
- * yet measured on a study page during a re-form (D-213).
+ * fade, since the new page's text comes in over it. Measured headed on a
+ * study page during a re-form (e2e/headed/contrast.spec.ts): the burst's
+ * densest cells are the full glow colour, over which muted text reads 4.49
+ * to 1 through 0.7, so the veil is a little stronger than the 0.7 of the
+ * field's own pages (D-213, D-230).
  */
-export const CARRY_VEIL = 0.7;
+export const CARRY_VEIL = 0.72;
 
 /**
  * The veil reaches CARRY_VEIL in step with the new page's fade in (the view
@@ -192,8 +193,8 @@ export type CarryClock = {
 
 export type CarryStoreOptions = {
   request?: CarryRequest;
-  tier?: Pick<TierStore, "getSnapshot">;
-  calm?: Pick<CalmStore, "getSnapshot">;
+  tier?: Pick<TierStore, "getSnapshot" | "subscribe">;
+  calm?: Pick<CalmStore, "getSnapshot" | "subscribe">;
   clock?: CarryClock;
 };
 
@@ -210,7 +211,9 @@ const IDLE: CarrySnapshot = Object.freeze({ hold: null, id: 0 });
  * the study page's measurement read it through useSyncExternalStore. The
  * engine sends nothing back when a move ends, so every hold is timed by
  * the lengths in src/engine/story.ts on the wall clock; a timer runs in a
- * hidden tab too, so nothing waits on a frame alone.
+ * hidden tab too, so nothing waits on a frame alone. Calm turned on, a tier
+ * chosen or a device lost ends the engine's side early, so a carry that was
+ * sent ends here with it.
  */
 export function createCarryStore({
   request = createCarryRequest(),
@@ -220,6 +223,7 @@ export function createCarryStore({
 }: CarryStoreOptions = {}): CarryStore {
   let snapshot = IDLE;
   let timer: unknown = null;
+  let stopWatching: (() => void) | null = null;
   // A scatter or a re-form was sent since home last showed the field.
   let carried = false;
   const listeners = new Set<() => void>();
@@ -230,7 +234,9 @@ export function createCarryStore({
     for (const listener of [...listeners]) listener();
   }
 
-  function stopTimer() {
+  function stopHold() {
+    stopWatching?.();
+    stopWatching = null;
     if (timer === null) return;
     clock.clearTimeout(timer);
     timer = null;
@@ -239,7 +245,7 @@ export function createCarryStore({
   // The timer is set before listeners hear of the hold, since one may answer
   // at once (the study page with no title) and start the next hold.
   function hold(kind: CarryHold, ms: number, id: number, then: () => void) {
-    stopTimer();
+    stopHold();
     timer = clock.setTimeout(() => {
       timer = null;
       then();
@@ -250,19 +256,34 @@ export function createCarryStore({
   // The wrapper hides and the field, paused there, is put back on the story,
   // so it never comes back showing a carry's held end.
   function finish() {
-    stopTimer();
+    stopHold();
     request.end();
     set(null);
   }
 
+  // The field no longer carries the move: calm's still, another tier's
+  // field or no field at all would show behind the new page.
+  function watch(kind: CarryHold) {
+    // A listener may have moved on as the hold was set.
+    if (snapshot.hold !== kind) return;
+    const check = () => {
+      const { tier: shown, ready } = tier.getSnapshot();
+      const isLive = ready && shown !== null && shown !== 3;
+      if (!isLive || calm.getSnapshot().calm) finish();
+    };
+    const stops = [tier.subscribe(check), calm.subscribe(check)];
+    stopWatching = () => stops.forEach((stop) => stop());
+  }
+
   function scatter(id: number) {
     if (!request.send({ type: "scatter" }).played) {
-      stopTimer();
+      stopHold();
       set(null);
       return;
     }
     carried = true;
     hold("scatter", CARRY_SCATTER_MS + CARRY_MARGIN_MS, id, finish);
+    watch("scatter");
   }
 
   function leave(from: string, to: string) {
@@ -296,14 +317,20 @@ export function createCarryStore({
     move(from, to) {
       if (from === to) return;
       const current = snapshot.hold;
+      const isSent = current === "scatter" || current === "reform";
       if (current !== null) {
-        stopTimer();
-        const isSent = current === "scatter" || current === "reform";
+        stopHold();
         if (isSent && !isFieldRoute(to)) request.end();
         set(null);
       }
       if (isFieldRoute(to)) {
-        if (carried && !isFieldRoute(from)) request.send({ type: "gather" });
+        const gathers =
+          carried &&
+          !isFieldRoute(from) &&
+          request.send({ type: "gather" }).played;
+        // Refused (the tab was hidden just then), the carry it was to take
+        // over would hold its dark end on the home page.
+        if (isSent && !gathers) request.end();
         carried = false;
         return;
       }
@@ -322,17 +349,18 @@ export function createCarryStore({
         picture: target.picture,
       });
       if (!outcome.played) {
-        stopTimer();
+        stopHold();
         set(null);
         return false;
       }
       carried = true;
       hold("reform", CARRY_REFORM_MS + CARRY_MARGIN_MS, id, finish);
+      watch("reform");
       return true;
     },
 
     reset() {
-      stopTimer();
+      stopHold();
       carried = false;
       set(null);
     },

@@ -46,6 +46,15 @@ function scene({
     },
   } as unknown as Window;
   const sent: Array<CarryMove | null> = [];
+  const watchers = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    // One entry for each subscription, as each store keeps its own.
+    const watcher = () => listener();
+    watchers.add(watcher);
+    return () => {
+      watchers.delete(watcher);
+    };
+  };
   const tierSnapshot = () => ({
     tier: state.tier,
     reason: null,
@@ -70,12 +79,17 @@ function scene({
   });
   const store = createCarryStore({
     request,
-    tier: { getSnapshot: tierSnapshot },
-    calm: { getSnapshot: calmSnapshot },
+    tier: { getSnapshot: tierSnapshot, subscribe },
+    calm: { getSnapshot: calmSnapshot, subscribe },
   });
+  /** Changes the stores and tells whoever listens to them. */
+  const change = (next: Partial<typeof state>) => {
+    Object.assign(state, next);
+    for (const listener of [...watchers]) listener();
+  };
   const holds: Array<string | null> = [];
   store.subscribe(() => holds.push(store.getSnapshot().hold));
-  return { state, request, store, sent, holds };
+  return { state, request, store, sent, holds, watchers, change };
 }
 
 const types = (sent: Array<CarryMove | null>) =>
@@ -336,6 +350,40 @@ describe("the carry store", () => {
     expect(store.getSnapshot().hold).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("REQ-MOT-03 back home during a carry whose gather is refused ends the carry, so home never keeps its dark end", () => {
+    const { store, state, sent } = scene();
+    store.move("/", "/work");
+    vi.advanceTimersByTime(300);
+    state.hidden = true;
+    store.move("/work", "/");
+    expect(types(sent)).toEqual(["scatter", null]);
+  });
+
+  it.each([
+    ["calm turned on", { calm: true }],
+    ["a lost device or a tier chosen", { ready: false }],
+    ["the still of tier 3", { tier: 3 as Tier }],
+  ])(
+    "REQ-MOT-02 REQ-MOT-03 REQ-A11Y-03 %s during a carry ends it and hides the wrapper at once, with no timer or listener left",
+    (_, next) => {
+      for (const to of ["/about", "/work/coup-online"]) {
+        const { store, sent, watchers, change } = scene();
+        store.move("/", to);
+        if (to !== "/about") store.reform(1, TARGET);
+        expect(watchers.size).toBe(2);
+        // Another report from the live field changes nothing.
+        change({});
+        expect(store.getSnapshot().hold).not.toBeNull();
+
+        change(next);
+        expect(store.getSnapshot().hold).toBeNull();
+        expect(sent.at(-1)).toBeNull();
+        expect(watchers.size).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+    },
+  );
 
   it("REQ-MOT-02 a move during the wait sends nothing: no carry was under way", () => {
     const away = scene();

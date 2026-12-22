@@ -58,8 +58,10 @@ const DOT_REACH_PX = 64;
 // this far past the letters (e2e/gpu/carry.spec.ts).
 const BOX_MARGIN_PX = 24;
 // When the particles have landed and the real title has not yet faded in
-// far: 0.96 s after the re-form was sent (b1's frames: landed by 0.91 s).
+// far: 0.96 s after the re-form was sent (on the development page they had landed by 0.91 s).
 const LANDED_MS = 960;
+// What a click and the new page's commit take before a carry starts.
+const PRESS_MS = 200;
 
 type CarryMark = {
   at: number;
@@ -308,12 +310,48 @@ for (const tier of LIVE_TIERS) {
     console.log(
       `carry tier ${tier} home: ${report("before", before, [shareIn(before, 0)])}; ${report("0.4 s", gathering, [shareIn(gathering, 0)])}; ${report("back", back, [shareIn(back, 0)])}`,
     );
+    // At 0.4 s of 1.4 the dot's own particles are still on their way in: a
+    // gather that did nothing would have the light in the dot already.
+    expect(
+      gathering.inside[0] ?? 0,
+      "the light is still coming in at 0.4 s",
+    ).toBeLessThan((back.inside[0] ?? 0) / 2);
     expect(back.total, "the field is lit again").toBeGreaterThan(0);
     expect(shareIn(back, 0), "the light is back in the dot").toBeGreaterThan(
       shareIn(before, 0) * 0.8,
     );
     expect(await canvasKept(page), "the same canvas").toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  test(`REQ-MOT-03 going back home on tier ${tier} while the field still scatters keeps it on screen: no fade from nothing`, async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await openHome(page, tier);
+    await watchCarry(page);
+    await press(seeTheWork(page));
+    const scatter = await markOf(page, "scatter");
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === "/");
+    const marks = (await readMarks(page)).filter(
+      (mark) => mark.at > scatter.at,
+    );
+    const ended = marks.find((mark) => mark.carry === null);
+    expect(ended, "the hold ended").toBeDefined();
+    expect(
+      (ended?.at ?? Infinity) - scatter.at,
+      "while the scatter still played",
+    ).toBeLessThan(CARRY_SCATTER_MS);
+    expect(
+      marks.filter((mark) => mark.hidden),
+      "never hidden",
+    ).toEqual([]);
+    expect(
+      marks.flatMap((mark) => mark.fades),
+      "no fade in",
+    ).toEqual([]);
+    await expect(page.locator(FIELD)).toHaveCSS("opacity", "1");
   });
 
   test(`REQ-MOT-02 opening a study from a home row on tier ${tier} lands the light in the study title's box and the picture's box at 1280 px, then shows the real title`, async ({
@@ -417,7 +455,10 @@ for (const tier of LIVE_TIERS) {
   }) => {
     test.setTimeout(150_000);
     await openHome(page, tier);
-    const during = async (act: () => Promise<void>, windowMs: number) => {
+    // Counted from just before the press, so the window holds the move and
+    // not the page at rest before it.
+    const during = async (link: Locator, windowMs: number) => {
+      await waitForHandlers(link);
       await page.evaluate((length) => {
         const deltas: number[] = [];
         Object.defineProperty(window, "__moveFrames", {
@@ -433,9 +474,9 @@ for (const tier of LIVE_TIERS) {
           if (now - start < length) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-      }, windowMs);
-      await act();
-      await page.waitForTimeout(windowMs + 300);
+      }, windowMs + PRESS_MS);
+      await link.click();
+      await page.waitForTimeout(windowMs + PRESS_MS + 300);
       const deltas = await page.evaluate(
         () =>
           (window as Window & { __moveFrames?: number[] }).__moveFrames ?? [],
@@ -451,31 +492,38 @@ for (const tier of LIVE_TIERS) {
     const moves = [
       {
         name: "scatter",
-        act: () => press(seeTheWork(page)),
+        ready: () => Promise.resolve(),
+        link: seeTheWork(page),
         windowMs: CARRY_SCATTER_MS,
       },
       {
         name: "gather",
-        act: async () => {
-          await expect(page.locator(FIELD)).toBeHidden({ timeout: 5_000 });
-          await press(
-            page.getByRole("link", { name: "T7SEN, home", exact: true }),
-          );
-        },
+        ready: () => expect(page.locator(FIELD)).toBeHidden({ timeout: 5_000 }),
+        link: page.getByRole("link", { name: "T7SEN, home", exact: true }),
         windowMs: CARRY_GATHER_MS,
       },
       {
         name: "re-form",
-        act: async () => {
+        ready: async () => {
           await page.waitForTimeout(CARRY_GATHER_MS);
           await showRow(page);
-          await press(rowLink(page));
         },
+        link: rowLink(page),
         windowMs: CARRY_REFORM_MS,
       },
     ];
+    await watchCarry(page);
     for (const move of moves) {
-      const frames = await during(move.act, move.windowMs);
+      await move.ready();
+      const since = await page.evaluate(() => performance.now());
+      const frames = await during(move.link, move.windowMs);
+      if (move.name !== "gather") {
+        const carry = move.name === "scatter" ? "scatter" : "reform";
+        const mark = (await readMarks(page)).find(
+          (each) => each.at >= since && each.carry === carry,
+        );
+        expect(mark, `${move.name}: it ran while counted`).toBeDefined();
+      }
       console.log(
         `carry tier ${tier} frames ${move.name}: ${JSON.stringify(frames)}`,
       );

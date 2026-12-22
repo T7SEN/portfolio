@@ -1688,6 +1688,27 @@ describe("EngineHost", () => {
       expect(fades).toMatchObject([fadeIn]);
     });
 
+    it("REQ-MOT-03 back home while the field is still scattering, the wrapper stays as it is: the gather goes on from there with no fade from nothing", async () => {
+      const engine = await drawTier(1);
+      await goTo("/work");
+      await wait(300);
+      await goTo("/");
+      expect(parts().wrapper.hidden).toBe(false);
+      expect(engine.carry).toHaveBeenLastCalledWith({ type: "gather" });
+      expect(fades).toEqual([]);
+    });
+
+    it("REQ-MOT-03 REQ-TIER-03 back home while the still is fading out, it comes back from where the fade had got to", async () => {
+      await drawTier(3);
+      await goTo("/work");
+      parts().wrapper.style.opacity = "0.4";
+      await goTo("/");
+      expect(fades.at(-1)?.keyframes).toEqual([
+        { opacity: 0.4 },
+        { opacity: 1 },
+      ]);
+    });
+
     it("REQ-MOT-02 a study opened from home keeps the wrapper shown while the field waits for the measure, re-forms, then hides", async () => {
       const engine = await drawTier(1);
       await goTo("/work/coup-online");

@@ -558,6 +558,37 @@ test("REQ-MOT-02 REQ-MOT-03 the soft fallback field carries too: a re-form lands
   expect(errors).toEqual([]);
 });
 
+test("REQ-MOT-03 the soft fallback field's hero dot leaves with a scatter and stays dark while it is held, on tier 1", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await open(page, "tier=1&bare=1&look=soft&chapter=hero&progress=0");
+  await expect(settled(page, 1)).toHaveCount(1, { timeout: 90_000 });
+  await atFullRatio(page);
+  await page.waitForTimeout(1_500);
+  const { width } = await canvasSize(page);
+  const before = await lightOf(
+    page,
+    await capture(page, "tier1-soft-hero-before"),
+    width,
+    [],
+  );
+  const start = await press(page, "scatter");
+  await waitUntil(page, start, CARRY_SCATTER_MS / 1000 + 0.4);
+  await expect(page.locator(VIEW)).toHaveAttribute("data-carry", "held");
+  const held = await lightOf(
+    page,
+    await capture(page, "tier1-soft-hero-held"),
+    width,
+    [],
+  );
+  console.log(
+    `carry tier 1 soft hero: ${JSON.stringify({ before: round(before.total), held: round(held.total) })}`,
+  );
+  expect(before.total).toBeGreaterThan(0);
+  expect(held.total).toBeLessThan(0.01 * before.total);
+});
+
 test("REQ-MOT-03 tier 3 ignores a carry: there is no field to carry", async ({
   page,
 }) => {
@@ -583,7 +614,43 @@ test("REQ-MOT-02 ?carry=reform plays one re-form once a live tier is ready, on t
   await expect(view).toHaveAttribute("data-carry", "reform", {
     timeout: 90_000,
   });
+  // The attribute is the page's own; the light is the engine's. Read as it
+  // lands and once it is held dark.
+  const start = Date.now();
+  const { width, height } = await canvasSize(page);
+  const boxes = [];
+  for (const name of ["data-carry-title", "data-carry-picture"]) {
+    const stage = JSON.parse(
+      (await view.getAttribute(name)) ?? "null",
+    ) as Stage;
+    boxes.push(grown(boxOfStage(stage, width, height), BOX_MARGIN_PX));
+  }
+  const seconds = CARRY_REFORM_MS / 1000;
+  await waitUntil(
+    page,
+    start,
+    ((REFORM_LAND + REFORM_FADE_FROM) / 2) * seconds,
+  );
+  const landed = await lightOf(
+    page,
+    await capture(page, "tier1-query-landed"),
+    width,
+    boxes,
+  );
   await expect(view).toHaveAttribute("data-carry", "held", {
     timeout: CARRY_REFORM_MS + 5_000,
   });
+  await page.waitForTimeout(300);
+  const held = await lightOf(
+    page,
+    await capture(page, "tier1-query-held"),
+    width,
+    [],
+  );
+  console.log(
+    `carry tier 1 ?carry=reform: ${JSON.stringify({ landed: round(landed.union / landed.total), light: round(landed.total), held: round(held.total) })}`,
+  );
+  expect(landed.total).toBeGreaterThan(0);
+  expect(landed.union / landed.total).toBeGreaterThan(0.75);
+  expect(held.total).toBeLessThan(0.05 * landed.total);
 });

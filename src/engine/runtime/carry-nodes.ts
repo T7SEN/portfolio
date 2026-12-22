@@ -1,4 +1,6 @@
 import {
+  Fn,
+  If,
   abs,
   cos,
   float,
@@ -70,8 +72,9 @@ import {
   type CarryMoment,
 } from "./carry";
 
-// The carry in TSL (carry.ts holds every rule as plain numbers, tested in
-// Node). The compute node calls step() and edge() for its own particle only,
+// The carry in TSL. carry.ts holds the same rules as plain numbers, tested in
+// Node; nothing compares the two but the headed runs, so a rule changed here
+// changes there too. The compute node calls step() and edge() for its own particle only,
 // and the field's vertex stage calls look(): no storage buffer is added, no
 // other particle is read or written, and the targets are a read-only float
 // texture read with textureLoad, as the shape atlas is, so WebGL2 runs it
@@ -130,6 +133,9 @@ export function createCarryNodes(
   const pixel = uniform(0.01);
   const light = uniform(1);
   const fade = uniform(1);
+  // How much of its shape's outline a particle still has: a rim cell is
+  // white, and a shape that flies apart has no rim (carry.ts, frame).
+  const outline = uniform(1);
   const titleCount = uniform(0);
   const pictureCount = uniform(0);
   const titleLight = uniform(1);
@@ -230,6 +236,7 @@ export function createCarryNodes(
     pixel,
     light,
     fade,
+    outline,
     titleCount,
     pictureCount,
     titleLight,
@@ -371,62 +378,69 @@ export function createCarryNodes(
      * is multiplied by; y, the light of the point it lands on; z, how far it
      * has taken that light in place of its own; w, how far its flight bows
      * sideways, as a multiple of its speed turned a quarter. (1, 0, 0, 0)
-     * while no carry plays.
+     * while no carry plays, worked out inside a test of `on`, so a field
+     * with no carry pays for one comparison a vertex. carry.ts carryLook.
      */
     look(seed: Node<"vec3">, inDot: Node<"float">) {
-      const traits = traitsOf(seed);
-      // The re-form: a particle with a point flies at the moving light and
-      // takes its point's light as it lands; one with none fades as it
-      // drifts. Its bow grows and goes over the first part of its flight.
-      const classes = classesOf(traits.pick);
-      const reformSince = clock.sub(reformStartOf(traits.delay));
-      const landed = smoothstep(
-        0,
-        length.mul(REFORM_LIGHT_LAND),
-        reformSince,
-      ).mul(classes.any);
-      const drifting = smoothstep(
-        0,
-        length.mul(REFORM_DRIFT_FADE),
-        reformSince,
-      ).oneMinus();
-      const reformLight = mix(drifting, float(1), classes.any).mul(light);
-      const pointLight = mix(titleLight, pictureLight, classes.picture).mul(
-        fade,
-      );
-      const reformBow = classes.any
-        .mul(traits.arc)
-        .mul(REFORM_ARC)
-        .mul(bowOf(reformSince, length.mul(REFORM_ARC_SPAN)))
-        .div(float(REFORM_RATE).div(length));
-      // The gather: from the light it starts at to its own, lit as it
-      // starts, its flight bowing likewise.
-      const gatherSince = clock.sub(gatherStartOf(traits.delay, inDot));
-      const gatherLight = mix(
-        light,
-        float(1),
-        smoothstep(0, length.mul(GATHER_FADE_IN), gatherSince),
-      );
-      const gatherBow = traits.arc
-        .mul(GATHER_ARC)
-        .mul(bowOf(gatherSince, length.mul(GATHER_ARC_SPAN)))
-        .div(float(GATHER_RATE).div(length));
+      return Fn(() => {
+        const out = vec4(1, 0, 0, 0).toVar();
+        If(on.greaterThan(0.5), () => {
+          const traits = traitsOf(seed);
+          // The re-form: a particle with a point flies at the moving light and
+          // takes its point's light as it lands; one with none fades as it
+          // drifts. Its bow grows and goes over the first part of its flight.
+          const classes = classesOf(traits.pick);
+          const reformSince = clock.sub(reformStartOf(traits.delay));
+          const landed = smoothstep(
+            0,
+            length.mul(REFORM_LIGHT_LAND),
+            reformSince,
+          ).mul(classes.any);
+          const drifting = smoothstep(
+            0,
+            length.mul(REFORM_DRIFT_FADE),
+            reformSince,
+          ).oneMinus();
+          const reformLight = mix(drifting, float(1), classes.any).mul(light);
+          const pointLight = mix(titleLight, pictureLight, classes.picture).mul(
+            fade,
+          );
+          const reformBow = classes.any
+            .mul(traits.arc)
+            .mul(REFORM_ARC)
+            .mul(bowOf(reformSince, length.mul(REFORM_ARC_SPAN)))
+            .div(float(REFORM_RATE).div(length));
+          // The gather: from the light it starts at to its own, lit as it
+          // starts, its flight bowing likewise.
+          const gatherSince = clock.sub(gatherStartOf(traits.delay, inDot));
+          const gatherLight = mix(
+            light,
+            float(1),
+            smoothstep(0, length.mul(GATHER_FADE_IN), gatherSince),
+          );
+          const gatherBow = traits.arc
+            .mul(GATHER_ARC)
+            .mul(bowOf(gatherSince, length.mul(GATHER_ARC_SPAN)))
+            .div(float(GATHER_RATE).div(length));
 
-      // Held, and outside a carry, are the remainder: dark while held, the
-      // particle's own light with no carry. The hero dot's own particles
-      // are dimmed while a carry moves them (carry.ts DOT_CARRY_LIGHT).
-      const factor = light
-        .mul(isScatter)
-        .add(reformLight.mul(isReform))
-        .add(gatherLight.mul(isGather))
-        .mul(mix(float(1), float(DOT_CARRY_LIGHT), inDot))
-        .add(on.oneMinus());
-      return vec4(
-        factor,
-        pointLight.mul(isReform),
-        landed.mul(isReform),
-        reformBow.mul(isReform).add(gatherBow.mul(isGather)),
-      );
+          // Held is the remainder, dark. The hero dot's own particles are dimmed
+          // while a carry moves them (carry.ts DOT_CARRY_LIGHT).
+          const factor = light
+            .mul(isScatter)
+            .add(reformLight.mul(isReform))
+            .add(gatherLight.mul(isGather))
+            .mul(mix(float(1), float(DOT_CARRY_LIGHT), inDot));
+          out.assign(
+            vec4(
+              factor,
+              pointLight.mul(isReform),
+              landed.mul(isReform),
+              reformBow.mul(isReform).add(gatherBow.mul(isGather)),
+            ),
+          );
+        });
+        return out;
+      })();
     },
 
     /** The values of one moment of a carry (carry.ts carryMoment). */
@@ -436,6 +450,7 @@ export function createCarryNodes(
       length.value = lengthSeconds;
       light.value = moment.light;
       fade.value = moment.fade;
+      outline.value = moment.frame;
     },
 
     /** Ends the carry on the shaders' side: the field is the story's. */
@@ -446,6 +461,7 @@ export function createCarryNodes(
       seat.value = 0;
       light.value = 1;
       fade.value = 1;
+      outline.value = 1;
     },
 
     /**

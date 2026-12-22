@@ -220,7 +220,8 @@ export function createField(
   const dotness = isDot
     .mul(smoothstep(0, DOT_FADE, release).oneMinus())
     .mul(eggShown.oneMinus())
-    .mul(carry.shown.oneMinus());
+    // Held too: a scatter's end is dark, the dot's own sprites with it.
+    .mul(carry.on.oneMinus());
   const blooming = smoothstep(BLOOM_LIFTS, 1, release).oneMinus();
   const arrival = position.xy
     .sub(dotCentre)
@@ -238,14 +239,15 @@ export function createField(
   // they are worked out in the vertex stage and carried to the fragments.
   const traits = simulation.look(seed);
   // A raining particle is in the front layer and has no rim, and so is one
-  // that has landed in a re-form's title or picture.
+  // that has landed in a re-form's title or picture. A shape that a carry
+  // takes apart loses its rim with the burst.
   const landed = move.z.oneMinus();
   const back = traits.layer
     .oneMinus()
     .clamp(0, 1)
     .mul(rainLit.oneMinus())
     .mul(landed);
-  const rim = traits.rim.mul(rainLit.oneMinus()).mul(landed);
+  const rim = traits.rim.mul(rainLit.oneMinus()).mul(landed).mul(carry.outline);
 
   // An egg's falling piece keeps its light however fast it falls, and a
   // carried particle the carry's own light: its flights are the move.

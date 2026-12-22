@@ -9,7 +9,7 @@ import {
 } from "react";
 
 import { calmStore } from "@/lib/calm-store";
-import { CARRY_FADE_MS, carryStore } from "@/lib/carry";
+import { CARRY_FADE_MS, carryStore, isLiveCarry } from "@/lib/carry";
 import { isFieldRoute as isOnFieldRoute } from "@/lib/field-routes";
 import { storyBridge } from "@/lib/story-bridge";
 import { tierStore } from "@/lib/tier-store";
@@ -22,9 +22,13 @@ import { TierStill } from "./tier-still";
 // The wrapper's own opacity, faded by the Web Animations API so the fade
 // owns no class or inline style, and stops at once when cancelled. Where
 // the API is missing the wrapper shows and hides as before P6.5.
-function fadeWrapper(wrapper: HTMLElement, to: 0 | 1): Animation | null {
+function fadeWrapper(
+  wrapper: HTMLElement,
+  to: 0 | 1,
+  from: number = 1 - to,
+): Animation | null {
   if (typeof wrapper.animate !== "function") return null;
-  return wrapper.animate([{ opacity: 1 - to }, { opacity: to }], {
+  return wrapper.animate([{ opacity: from }, { opacity: to }], {
     duration: CARRY_FADE_MS,
     fill: to === 0 ? "forwards" : "none",
   });
@@ -66,6 +70,8 @@ export function EngineHost() {
   const sessionRef = useRef<EngineSession | null>(null);
   const pathRef = useRef(pathname);
   const fadeInRef = useRef<Animation | null>(null);
+  // How far a fade out had got when a move ended it.
+  const fadedToRef = useRef(0);
   // A still field has nothing to stir, and calm sends no active pointer.
   const canStir = isFieldRoute && !calm && tier !== 3;
 
@@ -93,21 +99,26 @@ export function EngineHost() {
   // Every move between routes, before the browser paints: leaving home
   // starts a carry or a fade, coming home sends the gather after one. The
   // wrapper is shown again faded in, so the canvas's last frame from before
-  // it hid never shows on its own.
+  // it hid never shows on its own. One still on the screen is not hidden
+  // first: a live carry goes on into its gather, and a still half faded out
+  // comes back from there.
   useLayoutEffect(() => {
     const previous = pathRef.current;
     pathRef.current = pathname;
     if (previous === pathname) return;
+    const { hold } = carryStore.getSnapshot();
     carryStore.move(previous, pathname);
     const wrapper = wrapperRef.current;
     if (
       wrapper !== null &&
       isOnFieldRoute(pathname) &&
       !isOnFieldRoute(previous) &&
+      !isLiveCarry(hold) &&
       wrapper.dataset.ready === "true"
     ) {
+      const from = hold === "fade" ? fadedToRef.current : 0;
       fadeInRef.current?.cancel();
-      fadeInRef.current = fadeWrapper(wrapper, 1);
+      fadeInRef.current = fadeWrapper(wrapper, 1, from);
     }
   }, [pathname]);
 
@@ -118,7 +129,11 @@ export function EngineHost() {
     const wrapper = wrapperRef.current;
     if (wrapper === null || held !== "fade") return;
     const fade = fadeWrapper(wrapper, 0);
-    return () => fade?.cancel();
+    return () => {
+      // This runs before the effect above on the way home.
+      fadedToRef.current = Number(getComputedStyle(wrapper).opacity) || 0;
+      fade?.cancel();
+    };
   }, [held, carry.id]);
 
   // The cursor or a finger stirs the field anywhere in the window

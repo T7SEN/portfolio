@@ -45,10 +45,10 @@ import {
   carryMoment,
   cleanCarry,
   packTargets,
-  pictureGrid,
   type CarryFrom,
   type CarryMoment,
   type CarryType,
+  fitPicture,
 } from "./carry";
 import { sampleTitle } from "./carry-title";
 import {
@@ -454,8 +454,9 @@ function startRuntime(
       bufferHeight,
     );
     // A carry hands the dot's light to the particles leaving it and takes
-    // it back as they gather, dims the frame's lattice with the field and
-    // turns a re-formed title's densest cells white (carry.ts carryMoment).
+    // it back as they gather, dims the frame's lattice with the field, takes
+    // a formed shape's white away with it, and turns a re-formed title's
+    // densest cells white (carry.ts carryMoment).
     halftone.setHero({
       x: dot.x,
       y: dot.y,
@@ -471,7 +472,7 @@ function startRuntime(
     halftone.setFrame({ ...frame, light: followed.frame * carryNow.frame });
     halftone.setFormed(
       Math.max(
-        followed.white + (1 - followed.white) * eggLook.held,
+        (followed.white + (1 - followed.white) * eggLook.held) * carryNow.frame,
         carryNow.white,
       ),
     );
@@ -721,15 +722,15 @@ function startRuntime(
   const placeTargets = (move: Extract<CarryMove, { type: "reform" }>) => {
     const { width, height } = cssSize();
     const title = sampleTitle(canvas.ownerDocument, move.title, width, height);
-    const picture =
+    const { points: picture, step: pictureStep } =
       move.picture === null
-        ? []
-        : pictureGrid(move.picture, width, height, PICTURE_STEP_PX);
+        ? { points: [], step: PICTURE_STEP_PX }
+        : fitPicture(move.picture, width, height, title.length / 2);
     simulation.carry.setTargets(
-      packTargets(title, picture, width, height),
+      packTargets(title, picture, width, height, { pictureStep }),
       carryLights(
         areaShare(title.length / 2, TITLE_STEP_PX, width, height),
-        areaShare(picture.length / 2, PICTURE_STEP_PX, width, height),
+        areaShare(picture.length / 2, pictureStep, width, height),
       ),
     );
   };
@@ -739,7 +740,11 @@ function startRuntime(
    * centre, the hero's dot while the dot shows and the middle of the screen
    * otherwise, from the story the page has sent by then. A scatter or a
    * re-form at its length is held; a gather at its length ends, and the
-   * story has the field again.
+   * story has the field again. The clock takes the frame's whole length,
+   * past the particles' own longest step, since the page times its side by
+   * the wall clock: on a slow device the light still reaches its end before
+   * the page puts the field away. Only the first step is capped, because
+   * that frame may have begun long before the move did.
    */
   const stepCarry = (seconds: number) => {
     if (carrying === null) return;
@@ -755,7 +760,9 @@ function startRuntime(
       );
       nodes.centre.value.set(point.x, point.y);
     }
-    carrying.clock += seconds;
+    carrying.clock += carrying.first
+      ? Math.min(seconds, MAX_STEP_SECONDS)
+      : seconds;
     const length = carryLength(carrying.type);
     carryNow = carryMoment(carrying.type, carrying.clock, carrying.from);
     if (carryNow.done && carrying.type === "gather") {
@@ -831,7 +838,8 @@ function startRuntime(
     simulation.setStrands(strandLifts(audio), phases);
   };
 
-  const step = (seconds: number) => {
+  // frameSeconds: the frame's own length, which seconds may be capped from.
+  const step = (seconds: number, frameSeconds = seconds) => {
     elapsedSeconds += seconds;
     followed.release = follow(
       followed.release,
@@ -891,7 +899,7 @@ function startRuntime(
     stepEgg(seconds);
     stepRipple(seconds);
     stepAudio(seconds);
-    stepCarry(seconds);
+    stepCarry(frameSeconds);
     // A still holds the dot at rest (REQ-A11Y-03).
     simulation.pulse.value = still
       ? 0
@@ -901,8 +909,10 @@ function startRuntime(
     simulation.elapsedSeconds.value = elapsedSeconds;
     // The flow clock runs only once the release this step simulates is
     // complete (story.ts, flowClockStep). It holds while an egg plays, so no
-    // line wraps a particle the egg has taken back to its start.
-    simulation.advanceFlow(egg === null ? seconds : 0, followed.release);
+    // line wraps a particle the egg has taken back to its start, and while a
+    // gather does, so none is pulled across the screen to its line's far end.
+    const holdsFlow = egg !== null || carrying?.type === "gather";
+    simulation.advanceFlow(holdsFlow ? 0 : seconds, followed.release);
     placeSky();
     void renderer.compute(simulation.update);
     steps += 1;
@@ -1020,6 +1030,13 @@ function startRuntime(
     return changed;
   };
 
+  /** The field glides from the calm frame to wherever the page is now. */
+  const leaveStill = () => {
+    if (still) aim(liveTargets(), false);
+    still = false;
+    stillKey = null;
+  };
+
   /**
    * Settles and draws a calm field once for what this task's commands owe
    * it. A field that something else settled in the meantime (a resize, a
@@ -1090,7 +1107,8 @@ function startRuntime(
 
       timer.update(time);
       if (seatPending) seat();
-      step(Math.min(Math.max(timer.getDelta(), 0), MAX_STEP_SECONDS));
+      const frameSeconds = Math.max(timer.getDelta(), 0);
+      step(Math.min(frameSeconds, MAX_STEP_SECONDS), frameSeconds);
       draw();
     } catch (error) {
       fail(error);
@@ -1189,12 +1207,8 @@ function startRuntime(
     run() {
       if (running || disposal !== null || loss.message !== null) return;
       running = true;
-      // Leaving a still: the field glides from the calm frame to wherever
-      // the page is now.
-      if (still) aim(liveTargets(), false);
-      still = false;
+      leaveStill();
       applyPointer();
-      stillKey = null;
       previousFrameTime = null;
       // The time spent paused is not simulated.
       timer.reset();
@@ -1378,22 +1392,29 @@ function startRuntime(
         }
         return;
       }
-      // Calm's still is the story's own and moves nothing (REQ-A11Y-03).
-      if (still) return;
+      // While calm is on the controller sends none (REQ-A11Y-03). A still
+      // left from calm that has since been turned off, on a page where the
+      // field is out of view, plays it as a paused field does, once it runs.
+      leaveStill();
       // A carry takes every particle: an egg or a ripple ends where it is.
       if (egg !== null) endEgg();
       endRipple();
       // A move starts from wherever the last one has the particles: one
-      // still under way hands on its light, its dot and its lattice; a held
-      // end hands on the dark. A gather with none under way starts from
-      // beyond the screen's edges, dark.
-      const underWay = carrying !== null && !carryNow.done;
+      // still under way hands on its light, its dot and its lattice; one
+      // that has not stepped yet, what it was to start from; a held end, the
+      // dark. A gather with none under way starts from beyond the screen's
+      // edges, dark.
+      const waiting = carrying?.first === true ? carrying : null;
+      const underWay =
+        waiting !== null ? !waiting.seat : carrying !== null && !carryNow.done;
       const from =
         carrying === null
           ? CARRY_REST
-          : underWay
-            ? carryFrom(carryNow)
-            : CARRY_DARK;
+          : waiting !== null
+            ? waiting.from
+            : underWay
+              ? carryFrom(carryNow)
+              : CARRY_DARK;
       if (clean.type === "reform") placeTargets(clean);
       const seat = clean.type === "gather" && !underWay;
       carrying = {

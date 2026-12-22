@@ -12,7 +12,9 @@ const MAX_LINE_HEIGHT = 1024;
  * TITLE_STEP_PX, as x, y pairs in the screen's CSS pixels. The page's own
  * fonts are the document's, so the letters match the title the page sets;
  * a font still loading draws in its fallback, as the page shows it then.
- * No canvas, or a line with no box, gives no points for it.
+ * No canvas, one the browser will not let be read (some privacy add-ons), or
+ * a line with no box gives no points: the particles drift instead, since a
+ * throw here would cost the visitor the whole tier for one move.
  */
 export function sampleTitle(
   doc: Document,
@@ -20,14 +22,22 @@ export function sampleTitle(
   cssWidth: number,
   cssHeight: number,
 ): number[] {
+  try {
+    return drawTitle(doc, title, cssWidth, cssHeight);
+  } catch {
+    return [];
+  }
+}
+
+function drawTitle(
+  doc: Document,
+  title: CarryTitle,
+  cssWidth: number,
+  cssHeight: number,
+): number[] {
   if (title.lines.length === 0) return [];
   const canvas = doc.createElement("canvas");
-  let context: CanvasRenderingContext2D | null = null;
-  try {
-    context = canvas.getContext("2d", { willReadFrequently: true });
-  } catch {
-    context = null;
-  }
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (context === null) return [];
 
   const points: number[] = [];

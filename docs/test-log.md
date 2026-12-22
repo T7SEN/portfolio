@@ -670,3 +670,23 @@ On T7SEN's word ("Find the cause first"), after the one rerun, on its e2e build.
 - Tier 1, three runs each, every run exit 0: at 1,280 px 94.3%, 94.7% and 95.7%; at 1,265 px 95.2%, 94.9% and 95.1%.
 - The cause is the page's width. The scroll rail (D-228) hides the native scrollbar on a fine pointer, so in this headed window the page grew by the bar's 15 px; 12 Nov's 94.98% to 95.2% and 21 Nov's 95.4% were read at 1,265 px. The menu (D-227), the other change between 21 and 22 Nov, is in the 1,265 px runs too, so it is ruled out. The line stays at 0.93, a point under the new spread (D-229).
 - Covers: REQ-SCR-01, REQ-SCR-05.
+
+## 2026-12-22 P6.5 Motion, the audit's fixes, the gate's headless part
+
+After the fixes in D-230, on T7SEN's word ("After the fixes run the all the tests and full gate"). Logs in the session's scratchpad (gate3), not kept.
+
+- First pass: pnpm typecheck exit 0; pnpm lint exit 0; class scan ok; pnpm test exit 0, 133 files, 2,870 passed; pnpm format:check exit 1 on docs/decisions.md and menu-dialog.tsx, both formatted with pnpm format, then ok, 482 files.
+- pnpm e2e --project=desktop --project=phone: exit 1, 559 passed, 26 skipped by design, 1 failed, 5.0 minutes. The failure: e2e/contact.spec.ts's REQ-PERF-03 REQ-A11Y-01 test at 320 px on /contact read the form 18 px higher the second time, with 0 layout shifts. The 18 px is the form's block rising into view (REQ-MOT-05), which the first reading had caught under load; alone the test passed three times out of three. It now waits until the block is at rest; the whole spec then ran twice over, 144 passed.
+- The whole gate again on the final build: pnpm build:e2e exit 0; pnpm budget exit 0, 13 routes, the largest first load 191.8 KB of 200, no secret name in 130 files; pnpm e2e exit 0, 613 passed, 26 skipped by design, 7.3 minutes, with the timed projects and the phone vitals: LCP 1,024 to 1,152 ms, CLS at most 0.028, the hero uncovered 10,955 ms after first contentful paint.
+- Covers: REQ-MOT-01 to REQ-MOT-08, REQ-NAV-01 to REQ-NAV-03, REQ-LOAD-01, REQ-SCR-02, REQ-SCR-03, REQ-A11Y-01 to REQ-A11Y-04, REQ-PERF-01, REQ-PERF-03, REQ-PERF-04, REQ-FORM-01, REQ-PRIV-01.
+
+## 2026-12-22 P6.5 Motion, the audit's fixes, the gate's headed part
+
+On the same final build, 22 Dec 2026 15:28 to 16:01, one part after another, with no game open (one open full screen earlier that day had covered the windows, which then ran at about a frame a second). Logs in the session's scratchpad (gate4), not kept.
+
+- pnpm e2e:gpu's config in three parts, all exit 0: (1) the carry and the contrast, 27 passed, 9.9 minutes; (2) the story and the making-of, 15 passed, 1 skipped by design, 7.9 minutes; (3) the home field, the loader, the content security policy and the probe, 13 passed, 2.5 minutes.
+- The re-form over a study page, the worst reading 4.72 to 1 on both tiers, over 282 readings on tier 1 and 318 on tier 2 (3.1 to 1 before the fix). The carry's frames on tiers 1 and 2: median 4.20 ms for the scatter, the gather and the re-form, the longest frame 33.3 ms. Every chapter's median 4.20 ms.
+- The study row's live shape rose 3.7 px with its frame's 4 on both tiers and came back to within 0.01 px. Run three times more on each tier after its last limit was set to 1 px: 6 passed, back to within 0.3 px.
+- The engine suite on the development page against the development server on 3001, through a throwaway config that only changes the address, deleted after, all exit 0: (1) the frame rates, the lifecycle and the stills, 17 passed, 8 skipped by design, 2.2 minutes; (2) the story and the passes, 18 passed, 5.4 minutes; (3) the eggs, the ripple and the carry, 31 passed, 4.8 minutes.
+- Hygiene: log, name, voice and tracked-file scans ok; marker-scan 3 markers, all [FILL]; trace-scan the constellation's name in src/content/sky.ts, as before.
+- Covers: REQ-MOT-01 to REQ-MOT-04, REQ-ENG-01, REQ-ENG-03 to REQ-ENG-09, REQ-TIER-01 to REQ-TIER-05, REQ-SCR-01, REQ-SCR-05, REQ-A11Y-03, REQ-A11Y-04, REQ-A11Y-06, REQ-PERF-06, REQ-SEC-01.

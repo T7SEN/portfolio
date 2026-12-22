@@ -66,10 +66,10 @@ Two more runs open a visible browser on the machine's own GPU and are not part o
 ```
 src/app/         routes, the root layout, fonts and the global styles; api/contact is the contact form's route handler, the site's one function
 src/app/(dev)/   pages that exist only on the development server
-src/components/  the bar, footer and links, the menu and the command palette, the sound, the home sections and their scroll story, the home page's loader, the study pages, the contact form, the analytics notice and the field's place behind the page
+src/components/  the bar, footer and links with their hover, the menu and the command palette, the sound, the home sections and their scroll story, the other pages' reveals and the study figures' count up, the site's own scrollbar, the home page's loader, the study pages, the contact form, the analytics notice and the field's place behind the page
 src/content/     every word on the site as typed objects, with the study outline
-src/engine/      the particle field: tier choice, one simulation for WebGPU and WebGL2, the contact chapter's sky, loaded after first content
-src/lib/         the stores and bridges between the page and the field: tier, calm mode, the loader's steps, the scroll story, the open overlay, the sound settings and the easter eggs; contact/ holds the rules the form and its route share and the route's server side, analytics/ the visitor's analytics choice and the code that loads analytics after first content; env.ts and security-headers.ts hold the server's environment and the headers every route sends
+src/engine/      the particle field: tier choice, one simulation for WebGPU and WebGL2, the field carried between pages, the contact chapter's sky, loaded after first content
+src/lib/         the stores and bridges between the page and the field: tier, calm mode, the loader's steps, the scroll story, a move's direction and the field's carry, the open overlay, the sound settings and the easter eggs; contact/ holds the rules the form and its route share and the route's server side, analytics/ the visitor's analytics choice and the code that loads analytics after first content; env.ts and security-headers.ts hold the server's environment and the headers every route sends
 src/tokens/      the colour tokens shared by the CSS and the engine
 public/brand/    the T7SEN marks
 public/sound/    the background sound's recordings, fetched only when it is turned on

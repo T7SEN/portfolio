@@ -690,3 +690,90 @@ On the same final build, 22 Dec 2026 15:28 to 16:01, one part after another, wit
 - The engine suite on the development page against the development server on 3001, through a throwaway config that only changes the address, deleted after, all exit 0: (1) the frame rates, the lifecycle and the stills, 17 passed, 8 skipped by design, 2.2 minutes; (2) the story and the passes, 18 passed, 5.4 minutes; (3) the eggs, the ripple and the carry, 31 passed, 4.8 minutes.
 - Hygiene: log, name, voice and tracked-file scans ok; marker-scan 3 markers, all [FILL]; trace-scan the constellation's name in src/content/sky.ts, as before.
 - Covers: REQ-MOT-01 to REQ-MOT-04, REQ-ENG-01, REQ-ENG-03 to REQ-ENG-09, REQ-TIER-01 to REQ-TIER-05, REQ-SCR-01, REQ-SCR-05, REQ-A11Y-03, REQ-A11Y-04, REQ-A11Y-06, REQ-PERF-06, REQ-SEC-01.
+
+## 2026-12-23 P7 Phones, accessibility and performance: an Android phone
+
+T7SEN's own phone (Mali-G78, Chrome 159, 411 by 829 px at 2.625, tier 2) on the end to end build over the home network, through a page that records the frames.
+
+- Frame rates, no touch, the build with D-236 and D-237: hero 58.4 fps, field 59.0, work 56.7, to the making-of 55.9, its five cards 57.7 to 59.8, about 57.7, to contact 51.4, contact's sky 58.6, the hero again 60.0. The canvas is back at its full ratio, 2, from the work chapter on. An earlier run the same day, before those two fixes, gave 55.8 to 60.0.
+- Load, same run: first contentful paint 228 ms, the field ready at 2,061 ms, the page uncovered at 4,657 ms, with one frame of 0.9 s behind the loader's cover. Layout shift 0.0003.
+- The making-of slide by hand: "clunky" at both ends on the first tries, "smooth" after D-236. In the last recorded run all nine swipes in ended on the end card's rest. Three of its 56 touches threw the page out of the slide; the cause was found in that run and fixed after it, and a browser test holds it. That last fix has not been measured again on the phone.
+- That run averaged 45.9 fps with the recorder on, against 56.6 in the first; the frame rate run after it did not show the drop, and its cause is not known.
+- Small labels: 12 px chosen over 11 (D-238).
+- Sound: the background plays clean, from the Opus recording; the page at 57.8 fps on average meanwhile.
+
+Covers: REQ-PERF-03, REQ-PERF-06, REQ-SCR-02, REQ-ENG-09, REQ-A11Y-06.
+
+## 2026-12-23 P7 Phones, accessibility and performance: a desktop at 240 and at 60 Hz
+
+T7SEN's own PC (GeForce RTX 4060 Ti, Windows, a Chromium browser), tier 1, the page at 1910 by 902 px, the end to end build on localhost, no touch. The browser draws at the faster screen's rate, so the 60 Hz run had both screens at 60 Hz.
+
+- At 240 Hz: 238.0 to 240.0 fps in every part after the load, no frame there over 12.6 ms.
+- At 60 Hz: 60.0 fps from the hero to the second making-of card, then 57.4 to 59.7 to the end; the median 16.7 ms in every part. No frame took two refreshes (33 ms). From the third card on, some 5% of all the run's frames took about 20.6 ms, and the slowest single second gave 54 fps; the cause is not known, and the 240 Hz run shows nothing like it.
+- First contentful paint 232 and 156 ms; the page uncovered at 5,594 and 4,990 ms; no layout shift to four places.
+- The 60 Hz run recorded ten unhandled "Failed to fetch" errors with no source. They did not come back in a visit with nothing blocked, with analytics blocked, with the page prefetches blocked, or in the same browser with an empty profile.
+
+Covers: REQ-PERF-03, REQ-PERF-06.
+
+## 2026-12-23 P7 Phones, accessibility and performance: the runs before the gate
+
+Only the parts touched, on the end to end build, while the phase was being built (D-231 to D-238). The full gate has its own entry.
+
+- e2e/access.spec.ts, new: 54 passed. The one fault it first showed, a study excerpt's corner under a visitor's own text spacing, was fixed.
+- e2e/press-vitals.spec.ts, new, the phone profile with the processor slowed four times: every press shown within 200 ms, the menu 144 ms at most and Calm mode 24 to 48 ms. Before the phase, turning Calm mode on took 160 to 224 ms with analytics running, the only press over the limit.
+- e2e/vitals.spec.ts, counting every shift from here on: 9 of 9, layout shift 0.010 at most.
+- The making-of slide after D-236: its spec 22 passed on both projects, the touch tests three times over 15 of 15. The swipe that starts on a card's picture failed by 248 px on the build before the fix.
+- The 12 px labels (D-238): no label newly wraps, is cut or leaves the screen at 320, 375, 768 and 1,280 px; pages at most 21 px taller. The loader's specs 84 passed after its patch was widened.
+- access, pages, studies and making-of on both projects: 257 passed, 10 skipped by design, 1 failed once: on / the footer's Privacy link did not change the page. It passed 6 of 6 alone; the cause was found the next day (D-239).
+- Playwright's WebKit and Firefox on the build of 17:35, before D-236 to D-238: 11 routes at 390 and 1,280 px, no errors, no sideways scroll, tier 2 live.
+- Covers: REQ-A11Y-01, REQ-A11Y-02, REQ-A11Y-06, REQ-PERF-02, REQ-PERF-03, REQ-SCR-02, REQ-ENG-09, REQ-TIER-02.
+
+## 2026-12-24 P7 Phones, accessibility and performance, gate run 1, the headless part
+
+On T7SEN's word ("Yes, run the gate"). The build of 24 Dec 2026, 06:43. A game and its editor were open on this PC throughout, seen afterwards in the machine's own record; they were not open for the runs of 23 Dec 2026.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (488 files), the class scan (407 files): exit 0. pnpm test: exit 0, 136 files, 2,950 passed. pnpm build:e2e and pnpm budget: exit 0.
+- pnpm e2e, the desktop and phone projects: exit 1, 622 passed, 35 skipped by design, 3 failed, 5.2 minutes. The timed projects: exit 0, 44 passed.
+- Failed on both projects: on / the footer's Privacy link did not change the page, as once on 23 Dec 2026. A fault of the site, not of the test: D-239. After the fix: 12 passed, the new tests among them, which had failed 6 of 6 on the build before it.
+- Failed on desktop: the menu's axe scan waited 5 s for the menu to come to rest, with the processor at 100%. Alone it passed 8 of 8; the wait now has the 15 s its neighbour has.
+- The phone vitals: exit 1, 9 passed, 2 failed. The menu's second opening took 208 ms and the background sound's switch 232 ms, over REQ-PERF-02's 200; the hero was uncovered 12,628 ms after first contentful paint, over the 12,300 line. On 23 Dec 2026 the menu took 144 ms at most and Calm 24 to 48; here Calm took 40 to 120.
+- Playwright's WebKit on the build with D-239, the making-of slide by touch events sent to the page: 32 swipes, sideways and up and down, each moved one card, at 390 by 844, 430 by 745, 810 by 1080 and 1080 by 810; no errors. At 390 by 664, an iPhone 13 with Safari's bars showing, the cards lie in the still grid (D-231).
+- The phone vitals again, the game still open [T7SEN, 24 Dec 2026: it stays open]: exit 1, 10 passed, 1 failed. The menu's second opening took 208 ms; the sound's switch 120 ms, and the hero was uncovered 12,070 ms after first contentful paint.
+- The same press test on this build and on the one before P7, in turn, three times each, the game open: the menu's second opening 176, 168 and 176 ms on this build, 216, 184 and 552 ms on the one before. Every other press on this build was within 200 ms.
+- Covers: REQ-NAV-01, REQ-NAV-06, REQ-PRIV-07, REQ-SCR-02, REQ-ENG-09, REQ-PERF-04, REQ-PERF-05.
+
+## 2026-12-24 P7 Phones, accessibility and performance, gate run 1, the headed part
+
+On the same build as the headless part, the game and its editor open, the windows covered at times; the runs used the headed suites' own settings with one browser switch more, so a covered window goes on drawing.
+
+- The carry and the contrast: 27 passed. The story and the making-of: 15 passed, 1 skipped by design. The home field, the loader, the policy and the probe: 11 passed, 2 failed. On the development page: 16 passed, 8 skipped by design, 1 failed; 18 passed; 31 passed.
+- All three failures are the same check, that a 10 s window holds the frames its own median promises: home at 1280 by 800 on tier 1 (1,566 frames of 2,262, 160 a second) and on tier 2 (1,061 of 1,462, 105 a second), and tier 2 forced on the development page (2,210 of 2,262).
+- The same home test in turn on this build and on the one before P7, the game open: 240 and 240 frames a second, then 77 and 185, on this build; 74 and 169, then 101 and 77, on the one before, tier 1 then tier 2 in each pair. Each build failed the check: this one in its second round, the one before in both.
+- Covers: REQ-MOT-02, REQ-MOT-03, REQ-A11Y-06, REQ-SCR-01, REQ-ENG-09, REQ-LOAD-01, REQ-SEC-02, REQ-ENG-07, REQ-NAV-05, REQ-FORM-05.
+
+## 2026-12-24 P7 Phones, accessibility and performance, the one rerun
+
+After the review and its fixes, on a new build, the game and its editor still open until the last lines.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (489 files), the class scan, pnpm test (136 files, 2,953 passed) and pnpm budget (largest first load 193.3 KB of 200): exit 0.
+- pnpm e2e, the desktop and phone projects: exit 1, 631 passed, 35 skipped by design, 2 failed. The timed projects: 44 passed. The phone vitals: exit 0, 11 passed: every press within 200 ms, the longest the menu's second opening at 192, and the hero uncovered 10,543 ms after first contentful paint.
+- Both failures were faults of the tests. The new logo test scrolled before the logo's own move had ended at the top of the page, which the site did as it should; it now takes its place until it holds, and it fails 2 of 2 with the logo's line of D-239 taken out. The sound test waited 5 s for the recording to load with the processor full; it now has the 15 s the overlays have. Four times each on both projects: 16 passed.
+- The press test alone, once, on this build before the rerun: failed, the menu's first opening 272 ms and its second 128, every other press at most 152. Across this day's four runs of the gate's own press test with the game open, three went over on one or two presses, never the same set, and the last was clean.
+- Headed: 27 passed; 15 passed, 1 skipped; 12 passed, 1 failed; 17 passed, 8 skipped; 17 passed, 1 failed; 30 passed, 1 failed.
+- Two of the three were the frame count check again: home on tier 1 (918 frames of 927) and the making-of's cards on tier 2 (1,605 of 2,262). With the game open the same checks failed again when repeated: home 1 of 6, on tier 2 this time, and the cards 3 of 3. With the game and its editor closed: home on tiers 1 and 2, 4 of 4, and the cards on tier 2, 3 of 3, every window 2,401 frames, 240 a second, the longest frame 4.5 ms where it was read.
+- The third was the ripple on tier 2: one ring 0.1157 darker after it, over a line of 0.1153 that the test takes from the field's own motion in each run. Repeated with the game open: 3 passed.
+- After the rerun only the two tests above changed; the site's code is the rerun's.
+- Not run: the iPhone, iPad and Mac, which wait for the day the site goes live.
+- Covers: REQ-PERF-01 to REQ-PERF-07, REQ-A11Y-01 to REQ-A11Y-06, REQ-NAV-01 to REQ-NAV-06, REQ-SCR-01 to REQ-SCR-04, REQ-ENG-05 to REQ-ENG-09, REQ-TIER-01 to REQ-TIER-05, REQ-MOT-01 to REQ-MOT-06, REQ-FORM-05, REQ-SND-01, REQ-LOAD-01, REQ-SEC-02.
+
+## 2026-12-24 P7 Phones, accessibility and performance, the audit
+
+After the rerun, an audit of every file P7 changed and of the docs, with the faults reproduced and then held by tests that failed first, apart from the menu's underline in forced colours and the rows' link names, whose tests came with the fix, and changes of wording (D-240). Only the parts touched were tested, with the whole project's static checks and unit tests. The game was closed.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (489 files), the class scan, pnpm test (136 files, 2,958 passed) and pnpm budget (largest first load 193.3 KB of 200): exit 0.
+- On the build before the site's fixes the new browser tests failed as they should: 8 failed, 6 passed.
+- After them, the access, pages, making-of, interface, studies and engine specs in both projects: 333 passed, 13 skipped by design. The timed projects: 44 passed. The phone vitals: 11 passed, the longest press 144 ms, the hero uncovered 10,063 ms after first contentful paint. Headed on the development page, the engine's life cycle and stills: 13 passed, 8 skipped by design.
+- The menu's preview card changed once more after those. On the final build the access, interface, effects, consent, pages and smoke specs: 330 passed, 10 skipped by design. The timed projects and the vitals were not run again on it.
+- The faults replayed in Chromium on the fixed build: a phone held to 33 ms frames came back to a ratio of 2 at 33 s after a slow spell from 24 to 27.5 s; the still under reduced motion, frames held the same, was drawn at 2; a mouse's click on Next and on Skip to About inside a flick's hold stayed where it went; back on a home page the browser had kept, the address followed four chapters.
+- Not run: the full gate again, and the iPhone, iPad and Mac, which wait for the day the site goes live. The keyboard was a stand-in for the visual viewport, not a phone's.
+- Covers: REQ-PERF-02, REQ-PERF-03, REQ-PERF-04, REQ-PERF-06, REQ-SCR-02, REQ-A11Y-01 to REQ-A11Y-03, REQ-NAV-01, REQ-NAV-03, REQ-NAV-04, REQ-NAV-06, REQ-ENG-07, REQ-TIER-01, REQ-PRIV-07.

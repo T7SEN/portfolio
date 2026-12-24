@@ -1198,7 +1198,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 
 - REQ-CNT-08, REQ-CNT-10, REQ-CNT-11. A departure from the brief, which led with the role "Creative / WebGPU frontend developer" and the eyebrow "WebGPU developer". T7SEN on 16 Nov 2026: "I am not a WebGPU developer only. I am a fullstack developer with a CyberSecurity, WebGPU, ThreeJS interest." The same day he chose the words Software Architect for the role, with cybersecurity, WebGPU and three.js as his interests.
 - The copy he chose. The hero's eyebrow: "Software Architect" (it was "WebGPU developer"). The contact chapter's hiring line: "Hiring a software architect? Send a message the same way." (D-171 had "Hiring for a creative or WebGPU frontend role? Send a message the same way."). On /about the first paragraph opens "I'm T7SEN, a software architect who also streams competitive games." (it was "a software developer"), and the second reads "I build for the web the same way, with a pull towards security, WebGPU and three.js." (it was "I build for the web the same way.").
-- Unchanged: the field as the site's signature, the hero's headline and sub-line, the two headline services and the Also line. At P8 the job title in the structured data and the /about page's title take the same role.
+- Unchanged: the field as the site's signature, the hero's headline and sub-line, the two headline services and the Also line. At P8 the job title in the structured data and the /about page's title take the same role. Changed by D-241 on 24 Dec 2026: the structured data has it, while /about's title keeps the previews' form, "About, t7sen.com", with the role in its description.
 - Built in the site's copy the same day: src/content/hero.ts (the eyebrow), services.ts (the hiring line), about.ts (both paragraphs). With it, the command palette's search words for /about gain "architect" beside "developer" (palette-commands.ts), so the new role finds the page as the old one did.
 - Checked on the development server: the eyebrow stays one line on its plate at 320, 375 and 1280 px, 178 px wide where it was 158, with nothing clipped, and the dot and the headline in the same place to the pixel at all three (REQ-PERF-03); the hiring line and both /about paragraphs read whole at 375 px.
 - Tests: src/content/content.test.ts (the eyebrow on every tier, the hiring line, the about paragraphs), src/components/site/site.test.tsx (the eyebrow's Label sample), src/components/interface/palette-commands.test.ts ("architect" and "developer" both find About).
@@ -1794,3 +1794,44 @@ T7SEN's picks 51 to 57 of 21 Nov 2026, from the mockups shown that day (kept in 
 - A1, A15, REQ-PRIV-07. The making-of study said phones are not measured, though one was on 23 Dec 2026; it now says one has been, and gives the rest of the rule that keeps tier 1 (D-234). The privacy page's date is 24 December 2026, since its words for the search changed. The home rows' links are named by a label, as the study table's are, with no stray space.
 - The slide's teardown cancels its frame last, so none runs after it. Tests: adaptive.test.ts, runtime/index.test.ts, controller.test.ts (the screen check's warm-up, which no test had proved), pass-viewer.test.tsx, section-address-session.test.ts; e2e/pages.spec.ts now goes through a study's row in the menu, and e2e/access.spec.ts looks for Calm on a phone held sideways, the palette under a keyboard, the menu with large text, and the fonts' arrival at 390 and 395 px too.
 - Known and left: a phone turned, or a window resized, inside the slide can end on another card, as before P7. With a visitor's own text spacing or larger text, Send still moves when the check is blocked, up to 58 px with the spacing at 375 px and 250 px with text at twice its size. The blocked check's words go once an empty form is sent and come back with the next Send. In the making-of's diagram one word passes its box by up to 13 px with that spacing. At 320 px with text at twice its size the home page is 45 px wider than the screen.
+
+### D-241 Titles, descriptions and addresses (P8)
+
+- REQ-SEO-01. Titles take the previews' form, "Work, t7sen.com", in place of "Work | T7SEN" [T7SEN, 11 Nov 2026, the previews win]. A study is "Coup Online study, t7sen.com"; the making-of, already about this site, is "Making-of, t7sen.com"; home is whole, "T7SEN, Software Architect".
+- The words are in src/content/seo.ts, apart from the page names the interface uses. Each description is true on every device: none says the visitor's own device draws the field (A14).
+- One helper, src/lib/page-metadata.ts, builds the title, the description, the canonical address, the Open Graph and the Twitter fields for every page, since a page's Open Graph replaces its parent's whole. The home address has no slash at its end, the form Next.js gives it, in the canonical link and the sitemap alike.
+- The Open Graph locale is en_GB, since the format wants a language and a territory.
+- REQ-SEO-03. The sitemap lists the 11 public pages by address only: no date, frequency or priority, since none is on record. A test holds it to the page files in src/app. robots.txt allows everything and names the sitemap.
+
+### D-242 Structured data (P8)
+
+- REQ-SEO-04, REQ-SEO-05. A Person named T7SEN in every page's head, and a CreativeWork on each study page. No picture and no date: neither is on record. A link still holding a marker is left out, so the stream joins the list once its address is filled in.
+- The study's block is the last child of the page's one ViewTransition, which each page must stay. The test that every word shows with scripts off now passes over script elements, which are never drawn.
+
+### D-243 The share cards (P8)
+
+- REQ-SEO-02. One card of 1200 by 630 for each of the 11 pages, in the preview's layout, all built once at build time. The words are the pages' own (src/content/share-cards.ts). A page named in seo.ts with no card does not compile, and tests fail for a page folder with no entry there or no card file. The home card uses the tier 3 headline, since a card cannot know the viewer's device.
+- Fonts: Unbounded Bold as a TTF from Google Fonts with its licence, in assets/fonts [T7SEN, 24 Dec 2026], and Geist's own TTF files from its package. next/og reads no woff2.
+- Titles have one size rule: 80 px for 11 characters or fewer with no word over 9 letters, otherwise 56 px. The ground is solid behind the text, so contrast never depends on the picture.
+- The five studies share one image file, which can export only one alt text. generateImageMetadata would give each its own, but it replaces the file's generateStaticParams with one that does not know the slug, read in Next.js 16.4.5's source, so no card would be built ahead. Each study page names its card with its own alt text instead. Left as it is: that address carries no version hash, so a changed study card may be shown from a cache for a while.
+
+### D-244 The cards' pictures, in depth (P8)
+
+- REQ-SEO-02. Each picture starts as a real tier 1 frame of the field, taken headed from the development page (e2e/gpu/share-frames.spec.ts, only with CAPTURE_SHARE=1), with no new engine command. The two short studies have no shape, so none is made up: they show the flow lines. The strands of /about are taken with fixed sound levels, and the sky of /contact at a fixed moment, when Orion stands whole.
+- "Make it so all the share cards have some kind 3d effect or whatever" [T7SEN, 24 Dec 2026]. The frame's own dots are read, each with its size and colour, and drawn again as lit beads in space (e2e/gpu/frame-depth.ts). A shape becomes a solid, the render passes and the playing cards stand at their own depths, the lines become ribbons, the bloom a dome and the hero's dot a ball. The site's own field is unchanged.
+- Not chosen: raising each dot by its brightness on a tilted plane, which made the shapes hard to read.
+- The pictures are 155 to 326 KB and the cards 130 to 274 KB, 1 KB being 1,024 bytes.
+
+### D-245 The v1 archive (P8)
+
+- REQ-CNT-09. /v1 is a short before and after, then five pages of v1 as pictures at 1280 and 375 px: home, about, uses, achievements and contact. The dashboard and the guestbook are not shown, since the services behind them are gone. Facts only; nothing says why v1 was replaced.
+- Left out of every picture, and said under it: v1's drawing of T7SEN, since this site is faceless (REQ-SEO-05), and one claim with no evidence (A15) [T7SEN, 24 Dec 2026]. The rest of v1's own words stay, the city on its about page included [T7SEN, 24 Dec 2026: "Leave v1 as is"].
+- Not in the pictures either: v1's small parts fed by outside services, the Discord status, the visitor count and the latest commit, which draw nothing without their keys. The page does not say so.
+- The pictures come from a copy of v1 built outside the repo. v1's repository was not touched, and /v1 links to none.
+- The two JavaScript figures, 631 and 194 KB, are one measurement of both builds (docs/results/2026-12-24-v1-first-load.md), written once in src/content/v1.ts.
+
+### D-246 The home-screen icon (P8)
+
+- src/app/apple-icon.png: the purple mark, as the favicon has it, on the site's own background, 180 by 180 [T7SEN, 24 Dec 2026: "Add the icon now"]. It is a plain square with no transparency, since iOS rounds the corners itself.
+- The favicon stays an SVG. How an iPhone shows the icon is checked at P9, with the other Apple device tests.
+- Test: e2e/seo.spec.ts.

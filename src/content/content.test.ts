@@ -762,9 +762,10 @@ describe("pages", () => {
       "Study",
     ]);
     expect(pages.work.table.v1.link.href).toBe("/v1");
-    // /v1 is a marker until P8, so the row claims no screenshots yet (A1).
+    // The row says what /v1 opens with, screenshots included: they are in
+    // public/v1, checked in v1.test.ts (A1).
     expect(pages.work.table.v1.what).toBe(pages.v1.intro);
-    expect(pages.work.table.v1.what).not.toMatch(/screenshot/i);
+    expect(pages.work.table.v1.what).toMatch(/screenshots/);
     expect(pages.work.closing).toEqual({
       text: "Want something like this built?",
       action: { label: "Send a message", href: "/contact" },

@@ -7,11 +7,14 @@ import { CopyAddress } from "@/components/pages/copy-address";
 import { DotFloor, PageTitle } from "@/components/pages";
 import { Container, Panel } from "@/components/site";
 import { pages } from "@/content/pages";
+import { seo } from "@/content/seo";
 import { PAGE_MOVES } from "@/lib/nav-direction";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: pages.contact.title,
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/contact",
+  ...seo["/contact"],
+});
 
 // The address is shown with a Copy button [T7SEN, 11 Nov 2026]. The message
 // form takes the end column, in a panel with its own fill, so the dots

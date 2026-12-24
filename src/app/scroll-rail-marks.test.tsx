@@ -107,7 +107,7 @@ describe("the scroll rail's marks on the pages", () => {
     }
   });
 
-  it("REQ-MOT-08 /about and /privacy mark their parts by their headings; pages with no parts mark none", () => {
+  it("REQ-MOT-08 /about, /privacy and /v1 mark their parts by their headings; pages with no parts mark none", () => {
     const about = partsOf(render(<AboutPage />));
     expect(about.map((part) => part.id)).toEqual([
       "offers",
@@ -123,11 +123,15 @@ describe("the scroll rail's marks on the pages", () => {
       "common-questions",
       "questions",
     ]);
-    for (const part of [...about, ...privacy]) {
+    const archive = partsOf(render(<V1Page />));
+    expect(archive.map((part) => part.id)).toEqual([
+      "before-and-after",
+      "gallery",
+    ]);
+    for (const part of [...about, ...privacy, ...archive]) {
       expect(part.name).toBe(part.heading);
     }
     expect(partsOf(render(<WorkPage />))).toEqual([]);
     expect(partsOf(render(<ContactPage />))).toEqual([]);
-    expect(partsOf(render(<V1Page />))).toEqual([]);
   });
 });

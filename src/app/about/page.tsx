@@ -12,12 +12,15 @@ import { Container, PillLink, TextLink } from "@/components/site";
 import { AboutWaveform } from "@/components/sound/about-waveform";
 import { about } from "@/content/about";
 import { pages } from "@/content/pages";
+import { seo } from "@/content/seo";
 import { services } from "@/content/services";
 import { PAGE_MOVES } from "@/lib/nav-direction";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: pages.about.title,
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/about",
+  ...seo["/about"],
+});
 
 // The CV is on request only: it carries the real name, so no file or download
 // link ever ships (REQ-CNT-08).

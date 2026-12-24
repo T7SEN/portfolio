@@ -777,3 +777,33 @@ After the rerun, an audit of every file P7 changed and of the docs, with the fau
 - The faults replayed in Chromium on the fixed build: a phone held to 33 ms frames came back to a ratio of 2 at 33 s after a slow spell from 24 to 27.5 s; the still under reduced motion, frames held the same, was drawn at 2; a mouse's click on Next and on Skip to About inside a flick's hold stayed where it went; back on a home page the browser had kept, the address followed four chapters.
 - Not run: the full gate again, and the iPhone, iPad and Mac, which wait for the day the site goes live. The keyboard was a stand-in for the visual viewport, not a phone's.
 - Covers: REQ-PERF-02, REQ-PERF-03, REQ-PERF-04, REQ-PERF-06, REQ-SCR-02, REQ-A11Y-01 to REQ-A11Y-03, REQ-NAV-01, REQ-NAV-03, REQ-NAV-04, REQ-NAV-06, REQ-ENG-07, REQ-TIER-01, REQ-PRIV-07.
+
+## 2026-12-24 P8 SEO, share cards and /v1, gate run 1
+
+On T7SEN's word, once the share cards and /v1 were agreed. Production build bhmiCOzUtRtJABGX3ezWp, no game open.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (519 files), the class scan (434 files), pnpm build:e2e and pnpm budget (largest first load 193.9 KB of 200, 13 routes): exit 0. Unit tests: 143 files, 3,043 passed, then the timed one alone, 1 passed.
+- Browser tests, desktop and phone: 723 passed, 35 skipped by design. Timed: 44 passed. Phone vitals: 11 passed, the longest press 136 ms.
+- Headed on the production build: 22 passed; 33 passed, 1 skipped. Headed on the development page: 17 passed; 12 passed, 19 skipped by design (the captures); 37 passed.
+- No step failed. Home ran at 240 frames a second on tiers 1 and 2 at 1280 by 800, and on tier 1 at 1920 by 1080.
+- Covers: REQ-SEO-01 to REQ-SEO-05, REQ-CNT-09, and the requirements of P7's gate again.
+
+## 2026-12-24 P8 SEO, share cards and /v1, the one rerun
+
+One review came between: nothing that had to be fixed, four things that should be and ten notes. Three of the four were fixed: the font's licence in the readme, the Open Graph locale, and a page that could be added with no card. The fourth, that /v1 does not say its pictures lack v1's parts fed by outside services, stays as it is (D-245). Of the notes, the making-of card's line stays as agreed and the rest were fixed, most of them tests that could not fail.
+
+- The capture of the share pictures, run again into a folder of its own with a new check on the picture drawn in depth: 10 passed, 1 failed. In v1's picture one pixel of a thin line reaches the edge; the letters are whole, from 182 to 640 px of 690. The check now allows about ten such pixels. The same picture moved 40 px towards the end shows 57, so a cut word still fails. After that, that picture and home's: 2 passed.
+- On a new build, iC824e6mfVunmEgtWI6qA, every step again, exit 0: the static checks, the build and the budget (193.9 KB); unit tests 143 files, 3,044 passed, and the timed one; browser tests 723 passed, 35 skipped by design; timed 44; phone vitals 11, the longest press 136 ms; headed 22, then 33 with 1 skipped; on the development page 17, then 12 with 19 skipped by design, then 37.
+- Nothing was repeated. After it one test's search pattern was written another way, with the same meaning, and that test passed again. The packages were then installed again from the unchanged lockfile, after a check in a copy of the repo had moved their links; typecheck, lint, the unit tests and the build passed once more after that.
+- The first-load figures /v1 shows were measured again on this build: 193.9 KB over 13 scripts, as before.
+- Not run: how the cards look inside any social app, which needs the site live, and the iPhone, iPad and Mac.
+- Covers: as gate run 1.
+
+## 2026-12-24 P8 SEO, share cards and /v1, the home-screen icon
+
+Added after the rerun (D-246). Only what it touches was tested, on a new build.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (519 files), pnpm build:e2e and pnpm budget (largest first load 193.9 KB of 200): exit 0.
+- The seo, smoke, security and pages specs, desktop and phone: 272 passed, the icon's own test among them.
+- Not run: the full gate again, and the icon on an iPhone, which waits for P9.
+- Covers: REQ-SEO-05, REQ-PERF-04, REQ-SEC-02.

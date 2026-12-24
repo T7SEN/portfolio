@@ -11,14 +11,11 @@ import {
   WorkSection,
 } from "@/components/home";
 import { StoryDriver } from "@/components/story";
-import { pages } from "@/content/pages";
+import { seo } from "@/content/seo";
 import { PAGE_MOVES } from "@/lib/nav-direction";
+import { pageMetadata } from "@/lib/page-metadata";
 
-// The layout's title template does not apply to a page in its own segment,
-// so the home title is set in full here.
-export const metadata: Metadata = {
-  title: { absolute: pages.home.title },
-};
+export const metadata: Metadata = pageMetadata({ path: "/", ...seo["/"] });
 
 // Static HTML: the six chapters of the scroll story in order (REQ-SCR-01),
 // the services inside the contact chapter (REQ-CNT-11). The story driver and

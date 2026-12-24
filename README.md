@@ -69,12 +69,14 @@ src/app/(dev)/   pages that exist only on the development server
 src/components/  the bar, footer and links with their hover, the menu and the command palette, the sound, the home sections and their scroll story, the other pages' reveals and the study figures' count up, the site's own scrollbar, the home page's loader, the study pages, the contact form, the analytics notice and the field's place behind the page
 src/content/     every word on the site as typed objects, with the study outline
 src/engine/      the particle field: tier choice, one simulation for WebGPU and WebGL2, the field carried between pages, the contact chapter's sky, loaded after first content
-src/lib/         the stores and bridges between the page and the field: tier, calm mode, the loader's steps, the scroll story, a move's direction and the field's carry, the open overlay, the sound settings and the easter eggs; contact/ holds the rules the form and its route share and the route's server side, analytics/ the visitor's analytics choice and the code that loads analytics after first content; env.ts and security-headers.ts hold the server's environment and the headers every route sends
+src/lib/         every page's metadata, structured data and share card; the stores and bridges between the page and the field: tier, calm mode, the loader's steps, the scroll story, a move's direction and the field's carry, the open overlay, the sound settings and the easter eggs; contact/ holds the rules the form and its route share and the route's server side, analytics/ the visitor's analytics choice and the code that loads analytics after first content; env.ts and security-headers.ts hold the server's environment and the headers every route sends
 src/tokens/      the colour tokens shared by the CSS and the engine
 public/brand/    the T7SEN marks
 public/sound/    the background sound's recordings, fetched only when it is turned on
 public/still/    the still frames shown where the field cannot run
 public/work/     the study pages' screenshots
+public/v1/       the pictures of the first version of the site
+assets/          the share cards' font, with its licence, and their pictures, read when the site is built
 scripts/         budget, environment, format, class and colour token checks, the build the browser tests run against, and the script that writes the star catalogue
 e2e/             browser tests at 1280 and 375 px, with an accessibility scan; gpu/ and headed/ hold the runs on a real GPU
 docs/            decisions, the test log and dated results
@@ -84,4 +86,4 @@ docs/            decisions, the test log and dated results
 
 ## Licence
 
-There is no licence. The code is public to read; all rights are reserved, except in `src/engine/sky/catalogue.ts`: an extract of the HYG database v4.4, shared under CC BY-SA 4.0 as its licence asks, with constellation lines from ConstellationLines.dat by Marc van der Sluys under CC BY 4.0, as the file's header says.
+There is no licence. The code is public to read; all rights are reserved, except in two files. `assets/fonts/Unbounded-Bold.ttf` is the Unbounded typeface under the SIL Open Font License 1.1, in `assets/fonts/Unbounded-OFL.txt`. `src/engine/sky/catalogue.ts` is an extract of the HYG database v4.4, shared under CC BY-SA 4.0 as its licence asks, with constellation lines from ConstellationLines.dat by Marc van der Sluys under CC BY 4.0, as the file's header says.

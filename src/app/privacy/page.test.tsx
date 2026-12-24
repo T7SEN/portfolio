@@ -23,7 +23,7 @@ describe("the privacy page", () => {
     const host = page();
     const headings = host.querySelectorAll("h1");
 
-    expect(metadata.title).toBe("Privacy");
+    expect(metadata.title).toEqual({ absolute: "Privacy, t7sen.com" });
     expect(headings).toHaveLength(1);
     expect(headings[0]?.textContent).toBe(pages.privacy.heading);
     expect(host.textContent).toContain(pages.privacy.intro);

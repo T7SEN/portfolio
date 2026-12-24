@@ -6,8 +6,12 @@ import { ViewTransition } from "react";
 // island, the list of parts (REQ-PERF-04).
 import { FullStudy } from "@/components/study/full-study";
 import { ShortStudy } from "@/components/study/short-study";
-import { getStudy, studySlugs } from "@/content";
+import { getStudy, studyHref, studySlugs } from "@/content";
+import { studySeo } from "@/content/seo";
+import { shareCards } from "@/content/share-cards";
 import { PAGE_MOVES } from "@/lib/nav-direction";
+import { pageMetadata } from "@/lib/page-metadata";
+import { JsonLd, studyData } from "@/lib/structured-data";
 
 // Every study is built at build time; any other slug is a 404.
 export const dynamicParams = false;
@@ -23,7 +27,12 @@ export async function generateMetadata({
   const study = getStudy(slug);
   if (!study) notFound();
 
-  return { title: study.title };
+  const path = studyHref(study.slug);
+  return pageMetadata({
+    path,
+    ...studySeo(study),
+    cardAlt: shareCards[path].alt,
+  });
 }
 
 export default async function StudyPage({ params }: PageProps<"/work/[slug]">) {
@@ -38,6 +47,9 @@ export default async function StudyPage({ params }: PageProps<"/work/[slug]">) {
       ) : (
         <ShortStudy study={study} />
       )}
+      {/* Last, and inside: the page stays one ViewTransition. A data block
+          is never drawn, so no move animates it. */}
+      <JsonLd data={studyData(study)} />
     </ViewTransition>
   );
 }

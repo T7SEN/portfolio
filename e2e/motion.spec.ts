@@ -275,7 +275,7 @@ test.describe("with the analytics card answered", () => {
           // Put away by its own markup: a copy for another width, the form's
           // fields, which need scripts, the hidden attribute.
           const hiddenOnPurpose = (element: Element) => {
-            if (element.tagName === "STYLE") return true;
+            if (["STYLE", "SCRIPT"].includes(element.tagName)) return true;
             for (
               let at: Element | null = element;
               at !== null;

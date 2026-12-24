@@ -5,11 +5,14 @@ import { ClosingPanel, PageTitle } from "@/components/pages";
 import { Container } from "@/components/site";
 import { StudyTable } from "@/components/study/study-table";
 import { pages } from "@/content/pages";
+import { seo } from "@/content/seo";
 import { PAGE_MOVES } from "@/lib/nav-direction";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: pages.work.title,
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/work",
+  ...seo["/work"],
+});
 
 const HEADING_ID = "page-heading";
 

@@ -18,6 +18,9 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SkipLink } from "@/components/site/skip-link";
 import { InterfaceTicks } from "@/components/sound/interface-ticks";
+import { site } from "@/content/site";
+import { pageTitle, SITE_URL } from "@/lib/page-metadata";
+import { JsonLd, personData } from "@/lib/structured-data";
 import { colors } from "@/tokens/colors";
 
 import { fontVariables } from "./fonts";
@@ -30,7 +33,10 @@ const LOCALE = { lang: "en", dir: "ltr" } as const satisfies {
 };
 
 export const metadata: Metadata = {
-  title: { default: "T7SEN", template: "%s | T7SEN" },
+  metadataBase: new URL(SITE_URL),
+  // Every page sets its whole title (pageMetadata). The template names the
+  // ones with no address of their own, such as Page not found.
+  title: { default: site.name, template: pageTitle("%s") },
   // The tier 3 line: true for every visitor, whatever their device draws.
   description: "Real-time worlds, built for your GPU.",
 };
@@ -55,6 +61,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             decides whether the home page's loader shows on this load. */}
         <script dangerouslySetInnerHTML={{ __html: LOADER_SCRIPT }} />
         <noscript dangerouslySetInnerHTML={{ __html: LOADER_NOSCRIPT }} />
+        {/* Who the site belongs to, for search engines (REQ-SEO-04). */}
+        <JsonLd data={personData()} />
       </head>
       <body className="flex min-h-dvh flex-col bg-void font-sans text-body text-text antialiased">
         {/* First in body, so the browser never paints the hero before it,

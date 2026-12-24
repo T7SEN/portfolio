@@ -2,9 +2,9 @@ import { about } from "./about";
 import { heroCopy, STATIC_TIER } from "./hero";
 import { studyHref } from "./index";
 import { site } from "./site";
-import type { Href, Link, Marker, MonoLabel, Text } from "./types";
+import type { Href, Link, MonoLabel, Text } from "./types";
 
-/** Every route's name (its metadata title) and the first paragraph under its heading. */
+/** Every route's name and the first paragraph under its heading; seo.ts has the title a browser shows. */
 export type PageCopy = { title: Text; intro: Text };
 
 /** A page with a mono label over its h1, whose h1 may differ from its title. */
@@ -78,7 +78,8 @@ export type Pages = {
     };
     hiring: Panel;
   };
-  v1: PageCopy & { archive: Marker };
+  /** The page's before and after and its pictures are in v1.ts. */
+  v1: PageCopy;
   /** The page's sections are in privacy.ts. */
   privacy: RouteCopy;
 };
@@ -124,9 +125,10 @@ export type StudyPageCopy = {
 
 const message = { label: "Send a message", href: "/contact" } as const;
 
-// /v1 holds its marker until P8 builds the archive, so the /work table's v1
-// row says only what the page itself says today.
-const v1Intro = "The first version of t7sen.com, kept as an archive.";
+// The /work table's v1 row says what /v1 itself opens with, so the two never
+// drift apart.
+const v1Intro =
+  "The first version of t7sen.com, kept as an archive of screenshots.";
 
 export const pages = {
   home: {
@@ -224,7 +226,6 @@ export const pages = {
   v1: {
     title: "v1 archive",
     intro: v1Intro,
-    archive: "[FILL: v1 screenshots and a short before and after, built at P8]",
   },
   privacy: {
     title: "Privacy",

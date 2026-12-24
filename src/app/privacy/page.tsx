@@ -6,11 +6,14 @@ import { PrivacyContents } from "@/components/pages/privacy-contents";
 import { Container, Label, Panel, RULE, TextLink, cx } from "@/components/site";
 import { pages } from "@/content/pages";
 import { privacy, type PrivacyPartId } from "@/content/privacy";
+import { seo } from "@/content/seo";
 import { PAGE_MOVES } from "@/lib/nav-direction";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
-  title: pages.privacy.title,
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/privacy",
+  ...seo["/privacy"],
+});
 
 // The bar is 68 px tall below 1024 px and 100 px from it: a part reached
 // from the contents lands below it.

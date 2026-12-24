@@ -25,11 +25,14 @@ export function menuButton(page: Page): Locator {
     .getByRole("button", { name: site.controls.menu, exact: true });
 }
 
-/** The bar's palette button: the Ctrl K pill, or the magnifier below 640 px. */
+/**
+ * The bar's palette button: the Ctrl K pill with a mouse or trackpad and at
+ * least 640 px, the magnifier everywhere else, where its name has no keys.
+ */
 export function paletteButton(page: Page): Locator {
   return page
     .getByRole("banner")
-    .getByRole("button", { name: /^Open the command palette, / });
+    .getByRole("button", { name: /^Open the command palette/ });
 }
 
 /**
@@ -177,7 +180,10 @@ export async function openMenu(page: Page): Promise<Locator> {
   await expect(dialog).toHaveCSS("opacity", "1");
   // From D-227 the menu opens as a halftone and its parts come in behind
   // it; a scan or a press waits until every part is at rest.
-  await expect(dialog).toHaveAttribute("data-settled", "true");
+  // Its steps stretch with many browsers sharing the machine, as above.
+  await expect(dialog).toHaveAttribute("data-settled", "true", {
+    timeout: DIALOG_CODE_MS,
+  });
   return dialog;
 }
 

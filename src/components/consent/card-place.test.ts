@@ -6,9 +6,11 @@ import {
   GIVE_WAY_ATTRIBUTE,
   KEEP_CLEAR,
   KEEP_CLEAR_OF_SEND,
+  KEEP_CLEAR_OF_SLIDE,
   liesOver,
   placeCard,
 } from "./card-place";
+import { SLIDE_MOVED } from "../home/pass-slide";
 
 function box(top: number, bottom: number, left: number, right: number) {
   return { top, bottom, left, right } as DOMRect;
@@ -101,7 +103,9 @@ describe("placeCard", () => {
     const stop = placeCard(card);
     expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
     expect(html.hasAttribute(CARD_SHOWN_ATTRIBUTE)).toBe(false);
-    expect(html.style.getPropertyValue(CARD_ROOM_PROPERTY)).toBe("");
+    // The footer keeps the card's room all the while, so the page's height
+    // never changes with the card: 568 - 330, plus the ring's 8 px.
+    expect(html.style.getPropertyValue(CARD_ROOM_PROPERTY)).toBe("246px");
 
     // Skip intro alone still under the card.
     workBox.rect = box(250, 302, 16, 304);
@@ -175,6 +179,75 @@ describe("placeCard", () => {
     stop();
   });
 
+  it("REQ-PRIV-01 REQ-NAV-01 the card gives way to the making-of slide's buttons and hint, found though the slide is built after the card shows", () => {
+    // The home page always has a hero, which keeps the scroll watched.
+    const work = document.createElement("a");
+    hero(work);
+    boxed(work, box(-600, -548, 16, 304));
+    const { card } = makeCard(box(360, 552, 16, 304));
+
+    const stop = placeCard(card);
+    expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(false);
+
+    const controls = document.createElement("div");
+    controls.dataset.part = "pass-next";
+    document.body.append(controls);
+    expect(document.querySelectorAll(KEEP_CLEAR_OF_SLIDE)).toHaveLength(1);
+    const controlsBox = boxed(controls, box(500, 544, 40, 280));
+    window.dispatchEvent(new Event("scroll"));
+    runFrames();
+    expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
+
+    // The slide has scrolled up the screen, clear of the card.
+    controlsBox.rect = box(280, 324, 40, 280);
+    window.dispatchEvent(new Event("scroll"));
+    runFrames();
+    expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(false);
+
+    // The slide's cards rise into place on the frame after a jump to it,
+    // with no further scroll.
+    controlsBox.rect = box(500, 544, 40, 280);
+    controls.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
+    runFrames();
+    expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
+    stop();
+    controlsBox.rect = box(280, 324, 40, 280);
+    controls.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
+    expect(frames).toHaveLength(0);
+  });
+
+  it("REQ-PRIV-01 the card is placed again as the page or the card itself changes size, and no longer after the teardown", () => {
+    const observed = new Set<Element>();
+    let resized: () => void = () => undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(element: Element) {
+          observed.add(element);
+        }
+        disconnect() {
+          observed.clear();
+        }
+      },
+    );
+    const { card, state } = makeCard(box(506, 552, 16, 304));
+    const html = document.documentElement;
+
+    const stop = placeCard(card);
+    expect([...observed]).toEqual([document.body, card]);
+    expect(html.style.getPropertyValue(CARD_ROOM_PROPERTY)).toBe("70px");
+    // Wider text spacing, set while the page is open, wraps the pill.
+    state.rect = box(466, 552, 16, 304);
+    resized();
+    runFrames();
+    expect(html.style.getPropertyValue(CARD_ROOM_PROPERTY)).toBe("110px");
+    stop();
+    expect(observed.size).toBe(0);
+  });
+
   it("REQ-PERF-07 a page with no hero is never measured on scroll", () => {
     const { card } = makeCard(box(360, 552, 16, 304));
     const measure = vi.spyOn(card, "getBoundingClientRect");
@@ -209,7 +282,6 @@ describe("placeCard", () => {
     runFrames();
     expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
     expect(html.hasAttribute(CARD_SHOWN_ATTRIBUTE)).toBe(false);
-    expect(html.style.getPropertyValue(CARD_ROOM_PROPERTY)).toBe("");
 
     clear.focus();
     runFrames();

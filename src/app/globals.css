@@ -4,6 +4,11 @@
 @import "./tokens.css";
 @custom-variant calm (&:where(html[data-calm] *));
 
+/* Where the palette's button shows its key caps: a mouse or trackpad and
+   room for them (palette-button.tsx). Everywhere else it is a magnifier. */
+@custom-variant keys (@media (width >= 40rem) and (hover: hover) and (pointer: fine));
+@custom-variant no-keys (@media not all and (width >= 40rem) and (hover: hover) and (pointer: fine));
+
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -102,6 +107,14 @@
      so it is never over anything. */
   html[data-consent-card] {
     scroll-padding-block-end: var(--consent-card-room, 4.5rem);
+  }
+
+  /* The footer ends with 3 rem under its last row. While the page has an
+     analytics card, giving way or not, that grows to the room the card
+     takes, so at the page's end the card covers none of the links there.
+     Only the page's end moves, and only as the card comes and goes. */
+  body > footer {
+    padding-block-end: max(0px, var(--consent-card-room, 0px) - 3rem);
   }
 
   /* A dialog asked for whose code is still on its way (overlays.tsx): the

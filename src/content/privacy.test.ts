@@ -135,11 +135,11 @@ describe("privacy page words", () => {
     );
   });
 
-  it("REQ-PRIV-07 the page is dated 19 November 2026, and its route has a title, a label, a heading and an intro", () => {
+  it("REQ-PRIV-07 the page is dated 24 December 2026, and its route has a title, a label, a heading and an intro", () => {
     expect(privacy.updated).toEqual({
       label: "Last updated",
-      date: "19 November 2026",
-      iso: "2026-11-19",
+      date: "24 December 2026",
+      iso: "2026-12-24",
     });
     expect(pages.privacy).toEqual({
       title: "Privacy",

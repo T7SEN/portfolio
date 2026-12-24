@@ -206,7 +206,11 @@ describe("ConsentCard", () => {
     expect(region?.getAttribute("aria-label")).toBe(consentCopy.card.name);
     expect(region?.getAttribute("role")).toBeNull();
     expect(region?.textContent).toContain(consentCopy.card.label);
-    expect(classesOf(region)).toContain("rounded-full");
+    // Half the one line's 46 px, so it is a pill there and two rounded lines
+    // where larger text or wider spacing wraps it.
+    expect(classesOf(region)).toEqual(
+      expect.arrayContaining(["rounded-[1.4375rem]", "flex-wrap"]),
+    );
     const buttons = [...(region?.querySelectorAll("button") ?? [])];
     expect(
       buttons.map(

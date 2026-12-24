@@ -37,7 +37,10 @@ export default function AboutPage() {
                 {paragraph}
               </p>
             ))}
-            <div className="mt-2 flex flex-wrap items-center gap-x-7 gap-y-3">
+            {/* From 387 px the two fit one row in Geist by a hair, but not
+                in the fallback font, so the row is set by width: a wrap taken
+                back as the font arrives moved the page (REQ-PERF-03). */}
+            <div className="mt-2 flex flex-col items-start gap-x-7 gap-y-3 min-[24.1875rem]:flex-row min-[24.1875rem]:items-center">
               <PillLink
                 href={pages.about.action.href}
                 variant="primary"

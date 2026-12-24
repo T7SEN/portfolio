@@ -242,7 +242,7 @@ function Cover({ from, loadScene, onGone }: CoverProps) {
           <p
             className={cx(
               MONO_CAPS,
-              "text-xs leading-[1.4] tracking-[0.16em] max-sm:text-[0.6875rem] max-sm:tracking-[0.14em]",
+              "text-xs leading-[1.4] tracking-[0.16em] max-sm:tracking-[0.14em]",
               label.isReady ? "text-glow" : "text-muted",
             )}
           >
@@ -257,7 +257,7 @@ function Cover({ from, loadScene, onGone }: CoverProps) {
             <p
               className={cx(
                 MONO_CAPS,
-                "mt-2.5 text-[0.6875rem] leading-[1.4] tracking-[0.1em] text-muted",
+                "mt-2.5 text-xs leading-[1.4] tracking-[0.1em] text-muted",
               )}
             >
               <DotJoined parts={label.detail.split(" · ")} />

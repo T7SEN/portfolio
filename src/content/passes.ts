@@ -66,8 +66,8 @@ export const passViewer = {
   // (docs/results/2026-11-12-making-of.md); the sliding row draws one live
   // card, and the headed making-of run at the next gate measures it again
   // before these figures stand for it (A15). The row names that GPU, so no
-  // visitor reads it as their own device's figure, and phones are not
-  // measured. Both medians sit on the 240 Hz display's refresh, so the cap
+  // visitor reads it as their own device's figure, and it says nothing of
+  // phones. Both medians sit on the 240 Hz display's refresh, so the cap
   // is named, not shown as the cost.
   tiers: [
     {

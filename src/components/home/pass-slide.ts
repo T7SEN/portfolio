@@ -30,21 +30,23 @@ export const SLIDE_SCREENS =
 export const STRETCH_SCREENS = 1 + SLIDE_SCREENS;
 
 /**
- * The screens tall enough for the held screen to show a whole card and the
- * controls under it: from 1024 px, where the face sits beside its words,
- * 32rem; below it, where the words sit under the face, 46rem, and 50rem
- * under 360 px, where they wrap to more lines. Measured at 16 px text with
- * the 44 px previous and next buttons (D-169), the tallest card and the
- * controls take 400 px from 1024 px wide at 512 px high, 664 px from 360 px
- * wide at 736 px high and 731 px at 320 px wide and 800 px high (the face is
- * 32svh below 1024 px, so it grows with the screen), so each line leaves 68
- * px or more for a browser's bars (D-125). In rem, so larger text asks for a
- * taller screen, and a page zoomed in has a shorter one. Any other screen (a
- * short phone, a phone held sideways, a short window, large text, a high
- * zoom) keeps the still grid, where nothing is clipped (WCAG 1.4.4, 1.4.10).
+ * The screens tall enough for the held screen to show the chapter's heading,
+ * a whole card and the controls under it: from 1024 px, where the face sits
+ * beside its words, 35rem; below it, where the words sit under the face,
+ * 46rem, and 55rem under 360 px, where they wrap to more lines. Measured at
+ * 16 px text, everything down to the buttons' foot ends at most 541 px down
+ * a screen 560 px high from 1024 to 1920 px wide, in the tighter layout a
+ * window under 40rem gets (pass-viewer.tsx, pass-card.tsx), 725 px down one
+ * 736 px high from 360 px wide, and 868 px down one 880 px high from 320 px
+ * wide. In rem, so larger text asks for a taller screen, and a page zoomed in
+ * has a shorter one. Any other screen (a short phone, a phone held sideways,
+ * a short window, large text, a high zoom) keeps the still grid, where
+ * nothing is clipped (WCAG 1.4.4, 1.4.10). The viewer also measures the slide
+ * itself, which catches what this rule cannot know, such as a visitor's own
+ * text spacing (WCAG 1.4.12).
  */
 export const SLIDE_ROOM =
-  "(min-width: 64rem) and (min-height: 32rem), (min-width: 22.5rem) and (min-height: 46rem), (min-height: 50rem)";
+  "(min-width: 64rem) and (min-height: 35rem), (min-width: 22.5rem) and (min-height: 46rem), (min-height: 55rem)";
 
 /**
  * The event the viewer sends from its root after the row has moved, and
@@ -298,6 +300,22 @@ export function catchRest(
   return (
     rests.findLast((rest) => rest < from - ON_REST_PX && rest >= to) ?? null
   );
+}
+
+/**
+ * The end card a scroll from outside the slide comes in by: the first from
+ * above it, the last from below it, and null from inside.
+ */
+export function entryCard(
+  from: number,
+  rests: readonly number[],
+): number | null {
+  const first = rests[0];
+  const last = rests.at(-1);
+  if (first === undefined || last === undefined) return null;
+  if (from < first - ON_REST_PX) return 0;
+  if (from > last + ON_REST_PX) return rests.length - 1;
+  return null;
 }
 
 /** Keys that move the page about a screen: Page Down, Page Up and Space. */

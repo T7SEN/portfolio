@@ -1,7 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 type DotJoinedProps = {
-  parts: readonly string[];
+  parts: readonly ReactNode[];
 };
 
 // Words joined by a middle dot ("Next.js 16 · React 19"). The dot is for the

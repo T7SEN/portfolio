@@ -30,6 +30,8 @@ import {
 import { withoutLoader } from "./support/loader";
 import {
   asTier2,
+  asTier3,
+  CANVAS,
   collectScripts,
   ENGINE_TIMEOUT_MS,
   FIELD,
@@ -151,7 +153,10 @@ test("REQ-NAV-02 the bar holds the home link, then Sound, the palette and Menu i
         ),
     ).toEqual([
       soundCopy.toggle.names.off,
-      "Open the command palette, Ctrl K",
+      // Keys are named only where there is a mouse or trackpad.
+      isMobile
+        ? "Open the command palette"
+        : "Open the command palette, Ctrl K",
       site.controls.menu,
     ]);
     // Menu is its icon alone from D-227 [T7SEN, 22 Nov 2026].
@@ -189,8 +194,8 @@ test("REQ-NAV-02 the bar holds the home link, then Sound, the palette and Menu i
     }
 
     if (isMobile) {
-      // Below 640 px Sound and the palette are 44 px squares with no words;
-      // Menu keeps its word.
+      // Below 640 px Sound and the palette are 44 px squares with no words,
+      // as Menu is at every width.
       expect(Math.round(boxes[0]!.width), line).toBe(44);
       expect(Math.round(boxes[1]!.width), line).toBe(44);
       await expect(soundToggle(page)).not.toContainText(
@@ -454,6 +459,48 @@ test("REQ-TIER-04 REQ-NAV-04 the palette's tier page forces tier 3, then Auto ha
   ).toBeNull();
 });
 
+test("REQ-TIER-04 REQ-TIER-03 the palette forces tier 2 on a visitor who came with Save-Data, and tier 1 on a device without WebGPU says what runs instead", async ({
+  page,
+}) => {
+  test.setTimeout(3 * ENGINE_TIMEOUT_MS + 30_000);
+  await asTier2(page);
+  await asTier3(page);
+  await page.goto("/");
+  const field = page.locator(FIELD);
+  expect(await waitForField(page)).toEqual({ tier: 3, reason: "save-data" });
+
+  await openPaletteByKeys(page);
+  const tierRow = paletteRow(page, paletteCopy.settings.tier);
+  const choose = async (name: string) => {
+    await tierRow.click();
+    await expect(paletteDialog(page).getByRole("option")).toHaveCount(4);
+    await paletteRow(page, name).click();
+  };
+  await searchFor(page, "quality", paletteCopy.settings.tier);
+  await choose("Tier 2 · WebGL2");
+  await expect(field).toHaveAttribute("data-tier-reason", "forced", {
+    timeout: ENGINE_TIMEOUT_MS,
+  });
+  await expect(field).toHaveAttribute("data-tier", "2");
+  await expect(field).toHaveAttribute("data-ready", "true", {
+    timeout: ENGINE_TIMEOUT_MS,
+  });
+  await expect(page.locator(CANVAS)).toHaveCount(1);
+  await expect(tierRow).toContainText("Tier 2 · WebGL2");
+
+  // No WebGPU here, so the choice stands and the row names both.
+  await choose("Tier 1 · WebGPU");
+  await expect(field).toHaveAttribute(
+    "data-tier-reason",
+    "webgpu-init-fallback",
+    { timeout: ENGINE_TIMEOUT_MS },
+  );
+  await expect(field).toHaveAttribute("data-tier", "2");
+  await expect(tierRow).toContainText("Tier 1 asked · Tier 2 · WebGL2", {
+    timeout: ENGINE_TIMEOUT_MS,
+  });
+});
+
 test("REQ-NAV-05 A14 a hidden code on a page without the field says so and plays nothing", async ({
   page,
 }) => {
@@ -625,7 +672,10 @@ test("REQ-SND-01 no AudioContext exists before a gesture, the Background switch 
 
   const background = soundSwitch(page, "Background");
   await background.click();
-  await expect(toggle).toHaveAttribute("data-sound", "on");
+  // The sound's code and its recording load first.
+  await expect(toggle).toHaveAttribute("data-sound", "on", {
+    timeout: DIALOG_CODE_MS,
+  });
   await expect(background).toHaveAttribute("aria-checked", "true");
   await expect(toggle).toHaveAccessibleName(soundCopy.toggle.names.background);
   expect(await contexts()).toBe(1);

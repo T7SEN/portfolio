@@ -136,7 +136,6 @@ type VitalsWindow = Window & { __vitals?: Vitals };
 // layout-shift entries are not in TypeScript's DOM types.
 type LayoutShiftEntry = PerformanceEntry & {
   value: number;
-  hadRecentInput: boolean;
   sources?: { node?: Node | null }[];
 };
 
@@ -209,19 +208,20 @@ for (const {
 
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries() as LayoutShiftEntry[]) {
-          if (!entry.hadRecentInput) {
-            vitals.shifts.push({
-              value: entry.value,
-              startTime: entry.startTime,
-              moved: (entry.sources ?? [])
-                .map(({ node }) =>
-                  node instanceof Element
-                    ? `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}`
-                    : (node?.nodeName ?? "?"),
-                )
-                .join(" "),
-            });
-          }
+          // Every shift counts. Chrome marks those just after a change of
+          // viewport size as following input, the emulated phone's own
+          // first size among them, and nothing here is pressed.
+          vitals.shifts.push({
+            value: entry.value,
+            startTime: entry.startTime,
+            moved: (entry.sources ?? [])
+              .map(({ node }) =>
+                node instanceof Element
+                  ? `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}`
+                  : (node?.nodeName ?? "?"),
+              )
+              .join(" "),
+          });
         }
       }).observe({ type: "layout-shift", buffered: true });
 

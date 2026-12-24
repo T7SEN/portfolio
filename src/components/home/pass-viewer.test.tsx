@@ -332,7 +332,14 @@ describe("the pass viewer, running", () => {
   let isReduced: boolean;
   let isFinePointer: boolean;
   let hasRoom: boolean;
-  let roomListeners: Set<() => void>;
+  let resizers: Set<() => void>;
+  let sizes: {
+    width: number;
+    svh: number;
+    words: number;
+    heading: number;
+    row: number;
+  };
   let scrollTo: ReturnType<typeof vi.fn>;
   let cancelFrame: ReturnType<typeof vi.fn>;
 
@@ -464,7 +471,22 @@ describe("the pass viewer, running", () => {
     isReduced = false;
     isFinePointer = false;
     hasRoom = true;
-    roomListeners = new Set();
+    resizers = new Set();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        report: () => void;
+        constructor(callback: () => void) {
+          this.report = callback;
+        }
+        observe() {
+          resizers.add(this.report);
+        }
+        disconnect() {
+          resizers.delete(this.report);
+        }
+      },
+    );
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches:
         query === SLIDE_ROOM
@@ -473,24 +495,46 @@ describe("the pass viewer, running", () => {
             ? isFinePointer
             : query === REDUCE && isReduced,
       media: query,
-      addEventListener: (_type: string, listener: () => void) => {
-        if (query === SLIDE_ROOM) roomListeners.add(listener);
-      },
-      removeEventListener: (_type: string, listener: () => void) => {
-        if (query === SLIDE_ROOM) roomListeners.delete(listener);
-      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
     }));
     // The settle waits on a timer (D-131); only the tests that move it on
     // let it run.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // Not laid out until a test says so.
     stretchBox = { top: 0, height: 0 };
+    sizes = { width: 0, svh: 0, words: 0, heading: 0, row: 0 };
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
       function (this: Element) {
-        return this instanceof HTMLElement &&
-          this.dataset.part === "pass-stretch"
-          ? box(stretchBox)
-          : box({ top: 0, height: 0 });
+        if (!(this instanceof HTMLElement)) return box({ top: 0, height: 0 });
+        if (this.dataset.part === "pass-stretch") return box(stretchBox);
+        // The held screen's parts: the heading, then the row, whose controls
+        // end sizes.row below its top.
+        if (this.nextElementSibling === part(container, "pass-row")) {
+          return box({ top: 0, height: sizes.heading });
+        }
+        if (this.dataset.part === "pass-row") {
+          return box({ top: sizes.heading, height: 0 });
+        }
+        if (this.dataset.part === "pass-controls") {
+          return box({ top: sizes.heading + sizes.row - 44, height: 44 });
+        }
+        return box({ top: 0, height: 0 });
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+      () => sizes.width,
+    );
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        // The held screen is as tall as the window until a test says how
+        // tall the small viewport is.
+        if (this.matches('[data-part="pass-screen"]')) {
+          return sizes.svh || HEIGHT;
+        }
+        if (this.matches(".h-svh")) return sizes.svh;
+        if (this.matches('li [data-plate="own"]')) return sizes.words;
+        return 0;
       },
     );
   });
@@ -1366,7 +1410,7 @@ describe("the pass viewer, running", () => {
   const overflow = () =>
     document.documentElement.style.getPropertyValue("overflow");
 
-  it("REQ-SCR-02 a flick's momentum is held on the first card it reaches: overflow hidden and a glide to its rest, let go by a touch or after CATCH_HOLD_MS", async () => {
+  it("REQ-SCR-02 a flick's momentum is held on the first card it reaches: overflow hidden and the page on its rest at once, let go by a touch or after CATCH_HOLD_MS", async () => {
     layOut();
     await mount();
     // A swipe above the slide is the browser's: it scrolls the page, and
@@ -1382,7 +1426,7 @@ describe("the pass viewer, running", () => {
     expect(overflow()).toBe("hidden");
     expect(scrollTo).toHaveBeenLastCalledWith({
       top: restAt(0),
-      behavior: "smooth",
+      behavior: "instant",
     });
     // The next touch lets go at once.
     finger("touchstart", 500);
@@ -1399,7 +1443,7 @@ describe("the pass viewer, running", () => {
     expect(overflow()).toBe("hidden");
     expect(scrollTo).toHaveBeenLastCalledWith({
       top: restAt(PASSES.length - 1),
-      behavior: "smooth",
+      behavior: "instant",
     });
     await act(async () => {
       vi.advanceTimersByTime(CATCH_HOLD_MS);
@@ -1423,7 +1467,7 @@ describe("the pass viewer, running", () => {
     expect(overflow()).toBe("hidden");
     expect(scrollTo).toHaveBeenLastCalledWith({
       top: restAt(0),
-      behavior: "smooth",
+      behavior: "instant",
     });
   });
 
@@ -1482,7 +1526,7 @@ describe("the pass viewer, running", () => {
     expect(overflow()).toBe("hidden");
     expect(scrollTo).toHaveBeenLastCalledWith({
       top: restAt(0),
-      behavior: "smooth",
+      behavior: "instant",
     });
     // Held while the finger stays down, however long.
     await act(async () => {
@@ -1509,7 +1553,83 @@ describe("the pass viewer, running", () => {
     finger("touchend");
   });
 
-  it("REQ-ENG-07 unmounting during a hold gives the page its overflow back", async () => {
+  it("REQ-SCR-02 REQ-ENG-09 a flick from outside never shows the cards it runs past: the row stays on the card it came in by until the page is let go", async () => {
+    layOut();
+    await mount();
+    const last = PASSES.length - 1;
+    for (const { card, from, over, finger: moves } of [
+      { card: 0, from: restAt(0) - 600, over: restAt(2), finger: [600, 300] },
+      {
+        card: last,
+        from: restAt(last) + 600,
+        over: restAt(2),
+        finger: [300, 600],
+      },
+    ] as const) {
+      await stopAt(from);
+      finger("touchstart", moves[0]);
+      finger("touchmove", moves[1]);
+      await scrolled(from + (card === 0 ? 200 : -200));
+      finger("touchend");
+      // One late frame takes the page two cards past the one it came in by.
+      await scrolled(over);
+      await runFrames();
+      expect(overflow()).toBe("hidden");
+      expect(place(), `card ${card}`).toBe(card);
+      expect(marked()).toEqual([PASSES[card]]);
+      // Momentum still on its way is put back too, unseen.
+      scrollTo.mockClear();
+      await scrolled(over);
+      await waitOut();
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: restAt(card),
+        behavior: "instant",
+      });
+      expect(place(), `card ${card}`).toBe(card);
+      // Let go on its rest, the row follows the page again.
+      await scrolled(restAt(card));
+      finger("touchstart", 400);
+      finger("touchend");
+      await stopAt(restAt(2));
+      await runFrames();
+      expect(place()).toBe(2);
+    }
+  });
+
+  it("REQ-SCR-02 a flick from outside that stops short of the slide leaves the row following the page", async () => {
+    layOut();
+    await mount();
+    await stopAt(restAt(0) - 600);
+    finger("touchstart", 600);
+    finger("touchmove", 400);
+    await scrolled(restAt(0) - 400);
+    finger("touchend");
+    await waitOut();
+    await stopAt(restAt(1));
+    await runFrames();
+    expect(place()).toBe(1);
+  });
+
+  it("REQ-SCR-02 REQ-ENG-09 a phone's address bar hiding or showing leaves every card's rest where it was", async () => {
+    layOut();
+    await mount();
+    await stopAt(restAt(PASSES.length - 1));
+    await runFrames();
+    expect(place()).toBe(PASSES.length - 1);
+    scrollTo.mockClear();
+    // The window grows by the bar; the held screen does not.
+    vi.stubGlobal("innerHeight", HEIGHT + 56);
+    await act(async () => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    await stopAt(restAt(3));
+    await runFrames();
+    expect(place()).toBe(3);
+    await waitOut();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("REQ-SCR-02 REQ-A11Y-02 a click that comes with no touch, a mouse's or a screen reader's, lets go of a held page and moves its card for good", async () => {
     layOut();
     await mount();
     placeAt(restAt(0) - 600);
@@ -1519,11 +1639,45 @@ describe("the pass viewer, running", () => {
     finger("touchend");
     await scrolled(restAt(0) + 40);
     expect(overflow()).toBe("hidden");
+    await scrolled(restAt(0));
+
+    await act(async () => {
+      (part(container, "pass-next") as HTMLButtonElement).click();
+    });
+    expect(overflow()).toBe("");
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      top: restAt(1),
+      behavior: "smooth",
+    });
+    // The page arrives, and nothing takes it back to the first card.
+    scrollTo.mockClear();
+    await stopAt(restAt(1));
+    await act(async () => {
+      vi.advanceTimersByTime(CATCH_HOLD_MS);
+    });
+    await runFrames();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(place()).toBe(1);
+  });
+
+  it("REQ-ENG-07 unmounting during a hold gives the page its overflow back and leaves no frame waiting", async () => {
+    layOut();
+    await mount();
+    placeAt(restAt(0) - 600);
+    finger("touchstart", 600);
+    finger("touchmove", 400);
+    await scrolled(restAt(0) - 400);
+    finger("touchend");
+    await scrolled(restAt(0) + 40);
+    expect(overflow()).toBe("hidden");
+    await runFrames();
+    expect(frames.size).toBe(0);
     await act(async () => {
       root?.unmount();
     });
     root = null;
     expect(overflow()).toBe("");
+    expect(frames.size).toBe(0);
   });
 
   it("REQ-SCR-02 while the row slides a wheel notch from a card's rest sends the page to the next card's rest, the one up and down move a desktop keeps; calm and unmounting take the step away", async () => {
@@ -1665,6 +1819,152 @@ describe("the pass viewer, running", () => {
     }
   });
 
+  /** Says that something the viewer watches has a new size. */
+  async function resize() {
+    await act(async () => {
+      for (const report of [...resizers]) report();
+    });
+  }
+
+  function isSlide() {
+    return container
+      .querySelector("[data-pass-viewer]")!
+      .hasAttribute("data-sliding");
+  }
+
+  it("REQ-ENG-09 REQ-A11Y-01 a slide whose controls end below the held screen gives way to the still grid, tried again only once the screen, the words or a font has changed", async () => {
+    // The line under the title makes no room for the cards but its gap,
+    // 16 px, as jsdom gives it no height, and the buttons' ring takes 4.
+    sizes = { width: 390, svh: 800, words: 300, heading: 200, row: 612 };
+    layOut();
+    await mount();
+    expect(isSlide()).toBe(true);
+
+    // A visitor's own text spacing makes the cards taller.
+    sizes = { ...sizes, words: 420, row: 613 };
+    await resize();
+    expect(isSlide()).toBe(false);
+    expect(container.querySelectorAll("button")).toHaveLength(0);
+    expect(marked()).toEqual([]);
+
+    // The grid's own first reports change nothing, so it does not try.
+    const tries = vi.fn();
+    container.addEventListener(SLIDE_MOVED, tries);
+    await resize();
+    await resize();
+    expect(tries).not.toHaveBeenCalled();
+    expect(isSlide()).toBe(false);
+
+    // Still too tall on a new width: tried once, and the grid stays.
+    sizes = { ...sizes, width: 400 };
+    await resize();
+    expect(tries).toHaveBeenCalled();
+    expect(isSlide()).toBe(false);
+    tries.mockClear();
+    await resize();
+    expect(tries).not.toHaveBeenCalled();
+
+    // The spacing off again, the slide fits and comes back.
+    sizes = { ...sizes, words: 300, row: 612 };
+    await resize();
+    expect(isSlide()).toBe(true);
+  });
+
+  it("REQ-ENG-09 a slide too tall when it is first laid out is never left on the page, and a font that arrives late has it tried again", async () => {
+    const fonts = new EventTarget();
+    Object.defineProperty(document, "fonts", {
+      value: fonts,
+      configurable: true,
+    });
+    try {
+      sizes = { width: 390, svh: 800, words: 300, heading: 200, row: 700 };
+      layOut();
+      await mount();
+      expect(isSlide()).toBe(false);
+      sizes = { ...sizes, row: 600 };
+      await act(async () => {
+        fonts.dispatchEvent(new Event("loadingdone"));
+      });
+      expect(isSlide()).toBe(true);
+    } finally {
+      Reflect.deleteProperty(document, "fonts");
+    }
+  });
+
+  it("REQ-ENG-09 REQ-SCR-02 a phone's toolbar hiding or showing never switches the slide or the grid: the small viewport keeps its size", async () => {
+    sizes = { width: 390, svh: 800, words: 300, heading: 200, row: 600 };
+    layOut();
+    await mount();
+    expect(isSlide()).toBe(true);
+    hasRoom = false;
+    vi.stubGlobal("innerHeight", HEIGHT - 80);
+    await act(async () => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    await resize();
+    await scrollAt(restProgress(2));
+    expect(isSlide()).toBe(true);
+
+    // Turned on its side the phone has a new small viewport.
+    sizes = { ...sizes, width: 800, svh: 390 };
+    await resize();
+    expect(isSlide()).toBe(false);
+    hasRoom = true;
+    await resize();
+    expect(isSlide()).toBe(false);
+  });
+
+  it("REQ-PERF-03 the hint keeps the room of its longest words, unseen, so a shorter hint on the last card moves nothing", async () => {
+    layOut();
+    await mount();
+    await scrollAt(restProgress(PASSES.length - 1));
+    const hint = part(container, "pass-hint");
+    expect(hint?.textContent).toBe(passHint(PASSES.length - 1, false));
+    expect(hint?.dataset.room).toBe(passHint(0, false));
+    for (const isFine of [true, false]) {
+      for (const index of PASSES.keys()) {
+        expect(passHint(index, isFine).length).toBeLessThanOrEqual(
+          passHint(0, isFine).length,
+        );
+      }
+    }
+    expect(classesOf(hint)).toEqual(
+      expect.arrayContaining([
+        "grid",
+        "before:invisible",
+        "before:content-[attr(data-room)]",
+        "before:[grid-area:1/1]",
+      ]),
+    );
+    expect(classesOf(hint?.firstElementChild)).toContain("[grid-area:1/1]");
+  });
+
+  it("REQ-ENG-09 REQ-A11Y-01 a desktop window under 40rem tall gets a smaller face, tighter margins and the words across the room the face leaves", async () => {
+    await mount();
+    const short = "lg:[@media(height<40rem)]:";
+    for (const pass of PASSES) {
+      expect(classesOf(faceOf(container, pass))).toContain(
+        `${short}h-[min(20rem,calc(100svh-18rem))]`,
+      );
+      expect(
+        classesOf(
+          faceOf(container, pass)?.closest("li")?.querySelector("[data-plate]")
+            ?.parentElement,
+        ),
+      ).toContain(`${short}max-w-none`);
+    }
+    const [heading, row] = [
+      ...(part(container, "pass-screen")?.children ?? []),
+    ];
+    expect(classesOf(heading)).toContain(`${short}pt-6`);
+    expect(classesOf(row)).toEqual(
+      expect.arrayContaining([`${short}pt-4`, `${short}pb-4`]),
+    );
+    expect(classesOf(part(container, "pass-controls"))).toContain(
+      `${short}mt-5`,
+    );
+  });
+
   it("REQ-ENG-09 REQ-A11Y-01 a screen too short for a whole card keeps the still grid, and the row comes and goes as the screen crosses the line", async () => {
     hasRoom = false;
     await mount();
@@ -1673,19 +1973,16 @@ describe("the pass viewer, running", () => {
     expect(part(container, "pass-stretch")).toBeNull();
     expect(container.querySelectorAll("button")).toHaveLength(0);
     expect(marked()).toEqual([]);
-    expect(roomListeners.size).toBe(1);
 
     hasRoom = true;
-    await act(async () => {
-      for (const listener of roomListeners) listener();
-    });
+    sizes = { ...sizes, svh: 800 };
+    await resize();
     expect(viewer().hasAttribute("data-sliding")).toBe(true);
     expect(marked()).toEqual(["points"]);
 
     hasRoom = false;
-    await act(async () => {
-      for (const listener of roomListeners) listener();
-    });
+    sizes = { ...sizes, svh: 500 };
+    await resize();
     expect(viewer().hasAttribute("data-sliding")).toBe(false);
     expect(container.querySelectorAll("button")).toHaveLength(0);
 

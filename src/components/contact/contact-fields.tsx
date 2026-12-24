@@ -128,7 +128,10 @@ type RolePillsProps = {
  * Who the visitor writes as: real radio inputs in a named group, drawn as one
  * segmented control [T7SEN, 19 Nov 2026, "B · Compact"]. The chosen segment
  * takes the raised fill, the full text colour and a lavender ring, so the
- * choice does not rest on colour alone. Each radio is visually hidden and
+ * choice does not rest on colour alone; a contrast theme, which takes both
+ * away, fills it with its own highlight. Options that do not fit one line,
+ * with larger text or wider spacing, wrap onto the next (WCAG 1.4.4,
+ * 1.4.12), the corners as round as the one line's. Each radio is visually hidden and
  * stays in the Tab order; the focus ring is drawn round its segment. No
  * segment is chosen at first: a send with none goes as Something else.
  */
@@ -153,11 +156,11 @@ export function RolePills({
       <legend id={legendId} className={cx(LABEL, "mb-2.5")}>
         {label}
       </legend>
-      <div className="flex gap-0.5 rounded-full border border-edge/55 p-1">
+      <div className="flex flex-wrap gap-0.5 rounded-[1.6875rem] border border-edge/55 p-1">
         {options.map((option) => (
           <label
             key={option.id}
-            className="inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-full px-2.5 text-sm leading-tight whitespace-nowrap text-muted transition-colors hover:text-text has-checked:bg-raised has-checked:text-text has-checked:shadow-[inset_0_0_0_1px_var(--color-glow)] has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] @max-[17rem]:px-1.5 @max-[17rem]:text-[0.8125rem]"
+            className="inline-flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-full px-2.5 text-center text-sm leading-tight text-muted transition-colors hover:text-text has-checked:bg-raised has-checked:text-text has-checked:shadow-[inset_0_0_0_1px_var(--color-glow)] has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] @max-[17rem]:px-1.5 @max-[17rem]:text-[0.8125rem] forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:outline-[Highlight] forced-colors:has-checked:forced-color-adjust-none"
           >
             <input
               type="radio"

@@ -1056,8 +1056,8 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-A11Y-04 REQ-NAV-01 REQ-NAV-02 REQ-ENG-09 with L
         {
           name: `${study.title}: ${pages.home.work.readFull}`,
           link: row.getByRole("link", {
-            name: pages.home.work.readFull,
-            exact: true,
+            // The project's name follows, for screen readers.
+            name: new RegExp(`^${pages.home.work.readFull}\\W+${study.title}$`),
           }),
         },
         ...(second === undefined || isMarker(second.href)

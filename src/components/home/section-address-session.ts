@@ -1,4 +1,5 @@
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
+import { pageLeave } from "@/lib/page-leave";
 
 /**
  * The reading line: a band 1% of the screen tall just above its middle. The
@@ -33,7 +34,10 @@ export type SectionAddressOptions = {
  * gone. Under the cover the page is held at the top, and a link into the
  * page ("/#about") must keep its address until the page has gone to its
  * part (cover-session.ts); the same holds for the browser's own jump to a
- * part on a load with no cover. Returns the teardown.
+ * part on a load with no cover. Nothing is written either while a move to
+ * another page is under way: the router takes the new address for a move of
+ * its own and drops the one the visitor asked for (D-239). Returns the
+ * teardown.
  */
 export function startSectionAddress({
   doc = document,
@@ -81,6 +85,7 @@ export function startSectionAddress({
     }
     // A move away has already changed the address; it is not this page's.
     if (win.location.pathname !== path) return;
+    if (pageLeave.isLeaving()) return;
     const id = reading();
     if (id === null) return;
     const hash = id === "" ? "" : `#${id}`;
@@ -116,10 +121,17 @@ export function startSectionAddress({
     });
   };
   win.addEventListener("scroll", onScroll, { passive: true });
+  pageLeave.reset();
+  win.addEventListener("popstate", pageLeave.reset);
+  // A page the browser kept whole and shows again, after a move that ended
+  // in a full load, gets no popstate.
+  win.addEventListener("pageshow", pageLeave.reset);
 
   return () => {
     observer.disconnect();
     win.removeEventListener("scroll", onScroll);
+    win.removeEventListener("popstate", pageLeave.reset);
+    win.removeEventListener("pageshow", pageLeave.reset);
     win.cancelAnimationFrame(frame);
   };
 }

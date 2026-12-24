@@ -82,19 +82,26 @@ export function TextLink({
 
   // The arrow tells where the link goes, inside the site or out of it, and
   // it mirrors on right-to-left pages. It sits beside the words' box, so the
-  // underline stops at the words (LINK_UNDERLINED).
+  // underline stops at the words (LINK_UNDERLINED). A line may break
+  // before an inline-block, so the arrow sits in a no-wrap box that a word
+  // joiner (U+2060) ties to the last word: they reach a new line together.
   const arrow = (
     <span
       aria-hidden="true"
-      className={cx(
-        "ms-1 inline-block rtl:-scale-x-100",
-        LINK_ARROW,
-        variant !== "muted" && "text-glow",
-        hideAtRest &&
-          "opacity-0 group-hover/link:opacity-100 group-focus-visible/link:opacity-100",
-      )}
+      className="whitespace-nowrap before:content-['\2060']"
     >
-      {onSite ? "→" : "↗"}
+      <span
+        data-part="link-arrow"
+        className={cx(
+          "ms-1 inline-block rtl:-scale-x-100",
+          LINK_ARROW,
+          variant !== "muted" && "text-glow",
+          hideAtRest &&
+            "opacity-0 group-hover/link:opacity-100 group-focus-visible/link:opacity-100",
+        )}
+      >
+        {onSite ? "→" : "↗"}
+      </span>
     </span>
   );
 

@@ -1337,3 +1337,241 @@ test("REQ-ENG-09 REQ-A11Y-03 under reduced motion the passes never slide: the st
   await expect(calmToggle(page)).toHaveAttribute("aria-checked", "true");
   await expectStillGrid(page);
 });
+
+/** A window size, as the test titles name it. */
+type WindowSize = { width: number; height: number };
+
+// SLIDE_ROOM in pass-slide.ts: 35rem from 1024 px wide.
+const DESKTOP_FLOOR_PX = 560;
+
+/** Text spacing a visitor may set, which must cut nothing off (WCAG 1.4.12). */
+const TEXT_SPACING = `
+  * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+  p { margin-block-end: 2em !important; }
+`;
+
+/** Opens the home page at a window size, its story running. */
+async function openAt(page: Page, size: WindowSize) {
+  await page.setViewportSize(size);
+  // The slide's layout is the same on every tier, and tier 3 draws least.
+  await asTier3(page);
+  await page.goto("/");
+  await waitForField(page);
+  await waitForStory(page);
+}
+
+/**
+ * Everything the held screen shows for the card in the middle that lies
+ * partly outside it, named with its box: the label, the title, the skip
+ * link, the card's face and every line of its words, the buttons, the ticks
+ * and the hint. The line under the title is left out, as it fades below
+ * 1024 px.
+ */
+function cutParts(page: Page, pass: PassId): Promise<string[]> {
+  return page.locator(SCREEN).evaluate((screen, pass) => {
+    const view = screen.getBoundingClientRect();
+    const title = screen.querySelector("#making-of-heading");
+    const card = screen.querySelector(`li[data-pass="${pass}"]`);
+    const parts: [string, Element | null | undefined][] = [
+      ["the label", title?.previousElementSibling],
+      ["the title", title],
+      ["the face", card?.querySelector("[data-pass-face]")],
+      ["the card's name", card?.querySelector("h3")],
+      ...[...(card?.querySelectorAll("p") ?? [])].map(
+        (line, index): [string, Element] => [`the words ${index + 1}`, line],
+      ),
+      ...["skip", "previous", "next", "rail", "hint"].map(
+        (name): [string, Element | null] => [
+          `pass-${name}`,
+          screen.querySelector(`[data-part="pass-${name}"]`),
+        ],
+      ),
+    ];
+    return parts.flatMap(([name, element]) => {
+      if (!element) return [`${name} is missing`];
+      const box = element.getBoundingClientRect();
+      const isWhole =
+        box.width > 0 &&
+        box.height > 0 &&
+        box.top >= view.top &&
+        box.bottom <= view.bottom &&
+        box.left >= view.left &&
+        box.right <= view.right;
+      return isWhole
+        ? []
+        : [
+            `${name} at ${Math.round(box.left)} to ${Math.round(box.right)} px across and ` +
+              `${Math.round(box.top)} to ${Math.round(box.bottom)} px down a ` +
+              `${Math.round(view.width)} by ${Math.round(view.height)} px screen`,
+          ];
+    });
+  }, pass);
+}
+
+/** Every card at its rest shows whole, with the heading and the controls. */
+async function expectSlideFits(page: Page) {
+  await expect(page.locator(VIEWER)).toHaveAttribute("data-sliding", "");
+  for (const index of PASSES.keys()) {
+    const pass = passAt(index);
+    await scrollToSlide(page, restProgress(index));
+    await expect
+      .poll(() => slideState(page), { message: `the ${pass} card rests` })
+      .toMatchObject({ current: [pass], at: String(index) });
+    await expect
+      .poll(() => cutParts(page, pass), {
+        message: `the ${pass} card: nothing on the held screen is cut off`,
+      })
+      .toEqual([]);
+  }
+}
+
+for (const { project, width, height } of [
+  { project: "desktop", width: 1280, height: 600 },
+  { project: "desktop", width: 1366, height: 600 },
+  { project: "desktop", width: 1024, height: DESKTOP_FLOOR_PX },
+]) {
+  test(`REQ-ENG-09 REQ-A11Y-01 at ${width} by ${height} the slide shows every card whole with its heading and its controls`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== project, `A ${project} window`);
+    test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+    await openAt(page, { width, height });
+    await expectSlideFits(page);
+  });
+}
+
+for (const { project, width, height } of [
+  { project: "desktop", width: 1280, height: DESKTOP_FLOOR_PX - 1 },
+  { project: "phone", width: 320, height: 800 },
+]) {
+  test(`REQ-ENG-09 REQ-A11Y-01 at ${width} by ${height}, too short for the slide, the passes lie in the still grid`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== project, `A ${project} window`);
+    test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+    await openAt(page, { width, height });
+    await expectStillGrid(page);
+  });
+}
+
+test("REQ-ENG-09 REQ-A11Y-01 at 390 by 844 the slide fits, and with a visitor's own text spacing, which it has no room for, the passes lie in the still grid until the spacing is off again", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "A phone's screen");
+  test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+  await openAt(page, { width: 390, height: 844 });
+  await expectSlideFits(page);
+
+  const spacing = await page.addStyleTag({ content: TEXT_SPACING });
+  await expect(page.locator(VIEWER)).not.toHaveAttribute("data-sliding");
+  await expectStillGrid(page);
+
+  await spacing.evaluate((style) => style.parentNode?.removeChild(style));
+  await expect(page.locator(VIEWER)).toHaveAttribute("data-sliding", "");
+  await expectSlideFits(page);
+});
+
+// A finger's quick flick into the slide, from 200 px above its first card or
+// below its last: the page stops on that card, and no frame on the way shows
+// the row anywhere else, however far the browser's momentum had run before
+// the page could stop it (D-236).
+for (const { name, card, away } of [
+  { name: "down onto the first card", card: 0, away: -200 },
+  { name: "back up onto the last card", card: PASSES.length - 1, away: 200 },
+]) {
+  test(`REQ-SCR-02 REQ-ENG-09 a quick flick ${name} never shows a card past it, and leaves the page on its rest`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "A touch screen");
+    test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+    await openAt(page, { width: 390, height: 844 });
+    const rest = await slideTop(page, restProgress(card));
+    const cdp = await page.context().newCDPSession(page);
+    for (const length of [250, 325, 400]) {
+      await page.evaluate(
+        (top) => window.scrollTo({ top, behavior: "instant" }),
+        rest + away,
+      );
+      await page.waitForTimeout(600);
+      await page.evaluate((selector) => {
+        const seen: number[] = [];
+        Object.assign(window, { rowPlaces: seen });
+        const row = document.querySelector<HTMLElement>(`${selector} ol`);
+        const read = () => {
+          seen.push(Number(row?.style.getPropertyValue("--pass-at")));
+          requestAnimationFrame(read);
+        };
+        requestAnimationFrame(read);
+      }, SCREEN);
+      const way = Math.sign(away);
+      const start = 420 - (way * length) / 2;
+      const touch = (type: "touchStart" | "touchMove", y: number) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: [{ x: 195, y }],
+        });
+      await touch("touchStart", start);
+      for (let step = 1; step <= 5; step += 1) {
+        await page.waitForTimeout(12);
+        await touch("touchMove", start + (way * length * step) / 5);
+      }
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await page.waitForTimeout(1_900);
+      const line = `a ${length} px flick ${name}`;
+      const places = await page.evaluate(
+        () => (window as unknown as { rowPlaces: number[] }).rowPlaces,
+      );
+      expect([...new Set(places)], line).toEqual([card]);
+      const top = await page.evaluate(() => window.scrollY);
+      expect(Math.abs(top - rest), `${line}: ${top} px`).toBeLessThanOrEqual(
+        TOLERANCE_PX,
+      );
+    }
+  });
+}
+
+// A swipe that starts on a card's still, which goes as the card leaves the
+// middle: the finger's moves and its lift must still reach the row, or the
+// browser takes the swipe over and throws the page out of the slide (D-236).
+test("REQ-SCR-02 REQ-ENG-09 a swipe that starts on a card's picture moves one card, though the picture goes on the way", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "A touch screen");
+  test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+  await asTier2(page);
+  await openAt(page, { width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  for (const { from, way } of [
+    { from: 1, way: -1 },
+    { from: 1, way: 1 },
+  ]) {
+    await scrollToSlide(page, restProgress(from));
+    const still = cardOf(page, passAt(from)).locator(STILL);
+    await expect(still, "the card shows its still").toBeVisible();
+    await page.waitForTimeout(600);
+    const box = (await still.boundingBox()) ?? { y: 0, height: 0 };
+    const start = box.y + box.height / 2;
+    const touch = (type: "touchStart" | "touchMove", y: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [{ x: 195, y }],
+      });
+    await touch("touchStart", start);
+    for (let step = 1; step <= 8; step += 1) {
+      await page.waitForTimeout(16);
+      await touch("touchMove", start - (way * 240 * step) / 8);
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await page.waitForTimeout(1_500);
+    const rest = await slideTop(page, restProgress(from + way));
+    const top = await page.evaluate(() => window.scrollY);
+    const line = `from card ${from + 1} to card ${from + way + 1}: ${top} px, its rest at ${rest} px`;
+    expect(Math.abs(top - rest), line).toBeLessThanOrEqual(TOLERANCE_PX);
+  }
+});

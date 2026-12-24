@@ -28,6 +28,7 @@ import {
   DISK_INNER,
   DISK_SPAN,
   PIECE,
+  PLATE_STOPS,
   STAR,
   STREAK,
   TILT,
@@ -515,9 +516,9 @@ export class Painter {
     ctx.translate(L.cx, L.plateY);
     ctx.scale(1, L.plateH / L.plateW);
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, L.plateW);
-    g.addColorStop(0, rgba(VOID, 0.92 * a));
-    g.addColorStop(0.6, rgba(VOID, 0.75 * a));
-    g.addColorStop(1, rgba(VOID, 0));
+    for (const [at, alpha] of PLATE_STOPS) {
+      g.addColorStop(at, rgba(VOID, alpha * a));
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, L.plateW, 0, TAU);

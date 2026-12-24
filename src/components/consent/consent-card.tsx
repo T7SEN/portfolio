@@ -23,14 +23,16 @@ const SMALL_BUTTON =
  * The analytics notice (REQ-PRIV-01): analytics are on from the first load,
  * and this card says so and offers the way out. A small pill [T7SEN, 19 Nov
  * 2026, "C · Small pill"]: a dot and "Analytics on", Privacy, Turn off and a
- * close; what is counted is said on the privacy page. A labelled region
+ * close; what is counted is said on the privacy page. Larger text or wider
+ * spacing wraps it onto a second line instead of off the screen (WCAG
+ * 1.4.4, 1.4.12), its corners as round as the one line's. A labelled region
  * fixed at the bottom end of the screen, so it shifts nothing; never a dialog: it
  * takes no focus and holds none, and the page under it stays in use. It
  * shows once the browser's state is read (never in the static HTML), while
  * analytics are on and the card has not been answered, so not under a do
  * not track signal and not where storage is blocked; never while the
- * loader's cover is up; and never over the hero's controls or the control
- * that holds focus (card-place.ts).
+ * loader's cover is up; and never over the hero's controls, the making-of
+ * slide's, the form's Send or the control that holds focus (card-place.ts).
  * The close leaves analytics on; Turn off opts out and closes it, and a polite status says
  * so. After that the footer's control and the palette's action keep the
  * choice in reach (REQ-PRIV-06). It fades in and moves nowhere, in calm
@@ -69,7 +71,7 @@ export function ConsentCard() {
           aria-label={copy.name}
           data-part="consent-card"
           className={cx(
-            "fixed start-4 end-4 bottom-4 z-50 flex items-center gap-1 rounded-full border border-edge/55 bg-surface py-1 ps-4 pe-1 shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.5)] max-[22rem]:ps-3 sm:start-auto sm:end-6 sm:bottom-6 lg:end-10 lg:bottom-10",
+            "fixed start-4 end-4 bottom-4 z-50 flex flex-wrap items-center justify-end gap-1 rounded-[1.4375rem] border border-edge/55 bg-surface py-1 ps-4 pe-1 shadow-[0_0.5rem_1.5rem_rgb(0_0_0/0.5)] max-[22.5rem]:ps-3 sm:start-auto sm:end-6 sm:bottom-6 lg:end-10 lg:bottom-10",
             // Opacity alone fades. Were visibility part of the transition,
             // the card would stay visible to the browser for the 0.2 s after
             // it gives way, and its unseen buttons would take a Tab, or a
@@ -83,17 +85,18 @@ export function ConsentCard() {
         >
           <span
             aria-hidden="true"
-            className="me-2 size-2 shrink-0 rounded-full bg-glow max-[22rem]:hidden"
+            className="me-2 size-2 shrink-0 rounded-full bg-glow max-[22.5rem]:hidden"
           />
-          <p className="me-auto font-mono text-xs tracking-[0.06em] whitespace-nowrap text-text uppercase max-[22rem]:tracking-normal">
+          <p className="me-auto font-mono text-xs tracking-[0.06em] whitespace-nowrap text-text uppercase max-[22.5rem]:tracking-normal">
             {copy.label}
           </p>
           <TextLink
             href={copy.privacy.href}
             variant="muted"
-            // Below 352 px the pill drops the link's arrow, so it stays one
-            // line on a 320 px screen.
-            className="inline-flex min-h-9 items-center px-2 text-[0.8125rem] max-[22rem]:px-1 max-[22rem]:[&_svg]:hidden"
+            // Below 360 px the pill drops its dot and some padding, so it stays
+            // one line on a 320 px screen. From there to 364 px its words
+            // need 4 px of the padding here.
+            className="inline-flex min-h-9 items-center px-2 text-[0.8125rem] max-[22.5rem]:px-1 max-[22.75rem]:px-1.5"
           >
             {copy.privacy.label}
           </TextLink>
@@ -106,7 +109,7 @@ export function ConsentCard() {
             }}
             className={cx(
               SMALL_BUTTON,
-              "border border-edge/55 px-3 text-[0.8125rem] font-medium whitespace-nowrap text-text hover:border-edge hover:text-paper max-[22rem]:px-2.5",
+              "border border-edge/55 px-3 text-[0.8125rem] font-medium whitespace-nowrap text-text hover:border-edge hover:text-paper max-[22.5rem]:px-2.5",
             )}
           >
             {copy.turnOff}

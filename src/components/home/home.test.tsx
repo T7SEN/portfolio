@@ -298,6 +298,12 @@ describe("Hero", () => {
       const heights = classesOf(target).filter((name) =>
         /^(?:max-sm:)?min-h-1[13]$/.test(name),
       );
+      // Sideways on a phone the 52 px actions come down to 44 px, no lower.
+      expect(
+        classesOf(target).filter(
+          (name) => /:min-h-/.test(name) && !/:min-h-1[13]$/.test(name),
+        ),
+      ).toEqual([]);
       expect(heights.length, linkName(target)).toBeGreaterThan(0);
       expect(classesOf(target)).not.toContain("max-sm:min-h-0");
     }
@@ -326,6 +332,49 @@ describe("Hero", () => {
     expect(skip?.lastElementChild).toBe(arrows[1]);
     expect(classesOf(arrows[0])).toContain("max-sm:hidden");
     expect(classesOf(arrows[1])).toContain("sm:hidden");
+  });
+
+  it("REQ-NAV-01 on a phone held sideways the hero is one grid: the words, the dot's box beside them, then See the work, Send a message and Skip intro in the first three columns of one row", () => {
+    const sideways = "sm:max-lg:[@media(max-height:30rem)]:";
+    const host = render(<Hero />);
+    const box = host.querySelector("section > div");
+    expect(classesOf(box)).toContain(
+      `${sideways}grid-cols-[repeat(3,max-content)_minmax(0,1fr)]`,
+    );
+    // Every block between the grid and its cells dissolves.
+    const dot = host.querySelector('[data-stage="dot"]')?.parentElement;
+    const cells = [dot, ...host.querySelectorAll("a, [role=switch]")];
+    for (const cell of cells) {
+      for (
+        let block = cell?.parentElement;
+        block && block !== box;
+        block = block.parentElement
+      ) {
+        expect(classesOf(block)).toContain(`${sideways}contents`);
+      }
+    }
+    expect(classesOf(dot ?? null)).toEqual(
+      expect.arrayContaining([
+        `${sideways}col-start-4`,
+        `${sideways}row-span-3`,
+        `${sideways}row-start-1`,
+      ]),
+    );
+    expect(classesOf(host.querySelector('a[href="/work"]'))).toContain(
+      `${sideways}col-start-1`,
+    );
+  });
+
+  it("REQ-A11Y-06 on phones the hero paints over the field chapter's plates, which would grey its last row", () => {
+    const box = render(<Hero />).querySelector("section > div");
+    expect(classesOf(box)).toEqual(
+      expect.arrayContaining([
+        "max-sm:relative",
+        "max-sm:z-1",
+        "sm:max-lg:[@media(max-height:30rem)]:relative",
+        "sm:max-lg:[@media(max-height:30rem)]:z-1",
+      ]),
+    );
   });
 
   it("REQ-SCR-01 REQ-A11Y-05 the hero is the section named Intro, with one empty hidden box for the dot", () => {
@@ -1006,6 +1055,12 @@ describe("FieldStill, the wordmark on tier 3", () => {
     expect(image?.getAttribute("loading")).toBe("lazy");
     const still = container.querySelector('[data-part="field-still"]');
     expect(classesOf(still)).toContain("opacity-0");
+    // Upright, the picture is as wide as the screen at its own shape, so a
+    // tall phone cuts no letter off at the sides.
+    expect(classesOf(still)).toContain("overflow-hidden");
+    expect(classesOf(image)).toEqual(
+      expect.arrayContaining(["portrait:aspect-9/16", "portrait:h-auto"]),
+    );
 
     await act(async () => {
       image?.dispatchEvent(new Event("load"));

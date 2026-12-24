@@ -42,7 +42,7 @@ export function TierReadout({ variant, className }: TierReadoutProps) {
       <p
         data-part="tier-readout"
         className={cx(
-          "min-h-[1.4em] font-mono text-[0.6875rem] leading-[1.4] tracking-[0.08em] text-muted uppercase",
+          "min-h-[1.4em] font-mono text-xs leading-[1.4] tracking-[0.08em] text-muted uppercase",
           className,
         )}
       >

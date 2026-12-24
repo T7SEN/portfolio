@@ -94,6 +94,8 @@ export function PrivacyContents({ name, parts }: PrivacyContentsProps) {
                 // parts from 1024 px; the part being read in glow.
                 "inline-flex min-h-11 items-center rounded-full border border-edge/40 px-4 text-sm text-muted transition-colors hover:text-paper focus-visible:text-paper lg:rounded-none lg:border-0 lg:px-0",
                 "aria-[current=location]:border-glow/60 aria-[current=location]:text-text lg:aria-[current=location]:text-glow",
+                // A contrast theme takes the colours away.
+                "forced-colors:aria-[current=location]:underline forced-colors:aria-[current=location]:decoration-2 forced-colors:aria-[current=location]:underline-offset-4",
               )}
             >
               {part.label}

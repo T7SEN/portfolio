@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CALM_ATTRIBUTE, createCalmStore } from "./calm-store";
+import { CALM_ATTRIBUTE, createCalmStore, FRAME_LIMIT_MS } from "./calm-store";
 
 const KEY = "portfolio:calm";
 
@@ -351,5 +351,126 @@ describe("calm store", () => {
       chosen: false,
     });
     expect(() => store.subscribe(() => undefined)).not.toThrow();
+  });
+
+  /** The fake window with frames and timers the test runs by hand. */
+  function framedWindow({ hidden = false }: { hidden?: boolean } = {}) {
+    const device = fakeWindow();
+    const frames: (() => void)[] = [];
+    const timers = new Map<number, { run: () => void; ms: number }>();
+    let lastTimer = 0;
+    Object.assign(device.win, {
+      document: { hidden },
+      requestAnimationFrame: (run: () => void) => frames.push(run),
+      setTimeout: (run: () => void, ms: number) => {
+        lastTimer += 1;
+        timers.set(lastTimer, { run, ms });
+        return lastTimer;
+      },
+      clearTimeout: (id: number) => timers.delete(id),
+    });
+    return {
+      ...device,
+      /** The frame's callbacks, before its paint. */
+      drawFrame: () => frames.splice(0).forEach((run) => run()),
+      /** What runs once ms have gone by: 0 is right after the paint. */
+      runTimers(ms: number) {
+        for (const [id, timer] of [...timers]) {
+          if (timer.ms > ms || !timers.delete(id)) continue;
+          timer.run();
+        }
+      },
+      waiting: () => frames.length + timers.size,
+    };
+  }
+
+  it("REQ-PERF-02 REQ-A11Y-04 a press shows on the switches at once, and every other reader hears together, after that frame has painted", () => {
+    const device = framedWindow();
+    const store = createCalmStore(device.win);
+    const element = document.createElement("div");
+    const heard: string[] = [];
+    store.mirror(element);
+    store.subscribeShown(() => heard.push(`switch ${store.getShown().calm}`));
+    store.subscribe(() => heard.push(`page ${store.getSnapshot().calm}`));
+
+    store.press(true);
+    expect(heard).toEqual(["switch true"]);
+    expect(device.data.get(KEY)).toBe("on");
+    expect(store.getSnapshot().calm).toBe(false);
+    device.drawFrame();
+    expect(heard).toEqual(["switch true"]);
+    expect(element.hasAttribute(CALM_ATTRIBUTE)).toBe(false);
+
+    device.runTimers(0);
+    expect(heard).toEqual(["switch true", "page true"]);
+    expect(store.getSnapshot()).toEqual(store.getShown());
+    expect(element.hasAttribute(CALM_ATTRIBUTE)).toBe(true);
+    expect(device.waiting()).toBe(0);
+  });
+
+  it("REQ-A11Y-04 a press in a hidden tab, and one whose tab hides before the frame, still reach every reader", () => {
+    const hidden = createCalmStore(framedWindow({ hidden: true }).win);
+    hidden.press(true);
+    expect(hidden.getSnapshot().calm).toBe(true);
+
+    const device = framedWindow();
+    const store = createCalmStore(device.win);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.press(true);
+    device.runTimers(FRAME_LIMIT_MS);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().calm).toBe(true);
+    // The frame that comes later changes nothing more.
+    device.drawFrame();
+    device.runTimers(0);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("REQ-A11Y-04 pressed twice before the frame, the page never hears of the first press", () => {
+    const device = framedWindow();
+    const store = createCalmStore(device.win);
+    const shown = vi.fn();
+    const listener = vi.fn();
+    store.subscribeShown(shown);
+    store.subscribe(listener);
+
+    store.press(true);
+    store.press(false);
+    expect(shown).toHaveBeenCalledTimes(2);
+    expect(device.data.has(KEY)).toBe(false);
+    device.drawFrame();
+    device.runTimers(0);
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.getShown().calm).toBe(false);
+  });
+
+  it("REQ-A11Y-03 REQ-A11Y-04 the OS setting arriving between a press and its frame keeps both, for every reader at once", () => {
+    const device = framedWindow();
+    const store = createCalmStore(device.win);
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.press(true);
+    device.setSystem(true);
+    const both = { calm: true, system: true, chosen: true };
+    expect(store.getSnapshot()).toEqual(both);
+    expect(store.getShown()).toEqual(both);
+    device.drawFrame();
+    device.runTimers(0);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("REQ-A11Y-03 the switches watch the OS setting too, with no other reader about", () => {
+    const device = fakeWindow();
+    const store = createCalmStore(device.win);
+    const listener = vi.fn();
+    const stop = store.subscribeShown(listener);
+
+    device.setSystem(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getShown().calm).toBe(true);
+    stop();
+    expect(device.listeners.size).toBe(0);
   });
 });

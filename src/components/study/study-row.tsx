@@ -69,7 +69,8 @@ const ROW_DETAILS = cx(
 // the field forms the study's shape, and its details on the end side. Below
 // 1024 px the frame sits above the details. Its title and its frame morph
 // into the study page's title and picture when the study opens from here
-// without the field (REQ-MOT-02). A whole number among its figures counts up
+// without the field (REQ-MOT-02). The study link's words are the same in
+// every row, so its name goes on with the title, visually hidden. A whole number among its figures counts up
 // once as it comes on screen (REQ-MOT-06).
 export function StudyRow({ study, readLabel }: StudyRowProps) {
   const { listing, slug } = study;
@@ -120,8 +121,11 @@ export function StudyRow({ study, readLabel }: StudyRowProps) {
         </dl>
         {listing.quote !== undefined && <RowQuote quote={listing.quote} />}
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1">
+          {/* A label, not hidden text, as in the study table: Chromium sets a
+              visually hidden span apart with a space before the comma. */}
           <TextLink
             href={studyHref(slug)}
+            aria-label={`${readLabel}, ${study.title}`}
             className="inline-flex min-h-11 items-center text-[0.9375rem] font-medium"
           >
             {readLabel}

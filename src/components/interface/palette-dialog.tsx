@@ -32,6 +32,7 @@ import { requestEgg } from "@/lib/eggs";
 import { isFieldRoute } from "@/lib/field-routes";
 import { drawnTier, navTypes } from "@/lib/nav-direction";
 import { overlayStore } from "@/lib/overlay-store";
+import { pageLeave } from "@/lib/page-leave";
 import {
   soundStore,
   type SoundStatus,
@@ -41,6 +42,7 @@ import { type TierChoice, tierChoiceStore } from "@/lib/tier-choice-store";
 import { tierStore } from "@/lib/tier-store";
 
 import { refusalFor } from "./egg-refusal";
+import { watchKeyboardRoom } from "./keyboard-room";
 import { CloseIcon, SearchIcon } from "./menu-icons";
 import { copyText, openAddress } from "./palette-actions";
 import {
@@ -165,8 +167,12 @@ export default function PaletteDialog() {
           // first page (about 47.75rem with the analytics row), so Go to,
           // Settings and Actions all show at 1280 by 800 [T7SEN, 15 Nov
           // 2026: "the palette list is too long"]; it always ends 1rem
-          // above the screen's foot.
-          className="fixed inset-x-2 top-2 z-60 mx-auto flex max-h-[calc(100dvh-1rem)] max-w-160 flex-col overflow-hidden rounded-[10px] border border-edge/60 bg-surface text-text outline-hidden transition-opacity duration-200 ease-out [--palette-top:max(1rem,min(12svh,calc(50svh-23.875rem)))] sm:top-(--palette-top) sm:max-h-[calc(100svh-var(--palette-top)-1rem)] starting:opacity-0"
+          // above the screen's foot, or above a phone's keyboard
+          // (keyboard-room.ts). Where that leaves little (data-short), all
+          // under the search field scrolls as one: a list that scrolled alone
+          // kept 16 px beside the tier note or a failed copy's address.
+          ref={watchKeyboardRoom}
+          className="fixed inset-x-2 top-[calc(0.5rem+var(--keyboard-shift,0px))] z-60 mx-auto flex max-h-[calc(min(100dvh,var(--keyboard-room,100dvh))-1rem)] max-w-160 flex-col overflow-hidden rounded-[10px] border border-edge/60 bg-surface text-text outline-hidden transition-opacity duration-200 ease-out [--palette-top:max(1rem,min(12svh,calc(50svh-23.875rem)))] data-short:scroll-pt-18 data-short:overflow-y-auto data-short:overscroll-contain sm:top-[calc(var(--palette-top)+var(--keyboard-shift,0px))] sm:max-h-[calc(min(100svh,var(--keyboard-room,100svh))-var(--palette-top)-1rem)] starting:opacity-0"
         >
           <Dialog.Title className="sr-only">{paletteCopy.name}</Dialog.Title>
           <PaletteBody pathname={pathname} onCloseAfterRun={closeAfterRun} />
@@ -204,9 +210,10 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
     soundStore.getSnapshot,
     soundStore.getServerSnapshot,
   );
+  // As its switches show it, so the row answers a press at once.
   const calm = useSyncExternalStore(
-    calmStore.subscribe,
-    calmStore.getSnapshot,
+    calmStore.subscribeShown,
+    calmStore.getShown,
     calmStore.getServerSnapshot,
   );
   const choice = useSyncExternalStore(
@@ -374,6 +381,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
   // (REQ-MOT-01, REQ-MOT-02).
   function goTo(href: string) {
     onCloseAfterRun();
+    pageLeave.begin(href);
     router.push(href, {
       transitionTypes: navTypes(pathname, href, {
         tier: drawnTier(tierStore.getSnapshot()),
@@ -439,8 +447,8 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
         soundStore.tick("select");
         // Asks for the opposite of what the row shows; under the OS setting
         // that clears only the visitor's own choice, and calm stays on.
-        calmStore.setChosen(!calm.calm);
-        const next = calmStore.getSnapshot();
+        calmStore.press(!calm.calm);
+        const next = calmStore.getShown();
         announce(
           next.system
             ? paletteCopy.calmSystem
@@ -568,13 +576,15 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
         value={active}
         onValueChange={setActive}
         onKeyDown={onKeyDown}
-        className="flex min-h-0 flex-col outline-hidden"
+        // In a short panel its box gives way, so the search field can hold
+        // to the panel's top.
+        className="flex min-h-0 flex-col outline-hidden in-data-short:contents"
       >
         {/* Below 640 px the magnifier and the tier chip give their room to
             the words, which stay at 16 px so a phone does not zoom in. */}
         <div
           className={cx(
-            "flex min-h-16 shrink-0 items-center gap-3 border-b ps-4 pe-2.5 sm:min-h-[4.375rem] sm:ps-5",
+            "flex min-h-16 shrink-0 items-center gap-3 border-b ps-4 pe-2.5 in-data-short:sticky in-data-short:top-0 in-data-short:z-10 in-data-short:bg-surface sm:min-h-[4.375rem] sm:ps-5",
             PANEL_RULE,
           )}
         >
@@ -590,7 +600,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
               >
                 <BackIcon className="size-4.5" />
               </button>
-              <span className="shrink-0 rounded-[4px] bg-raised px-2 py-1 font-mono text-[0.6875rem] leading-none tracking-[0.04em] text-muted max-sm:hidden">
+              <span className="shrink-0 rounded-[4px] bg-raised px-2 py-1 font-mono text-xs leading-none tracking-[0.04em] text-muted max-sm:hidden">
                 {paletteCopy.settings.tier}
               </span>
             </>
@@ -619,7 +629,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
             className="grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-md text-muted transition-colors hover:text-paper focus-visible:text-paper max-sm:-me-1.5"
           >
             {finePointer ? (
-              <span className="rounded-[4px] bg-raised px-2 py-1 font-mono text-[0.6875rem] leading-none tracking-[0.04em]">
+              <span className="rounded-[4px] bg-raised px-2 py-1 font-mono text-xs leading-none tracking-[0.04em]">
                 {paletteCopy.close.key}
               </span>
             ) : (
@@ -632,7 +642,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
           ref={listRef}
           label={paletteCopy.listName}
           data-lenis-prevent
-          className="min-h-0 scroll-py-2 overflow-y-auto overscroll-contain px-2.5 pt-1.5 pb-2.5"
+          className="min-h-0 scroll-py-2 overflow-y-auto overscroll-contain px-2.5 pt-1.5 pb-2.5 in-data-short:shrink-0 in-data-short:overflow-visible"
         >
           <Command.Empty className="px-3 py-8 text-center text-sm text-muted">
             {paletteCopy.empty}
@@ -783,14 +793,14 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
             aria-label={paletteCopy.addressName}
             data-part="palette-address"
             onFocus={(event) => event.currentTarget.select()}
-            className="w-full rounded-md border border-glow bg-void px-3 py-2.5 font-mono text-sm text-text"
+            className="w-full rounded-md border border-glow bg-void px-3 py-2.5 font-mono text-base text-text sm:text-sm"
           />
         </div>
       )}
 
       <div
         className={cx(
-          "flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-5 py-3 font-mono text-[0.6875rem] leading-snug tracking-[0.04em] text-muted",
+          "flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-5 py-3 font-mono text-xs leading-snug tracking-[0.04em] text-muted in-data-short:hidden",
           PANEL_RULE,
         )}
       >
@@ -814,14 +824,15 @@ function fallbackFor(
 }
 
 // The menu's own keys (arrows, Enter) belong to the search; on the close
-// and back buttons Enter presses the button.
+// and back buttons Enter presses the button. Tab goes on to the dialog,
+// which takes it round from the last control to the first.
 function keepKeys(event: KeyboardEvent<HTMLElement>) {
-  event.stopPropagation();
+  if (event.key !== "Tab") event.stopPropagation();
 }
 
 function GroupHeading({ children }: { children: ReactNode }) {
   return (
-    <span className="block px-3 pt-3.5 pb-2.5 font-mono text-[0.6875rem] leading-none tracking-[0.16em] text-muted uppercase">
+    <span className="block px-3 pt-3.5 pb-2.5 font-mono text-xs leading-none tracking-[0.16em] text-muted uppercase">
       {children}
     </span>
   );
@@ -857,7 +868,7 @@ function Row({
       value={value}
       data-sound-control={isSoundControl ? "" : undefined}
       onSelect={onSelect}
-      className="group flex min-h-11 cursor-pointer flex-wrap items-center gap-x-4 rounded-md px-3 py-2.5 text-[0.9375rem] leading-snug text-text data-[selected=true]:bg-raised data-[selected=true]:text-glow"
+      className="group flex min-h-11 cursor-pointer flex-wrap items-center gap-x-4 rounded-md px-3 py-2.5 text-[0.9375rem] leading-snug text-text data-[selected=true]:bg-raised data-[selected=true]:text-glow forced-colors:data-[selected=true]:outline-2 forced-colors:data-[selected=true]:-outline-offset-2 forced-colors:data-[selected=true]:outline-[Highlight]"
     >
       <span className="min-w-0 flex-1">{label}</span>
       {detail !== null && (
@@ -877,7 +888,7 @@ function Row({
       {showEnter && (
         <span
           aria-hidden="true"
-          className="hidden font-mono text-[0.6875rem] tracking-[0.04em] text-muted group-data-[selected=true]:inline"
+          className="hidden font-mono text-xs tracking-[0.04em] text-muted group-data-[selected=true]:inline"
         >
           {paletteCopy.enterKey}
         </span>

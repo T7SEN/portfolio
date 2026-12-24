@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { loaderCopy, loaderStepNumber } from "@/content/loader";
 import { colors } from "@/tokens/colors";
 
 import {
@@ -9,6 +10,7 @@ import {
   sceneLayout,
 } from "./index";
 import type { SceneOptions } from "./types";
+import { PLATE_STOPS } from "./world";
 
 // jsdom has no canvas, so the scene draws into a stub that counts its calls.
 function stubContext() {
@@ -262,5 +264,39 @@ describe("the loader's scene", () => {
     expect(wide).toMatchObject({ hole: 19, spacing: 28, cx: 640, cy: 354 });
     expect(phone.labelTop - phone.cy).toBe(150);
     expect(wide.labelTop - wide.cy).toBe(178);
+  });
+
+  test("REQ-A11Y-06 the label's dark patch is dense under the whole step number, so a comet behind it leaves the violet its contrast, and eases out to nothing at its rim", () => {
+    // The patch at a share of its radius, as the gradient draws it.
+    const patchAt = (r: number) => {
+      const next = PLATE_STOPS.findIndex(([at]) => at >= r);
+      const [toAt, to] = PLATE_STOPS[next] ?? [1, 0];
+      const [fromAt, from] = PLATE_STOPS[next - 1] ?? [0, to];
+      return toAt === fromAt
+        ? to
+        : from + ((to - from) * (r - fromAt)) / (toAt - fromAt);
+    };
+    // Geist Mono: 0.6em a letter and the label's tracking (loader-cover.tsx).
+    const sizes = [
+      { layout: sceneLayout(1280, 800, false), px: 12, tracking: 0.16 },
+      { layout: sceneLayout(375, 812, true), px: 12, tracking: 0.14 },
+    ];
+    for (const { layout, px, tracking } of sizes) {
+      for (const step of [1, 2, 3, 4] as const) {
+        const letters =
+          loaderStepNumber(step).length + loaderCopy.steps[step].length;
+        const half = (letters * (0.6 + tracking) * px + 0.9 * px) / 2;
+        for (const y of [layout.labelTop, layout.labelTop + 1.4 * px]) {
+          const r = Math.hypot(
+            half / layout.plateW,
+            (y - layout.plateY) / layout.plateH,
+          );
+          expect(patchAt(r)).toBeGreaterThanOrEqual(0.93);
+        }
+      }
+    }
+    expect(PLATE_STOPS.at(-1)).toEqual([1, 0]);
+    const strengths = PLATE_STOPS.map(([, strength]) => strength);
+    expect(strengths).toEqual([...strengths].sort((a, b) => b - a));
   });
 });

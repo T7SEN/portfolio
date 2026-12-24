@@ -8,7 +8,7 @@ import { cx, MONO_CAPS } from "./class-names";
  */
 export type LabelTone = "muted" | "violet" | "glow";
 
-/** xs: 11 px (metric labels, notes under a link). sm: 12 px. md: 13 px (the eyebrow). */
+/** xs: 12 px, tighter (metric labels, notes under a link). sm: 12 px. md: 13 px (the eyebrow). */
 export type LabelSize = "xs" | "sm" | "md";
 
 type LabelProps = {
@@ -43,9 +43,10 @@ const TONES: Record<LabelTone, string> = {
 };
 
 // From the preview: chapter labels and the eyebrow track 0.16em, study labels
-// 0.14em, the 11 px metric labels 0.1em.
+// 0.14em, the metric labels 0.1em. No label is under 12 px (D-238), so xs and
+// sm differ in their tracking alone.
 const SIZES: Record<LabelSize, string> = {
-  xs: "text-[0.6875rem] leading-[1.4] tracking-[0.1em]",
+  xs: "text-xs leading-[1.4] tracking-[0.1em]",
   sm: "text-xs leading-[1.4] tracking-[0.14em]",
   md: "text-label tracking-[0.16em]",
 };

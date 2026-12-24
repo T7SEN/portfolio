@@ -19,7 +19,11 @@ import {
 import { expectNoAxeViolations } from "./support/axe";
 import { stubTurnstile } from "./support/contact";
 import {
+  DIALOG_CODE_MS,
   menuButton,
+  openMenu,
+  paletteInput,
+  paletteRow,
   transitionsDone,
   waitForHydration,
   withSoundHintSeen,
@@ -321,6 +325,109 @@ test("REQ-NAV-06 on the home page the address follows the chapter being read, th
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(page).toHaveURL(/\/$/);
   expect(await page.evaluate(() => history.length)).toBe(steps);
+});
+
+// The router drops a move under way when the address is written, so a link
+// pressed while the page still moved between chapters did nothing.
+for (const way of ["the footer's link", "the menu", "the palette"] as const) {
+  test(`REQ-NAV-06 REQ-NAV-01 a move from the home page through ${way} arrives, though the page scrolls to another chapter before the new page has loaded`, async ({
+    page,
+  }) => {
+    await withCardAnswered(page);
+    // The menu's study rows are links of their own; the footer's link and
+    // the menu's page links are one component.
+    const study = fullStudies[1];
+    if (study === undefined) throw new Error("No second full study.");
+    const to =
+      way === "the menu"
+        ? { href: studyHref(study.slug), heading: study.title }
+        : { href: site.privacy.href, heading: pages.privacy.heading };
+    // A slow network: nothing of the new page arrives until it is let go.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(new RegExp(`${to.href}\\?_rsc=`), async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goto("/");
+      await waitForHydration(page);
+      await placeChapter(page, "about", -1);
+      await expect(page).toHaveURL(/\/#about$/);
+
+      if (way === "the palette") {
+        await page.keyboard.press("Control+K");
+        await expect(paletteInput(page)).toBeFocused({
+          timeout: DIALOG_CODE_MS,
+        });
+        await paletteInput(page).fill("privacy");
+        await expect(paletteRow(page, /privacy/i).first()).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
+        await page.keyboard.press("Enter");
+      } else if (way === "the menu") {
+        const menu = await openMenu(page);
+        await menu.locator(`[data-part="menu-row"][href="${to.href}"]`).click();
+      } else {
+        await page
+          .getByRole("contentinfo")
+          .getByRole("link", { name: site.privacy.label, exact: true })
+          .click();
+      }
+      await placeChapter(page, "work", -1);
+      await page.waitForTimeout(500);
+      release();
+      await expect(page).toHaveURL(new RegExp(`${to.href}$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        to.heading,
+      );
+    } finally {
+      release();
+    }
+  });
+}
+
+test("REQ-NAV-06 on the home page a press on the logo takes back a move that has not arrived, and the address follows the chapters again", async ({
+  page,
+}) => {
+  await withCardAnswered(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/privacy\?_rsc=/, async (route) => {
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  try {
+    await page.goto("/");
+    await waitForHydration(page);
+    await placeChapter(page, "about", -1);
+    await expect(page).toHaveURL(/\/#about$/);
+    await page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: site.privacy.label, exact: true })
+      .click();
+    await page
+      .locator('[data-part="site-bar"]')
+      .getByRole("link", { name: site.names.logoLink })
+      .click();
+    // The logo's own move ends at the top of the page, on a busy machine
+    // after the first scroll here, so each place is taken until it holds.
+    for (const id of ["work", "about"]) {
+      await expect(async () => {
+        await placeChapter(page, id, -1);
+        await expect(page).toHaveURL(new RegExp(`/#${id}$`), {
+          timeout: 1_000,
+        });
+      }).toPass({ timeout: 10_000 });
+    }
+  } finally {
+    release();
+  }
 });
 
 test("REQ-NAV-06 REQ-LOAD-01 a load of /#about keeps its address while the cover holds the page at the top, then lands on About with it", async ({

@@ -23,10 +23,22 @@ export type CalmStore = {
   getServerSnapshot(): CalmSnapshot;
   subscribe(listener: () => void): () => void;
   /**
-   * The toggle. It can only add calm: while the system asks for reduced
-   * motion, calm stays on whatever the toggle says.
+   * The choice, heard by everything at once. It can only add calm: while the
+   * system asks for reduced motion, calm stays on whatever the choice says.
    */
   setChosen(on: boolean): void;
+  /**
+   * The toggle under a visitor's finger. The switches show the choice in the
+   * very next frame, and everything else that reads calm changes together
+   * right after that frame has painted: the page's own work for calm (the
+   * making-of folds up, the whole page is styled again) is far too long to
+   * hold the press's paint for (REQ-PERF-02). The choice is remembered at
+   * once.
+   */
+  press(on: boolean): void;
+  /** What a switch shows: the choice just pressed, else the snapshot. */
+  getShown(): CalmSnapshot;
+  subscribeShown(listener: () => void): () => void;
   /**
    * Writes calm onto the element as data-calm, for CSS, and keeps it current
    * while held. The returned function lets go; when the last holder of an
@@ -35,6 +47,10 @@ export type CalmStore = {
    */
   mirror(element: Element): () => void;
 };
+
+// How long a press waits for a frame that does not come: a tab hidden just
+// after the press draws none.
+export const FRAME_LIMIT_MS = 300;
 
 // What the static HTML assumes before any script runs: motion allowed,
 // because CSS already honours the OS setting by itself (globals.css).
@@ -69,6 +85,29 @@ function sessionStorageOf(win: Window): Storage | null {
   }
 }
 
+function isEqual(a: CalmSnapshot, b: CalmSnapshot): boolean {
+  return a.calm === b.calm && a.system === b.system && a.chosen === b.chosen;
+}
+
+// Runs a task once the next frame has painted: a frame's callbacks run just
+// before its paint, and a timer they set just after it. With no frame to
+// wait for (a hidden tab), at once.
+function afterPaint(win: Window | undefined, task: () => void) {
+  if (win?.requestAnimationFrame === undefined || win.document?.hidden) {
+    task();
+    return;
+  }
+  let isDone = false;
+  const once = () => {
+    if (isDone) return;
+    isDone = true;
+    win.clearTimeout(limit);
+    task();
+  };
+  const limit = win.setTimeout(once, FRAME_LIMIT_MS);
+  win.requestAnimationFrame(() => win.setTimeout(once, 0));
+}
+
 // A plain store with no React import, read through useSyncExternalStore like
 // the tier store. The media query is watched only while someone listens.
 export function createCalmStore(
@@ -77,7 +116,10 @@ export function createCalmStore(
   const query = win?.matchMedia?.(REDUCED_MOTION) ?? null;
   const storage = win === undefined ? null : sessionStorageOf(win);
   const listeners = new Set<() => void>();
+  const switches = new Set<() => void>();
   let snapshot: CalmSnapshot | null = null;
+  // The choice the switches show while the rest of the page has yet to hear.
+  let pressed: CalmSnapshot | null = null;
 
   function compute(chosen: boolean): CalmSnapshot {
     const system = query?.matches ?? false;
@@ -89,35 +131,45 @@ export function createCalmStore(
     return snapshot;
   }
 
+  const getShown = () => pressed ?? current();
+
+  const tell = (heard: Set<() => void>) => {
+    for (const listener of [...heard]) listener();
+  };
+
   function update(next: CalmSnapshot) {
     const previous = current();
-    if (
-      previous.calm === next.calm &&
-      previous.system === next.system &&
-      previous.chosen === next.chosen
-    ) {
-      return;
-    }
-    snapshot = next;
-    for (const listener of [...listeners]) listener();
+    const shown = getShown();
+    pressed = null;
+    const isSame = isEqual(previous, next);
+    if (!isSame) snapshot = next;
+    if (!isEqual(shown, next)) tell(switches);
+    if (!isSame) tell(listeners);
   }
 
-  const onSystemChange = () => update(compute(current().chosen));
+  const onSystemChange = () => update(compute(getShown().chosen));
 
-  function subscribe(listener: () => void) {
-    if (listeners.size === 0) {
+  const subscribeTo = (heard: Set<() => void>) => (listener: () => void) => {
+    if (listeners.size + switches.size === 0) {
       query?.addEventListener("change", onSystemChange);
       // The setting may have changed while nobody listened.
       onSystemChange();
     }
-    listeners.add(listener);
+    heard.add(listener);
     return () => {
-      listeners.delete(listener);
-      if (listeners.size === 0) {
+      heard.delete(listener);
+      if (listeners.size + switches.size === 0) {
         query?.removeEventListener("change", onSystemChange);
       }
     };
-  }
+  };
+  const subscribe = subscribeTo(listeners);
+
+  // Through update, so a change of the OS setting in between is not lost and
+  // a choice already settled another way is left alone.
+  const settle = () => {
+    if (pressed !== null) update(compute(pressed.chosen));
+  };
 
   // Each mirrored element with how many holders it has. Two islands may hold
   // the html element at once; the first to let go must not take it away.
@@ -136,10 +188,22 @@ export function createCalmStore(
     getSnapshot: current,
     getServerSnapshot: () => INITIAL,
     subscribe,
+    getShown,
+    subscribeShown: subscribeTo(switches),
 
     setChosen(on) {
       writeChosen(storage, on);
       update(compute(on));
+    },
+
+    press(on) {
+      writeChosen(storage, on);
+      const isWaiting = pressed !== null;
+      pressed = compute(on);
+      tell(switches);
+      // A second press before the first has gone through only changes what
+      // goes through.
+      if (!isWaiting) afterPaint(win, settle);
     },
 
     mirror(element) {

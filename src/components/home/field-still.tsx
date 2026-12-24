@@ -17,7 +17,12 @@ import { FIELD_STILLS } from "./field-stills";
  * wordmark, so its alt names it (REQ-A11Y-05). The void under it keeps the
  * field still behind the page from showing through. No veil lies over it,
  * as none lies over the study stills in their frames, so the wordmark is as
- * bright as they are. The words held over it keep their contrast through
+ * bright as they are. The tall picture takes the screen's width and its own
+ * height, so a screen taller than 9 to 16 shows the wordmark whole with the
+ * void above and below it, and a shorter one crops only the top and foot.
+ * Set by its own box, not by a media query on the window's shape: a phone's
+ * window grows as its bars hide while this screen keeps its height (svh).
+ * The words held over it keep their contrast through
  * their own plates (held-plate.tsx): with no open veil under them, each
  * plate is the void at VEIL_TEXT itself while the still shows, which the
  * class below sets for every held plate after this element (a unit test
@@ -39,7 +44,7 @@ export function FieldStill() {
     <div
       data-part="field-still"
       className={cx(
-        "absolute inset-0 -z-20 bg-void transition-opacity duration-700 ease-out [&~*_[data-part=own-plate]]:[--plate:color-mix(in_srgb,var(--color-void)_80%,transparent)]",
+        "absolute inset-0 -z-20 overflow-hidden bg-void transition-opacity duration-700 ease-out [&~*_[data-part=own-plate]]:[--plate:color-mix(in_srgb,var(--color-void)_80%,transparent)]",
         status === "loaded" ? "opacity-100" : "opacity-0",
       )}
     >
@@ -54,7 +59,7 @@ export function FieldStill() {
           fetchPriority="low"
           onLoad={() => setStatus("loaded")}
           onError={() => setStatus("failed")}
-          className="absolute inset-0 size-full object-cover"
+          className="absolute inset-0 size-full object-cover portrait:inset-y-auto portrait:top-1/2 portrait:aspect-9/16 portrait:h-auto portrait:-translate-y-1/2"
         />
       </picture>
     </div>

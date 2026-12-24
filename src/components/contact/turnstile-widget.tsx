@@ -25,8 +25,11 @@ type TurnstileWidgetProps = {
   resets: number;
   /** A fresh token, or null when the one held has run out. */
   onToken: (token: string | null) => void;
-  /** The script did not load, or the check cannot run in this browser. */
-  onBlocked: () => void;
+  /**
+   * The script did not load, or the check cannot run in this browser.
+   * isEmpty: nothing of Cloudflare's is in the box, so its room is free.
+   */
+  onBlocked: (isEmpty: boolean) => void;
 };
 
 /**
@@ -68,6 +71,9 @@ export function TurnstileWidget({
       render(lease);
     };
 
+    const block = () =>
+      handlers.current.onBlocked(container.childElementCount === 0);
+
     const render = ({ ready }: ReturnType<typeof requestTurnstile>) =>
       ready.then(
         (api) => {
@@ -86,22 +92,22 @@ export function TurnstileWidget({
               "expired-callback": () => handlers.current.onToken(null),
               "timeout-callback": () => handlers.current.onToken(null),
               "error-callback": () => {
-                handlers.current.onBlocked();
+                block();
                 return true;
               },
-              "unsupported-callback": () => handlers.current.onBlocked(),
+              "unsupported-callback": block,
             });
           } catch {
             id = null;
           }
           if (typeof id !== "string") {
-            handlers.current.onBlocked();
+            block();
             return;
           }
           widget.current = { api, id };
         },
         () => {
-          if (isLive) handlers.current.onBlocked();
+          if (isLive) block();
         },
       );
 
@@ -142,7 +148,7 @@ export function TurnstileWidget({
     try {
       current.api.reset(current.id);
     } catch {
-      handlers.current.onBlocked();
+      handlers.current.onBlocked(false);
     }
   }, [resets]);
 

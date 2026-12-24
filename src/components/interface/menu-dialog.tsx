@@ -38,6 +38,7 @@ import type { StudySlug } from "@/content/types";
 import { calmStore } from "@/lib/calm-store";
 import { MENU_MOVE, pathOf } from "@/lib/nav-direction";
 import { overlayStore } from "@/lib/overlay-store";
+import { pageLeave } from "@/lib/page-leave";
 
 import { MENU_CONTROL } from "./menu-button";
 import { MenuCloseIcon } from "./menu-icons";
@@ -601,6 +602,7 @@ function ProjectRow({ row, active, current, onActive }: ProjectRowProps) {
     <Link
       href={row.href}
       transitionTypes={types}
+      onNavigate={() => pageLeave.begin(row.href)}
       data-part="menu-row"
       data-active={active}
       aria-current={current ? "page" : undefined}
@@ -630,7 +632,16 @@ function ProjectRow({ row, active, current, onActive }: ProjectRowProps) {
             : "text-[1.25rem] text-muted sm:text-heading",
         )}
       >
-        <span className="min-w-0 break-words">{row.title}</span>
+        <span
+          className={cx(
+            "min-w-0 break-words",
+            // Forced colours take the glow away (REQ-A11Y-01).
+            current &&
+              "forced-colors:underline forced-colors:decoration-2 forced-colors:underline-offset-4",
+          )}
+        >
+          {row.title}
+        </span>
         <ArrowIcon
           direction="forward"
           className="size-[0.6em] -translate-x-1.5 opacity-0 [transition:opacity_200ms_cubic-bezier(0.4,0,0.2,1),translate_420ms_cubic-bezier(0.16,1,0.3,1)] group-data-[active=true]:translate-x-0 group-data-[active=true]:opacity-100 motion-reduce:translate-none! rtl:translate-x-1.5 rtl:group-data-[active=true]:translate-x-0 calm:translate-none!"
@@ -772,13 +783,14 @@ function ProjectPreview({ row }: { row: MenuRow }) {
       // Below 1024 px it follows the list, the links and Calm, filling the
       // room a phone's menu left empty [T7SEN, 15 Nov 2026: "Preview card
       // below (Recommended)"]: a compact card, the frame small beside the
-      // line, so it fits that room rather than a screen of its own.
-      className="max-lg:grid max-lg:max-w-xl max-lg:grid-cols-[8.5rem_minmax(0,1fr)] max-lg:items-center max-lg:gap-x-4 lg:pt-10"
+      // line, so it fits that room rather than a screen of its own. With
+      // large text the words go under the frame, where they keep their room.
+      className="max-lg:flex max-lg:max-w-xl max-lg:flex-wrap max-lg:items-center max-lg:gap-x-4 max-lg:gap-y-3 lg:pt-10"
     >
       <div
         ref={frame}
         className={cx(
-          "relative aspect-[59/40] overflow-hidden rounded-2xl border bg-void",
+          "relative aspect-[59/40] overflow-hidden rounded-2xl border bg-void max-lg:w-34 max-lg:flex-none",
           RULE,
         )}
       >
@@ -823,7 +835,7 @@ function ProjectPreview({ row }: { row: MenuRow }) {
           )}
         />
       </div>
-      <div ref={words} className="min-w-0">
+      <div ref={words} className="min-w-0 max-lg:flex-[1_1_8rem]">
         <p className="text-sm leading-snug text-muted max-lg:line-clamp-3 lg:mt-6 lg:text-[1.0625rem] lg:leading-[1.6]">
           {shown.line}
         </p>

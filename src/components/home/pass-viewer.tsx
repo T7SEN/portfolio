@@ -28,6 +28,7 @@ import { useFinePointer } from "./use-fine-pointer";
 import {
   CATCH_HOLD_MS,
   catchRest,
+  entryCard,
   glideCard,
   isPageKey,
   keyStep,
@@ -115,22 +116,64 @@ export function isPassLive(
   return LIVE_PASSES[tier].includes(pass);
 }
 
-// Whether the screen is tall enough for the sliding row (SLIDE_ROOM): false
-// in the static HTML and while React takes it over, so both draw the still
-// grid, then read again whenever the screen crosses the line. A browser
-// that cannot answer keeps the grid.
-function subscribeToRoom(onChange: () => void) {
-  const query = window.matchMedia?.(SLIDE_ROOM);
-  query?.addEventListener("change", onChange);
-  return () => query?.removeEventListener("change", onChange);
-}
-
+/**
+ * Whether the screen is tall enough for the sliding row (SLIDE_ROOM). A
+ * browser that cannot answer, and the server, keep the still grid.
+ */
 function hasRoom(): boolean {
+  if (typeof window === "undefined") return false;
   return window.matchMedia?.(SLIDE_ROOM).matches ?? false;
 }
 
-function noRoomYet(): boolean {
+// Whether the page's script has taken the static HTML over: false in it and
+// while React does, so both draw the still grid.
+function subscribeToNothing() {
+  return () => {};
+}
+
+function hasTakenOver(): boolean {
+  return true;
+}
+
+function notYetTakenOver(): boolean {
   return false;
+}
+
+/** What the line under the title takes, its gap included, in pixels. */
+function introRoom(introLine: HTMLElement): number {
+  return introLine.offsetHeight + INTRO_GAP_PX;
+}
+
+/**
+ * How far the page scrolls while the screen is held, in page pixels: the
+ * stretch less the held screen's own height. Never the window's height,
+ * which a phone's address bar changes as it hides and shows: the cards'
+ * rests moved with it, so a flick could miss its card, the page settled
+ * twice, and a swipe off the last card moved nothing for 76 px.
+ */
+function slideTravel(stretch: DOMRect, screen: HTMLElement): number {
+  return stretch.height - screen.offsetHeight;
+}
+
+/**
+ * Whether the held screen shows everything it holds down to the buttons'
+ * focus ring, once the cards have risen into the line under the title's
+ * place below 1024 px. The row's own lift moves with the scroll, so its
+ * parts are read against each other. A screen that is not laid out has
+ * nothing to cut.
+ */
+function fitsScreen(screen: HTMLElement, introLine: HTMLElement): boolean {
+  const [heading, row] = screen.children;
+  const controls = row?.lastElementChild;
+  const height = screen.offsetHeight;
+  if (!heading || !row || !controls || height === 0) return true;
+  const isWide = window.matchMedia?.(WIDE_QUERY).matches ?? false;
+  const end =
+    heading.getBoundingClientRect().height +
+    controls.getBoundingClientRect().bottom -
+    row.getBoundingClientRect().top -
+    (isWide ? 0 : introRoom(introLine));
+  return end + RING_PX <= height;
 }
 
 /**
@@ -149,6 +192,10 @@ const CONTROL_CLASS = cx(
 
 /** The line under the title's gap above it, px (mt-4), lifted with it. */
 const INTRO_GAP_PX = 16;
+/** The buttons' focus ring outside them, with its gap, px. */
+const RING_PX = 4;
+/** Where a card's words stand beside its face: Tailwind's lg. */
+const WIDE_QUERY = "(min-width: 64rem)";
 
 /** The stretch's height: STRETCH_SCREENS screens (a test keeps them equal). */
 const STRETCH_CLASS = "h-[189svh]";
@@ -169,8 +216,9 @@ function unitOf(value: number): number {
  * frame, in the frame's order, each with its breakdown. The static HTML
  * lays them out as a still grid, so all five read before any script runs and
  * with none (REQ-CNT-01). Once the page's script runs on a screen with room
- * for a whole card (SLIDE_ROOM), and unless calm mode or reduced motion is
- * on (REQ-A11Y-03, REQ-A11Y-04), they become a row that slides sideways
+ * for a whole card (SLIDE_ROOM) that shows everything the slide holds once
+ * laid out (fitsScreen), and unless calm mode or reduced motion is on
+ * (REQ-A11Y-03, REQ-A11Y-04), they become a row that slides sideways
  * through a held screen as the page scrolls down: the page keeps its native
  * speed and its own scrollbar, and nothing is pinned by script (REQ-SCR-02).
  * The row rests at each card (pass-slide.ts). Every way steps one card
@@ -203,6 +251,7 @@ function unitOf(value: number): number {
 export function PassViewer({ heading, intro }: PassViewerProps) {
   const id = useId();
   const viewerRef = useRef<HTMLDivElement>(null);
+  const smallScreenRef = useRef<HTMLDivElement>(null);
   const stretchRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
@@ -225,8 +274,13 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     calmStore.getSnapshot,
     calmStore.getServerSnapshot,
   );
-  const hasSpace = useSyncExternalStore(subscribeToRoom, hasRoom, noRoomYet);
-  const isSliding = hasSpace && !calm;
+  const isTakenOver = useSyncExternalStore(
+    subscribeToNothing,
+    hasTakenOver,
+    notYetTakenOver,
+  );
+  const [canSlide, setCanSlide] = useState(hasRoom);
+  const isSliding = isTakenOver && canSlide && !calm;
   const isFine = useFinePointer();
   const middlePass = PASSES[middle] ?? PASSES[0];
   const isMiddleLive = isPassLive(middlePass, tier, {
@@ -237,6 +291,59 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
   // a work frame: where it is drawn live, the row's empty frames are open.
   const seesField =
     isSliding && tier.ready && (tier.tier === 1 || tier.tier === 2);
+
+  // Judges which of the two layouts the screen has room for (WCAG 1.4.12,
+  // 1.4.4), before the first paint of either and whenever what it depends
+  // on has changed size. The slide is measured itself: larger text, a
+  // visitor's own text spacing or a late font can make it taller than any
+  // room rule knows. The still grid cannot say whether the slide would fit,
+  // so it tries the slide again only once the screen, the words of its own
+  // first card or a font has changed since the grid was drawn, which the
+  // switch alone never does: the two never swap back and forth. The screen
+  // is read as the small viewport (svh), which a phone's toolbar hiding or
+  // showing leaves as it is, so that never switches them either.
+  useLayoutEffect(() => {
+    const smallScreen = smallScreenRef.current;
+    const screen = screenRef.current;
+    const introLine = introRef.current;
+    const track = trackRef.current;
+    const words = viewerRef.current?.querySelector<HTMLElement>(
+      'li [data-plate="own"]',
+    );
+    if (!smallScreen || !screen || !introLine || !words) return;
+    const read = () =>
+      [
+        smallScreen.offsetWidth,
+        smallScreen.offsetHeight,
+        isSliding ? "" : words.offsetHeight,
+      ].join(" ");
+    let seen = read();
+    const judge = () => {
+      const now = read();
+      const hasChanged = now !== seen;
+      seen = now;
+      if (isSliding && !fitsScreen(screen, introLine)) setCanSlide(false);
+      else if (hasChanged) setCanSlide(hasRoom());
+    };
+    judge();
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(judge);
+    // The slide stacks the heading, the cards and the controls.
+    const parts = isSliding
+      ? [screen.firstElementChild, track, track?.nextElementSibling]
+      : [words];
+    for (const part of [smallScreen, ...parts]) {
+      if (part) observer?.observe(part);
+    }
+    const onFonts = () => {
+      if (!isSliding) setCanSlide(hasRoom());
+    };
+    document.fonts?.addEventListener("loadingdone", onFonts);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener("loadingdone", onFonts);
+    };
+  }, [isSliding]);
 
   // The row's place follows the page's scroll on every frame it moves,
   // written straight to the track's style, so React draws again only when a
@@ -281,6 +388,11 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     let fingerAt = Number.NaN;
     let isRowTouch = false;
     let lastY = window.scrollY;
+    // The end card a finger or a flick from outside comes in by. The row
+    // stays on it, however far one late frame takes the page through the
+    // slide, until the page is let go or stops: the screen is held, so
+    // what the page runs past, and its way back, show nowhere.
+    let entry: number | null = null;
     const isRtl = () => document.documentElement.dir === "rtl";
     // The row's width per card: one card's start to the next card's.
     const cardStep = () => {
@@ -295,7 +407,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
 
     const rests = () => {
       const box = stretch.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
+      const travel = slideTravel(box, screen);
       if (!(travel > 0)) return null;
       const top = window.scrollY + box.top;
       return PASSES.map((_, index) => top + restProgress(index) * travel);
@@ -343,10 +455,10 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     const place = () => {
       frame = 0;
       const box = stretch.getBoundingClientRect();
-      const room = introLine.offsetHeight + INTRO_GAP_PX;
-      const travel = box.height - window.innerHeight;
+      const room = introRoom(introLine);
+      const travel = slideTravel(box, screen);
       const progress = travel > 0 ? -box.top / travel : 0;
-      const at = slideAt(progress);
+      const at = entry ?? slideAt(progress);
       track.style.setProperty("--pass-at", String(at));
       // Below 1024 px the screen's arrival keeps the label, the title and a
       // whole card: over the last two rooms of it (a room is what the line
@@ -366,6 +478,14 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       if (frame === 0) frame = window.requestAnimationFrame(place);
     };
 
+    // The page back on the rest of the card it came in by, at once: the row
+    // is drawn there already.
+    const toEntry = () => {
+      const top = entry === null ? undefined : rests()?.[entry];
+      if (top === undefined || Math.abs(window.scrollY - top) <= 1) return;
+      window.scrollTo({ top, behavior: "instant" });
+    };
+
     // Once the scroll has stopped with the row between two cards, the page
     // glides to where the card settleCard picks rests; the glide's own
     // scroll ends on that rest, so it settles once. A glide to a part of
@@ -375,8 +495,16 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       settleTimer = null;
       glideTargetRef.current = null;
       if (touches > 0 || isPressed || sectionTimer !== null) return;
+      if (entry !== null) {
+        if (releaseHold !== null) {
+          toEntry();
+          return;
+        }
+        entry = null;
+        schedule();
+      }
       const box = stretch.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
+      const travel = slideTravel(box, screen);
       if (!(travel > 0)) return;
       const card = settleCard(slideAt(-box.top / travel), direction);
       if (card === null) return;
@@ -409,14 +537,16 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     // leaves the page moving, the first card's rest the scroll crosses
     // (catchRest) holds the page: the root takes overflow hidden, as the
     // loader's hold does (hold-page.ts), which stops both the finger's
-    // scroll and the browser's momentum, and the page glides back to that
-    // rest. A page script cannot stop the momentum otherwise: in Chromium
+    // scroll and the browser's momentum, and the page goes back to that
+    // rest: at once from outside, where the row never left it (entry), and
+    // by a glide from inside. A page script cannot stop the momentum otherwise: in Chromium
     // setting the scroll went on under it, and neither CSS scroll snap with
     // scroll-snap-stop always nor a hold of 150 ms stopped flicks from more
     // than a screen away, the momentum going on once the page was let go.
     // So the hold lasts until CATCH_HOLD_MS after the finger lifts, longer
-    // than the momentum runs, and a new touch, the wheel or a key lets go at
-    // once. The touch is heard before the browser scrolls (not passive), so
+    // than the momentum runs, and a new touch, the wheel, a key or a click
+    // lets go at once: a mouse's click, or a screen reader's, brings no
+    // touch, and is heard before the control it presses. The touch is heard before the browser scrolls (not passive), so
     // its own scroll is never held.
     const letGo = () => {
       if (holdTimer !== null) clearTimeout(holdTimer);
@@ -435,18 +565,24 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       window.addEventListener("touchstart", letGo, { passive: false });
       window.addEventListener("wheel", letGo, { passive: true });
       window.addEventListener("keydown", letGo);
+      window.addEventListener("click", letGo, true);
       releaseHold = () => {
         window.removeEventListener("touchstart", letGo);
         window.removeEventListener("wheel", letGo);
         window.removeEventListener("keydown", letGo);
+        window.removeEventListener("click", letGo, true);
         if (overflow === "") html.style.removeProperty("overflow");
         else html.style.setProperty("overflow", overflow);
         if (gutter === "") html.style.removeProperty("scrollbar-gutter");
         else html.style.setProperty("scrollbar-gutter", gutter);
+        toEntry();
+        entry = null;
+        schedule();
       };
       // Held while the finger is down; from its lift, for CATCH_HOLD_MS.
       if (touches === 0) holdTimer = setTimeout(letGo, CATCH_HOLD_MS);
-      glideTo(top);
+      if (entry === null) glideTo(top);
+      else toEntry();
     };
     const endMomentum = () => {
       if (momentumTimer !== null) clearTimeout(momentumTimer);
@@ -492,6 +628,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       const isTouchScroll = (touches > 0 && !isRowTouch) || isMomentum;
       if (isTouchScroll && releaseHold === null) {
         const at = rests();
+        if (at !== null) entry ??= entryCard(lastY, at);
         const to = at === null ? null : catchRest(lastY, y, at);
         if (to !== null) {
           endMomentum();
@@ -632,7 +769,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       }
       event.preventDefault();
       const box = stretch.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
+      const travel = slideTravel(box, screen);
       if (!(travel > 0)) return;
       const toward = swipe.axis === "x" ? push : pull;
       const moved = Math.min(Math.max(toward / swipe.step, -1), 1);
@@ -686,7 +823,6 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     stretch.addEventListener("touchend", endSwipe, { passive: true });
     stretch.addEventListener("touchcancel", endSwipe, { passive: true });
     return () => {
-      if (frame !== 0) window.cancelAnimationFrame(frame);
       if (settleTimer !== null) clearTimeout(settleTimer);
       releaseWheel();
       window.removeEventListener("scroll", onScroll);
@@ -697,7 +833,10 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       window.removeEventListener("touchmove", onFingerMove);
       window.removeEventListener("touchend", onLift);
       endMomentum();
+      entry = null;
       letGo();
+      // After letting go, which asks for a frame of its own.
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("pointerdown", onPress);
       window.removeEventListener("pointerup", onRelease);
       window.removeEventListener("pointercancel", onRelease);
@@ -727,9 +866,10 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
   // there; Tab, which must show its card at once, jumps.
   const show = useCallback((pass: PassId, glide: boolean) => {
     const stretch = stretchRef.current;
-    if (stretch === null) return;
+    const screen = screenRef.current;
+    if (stretch === null || screen === null) return;
     const box = stretch.getBoundingClientRect();
-    const travel = box.height - window.innerHeight;
+    const travel = slideTravel(box, screen);
     if (!(travel > 0)) return;
     const top =
       window.scrollY + box.top + restProgress(PASSES.indexOf(pass)) * travel;
@@ -778,6 +918,12 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
           </span>
         ))}
       </div>
+      {/* The small viewport's size, for the room the slide has. */}
+      <div
+        ref={smallScreenRef}
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute h-svh w-full"
+      />
       {/* One tree in both modes, so the heading is never mounted again:
           the still grid lays it above the cards; the sliding row holds it
           at the top of the held screen. */}
@@ -797,7 +943,9 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
         >
           <Container
             className={
-              isSliding ? "relative shrink-0 pt-4 lg:pt-10" : "pt-20 lg:pt-32"
+              isSliding
+                ? "relative shrink-0 pt-4 lg:pt-10 lg:[@media(height<40rem)]:pt-6"
+                : "pt-20 lg:pt-32"
             }
           >
             <HeldPlate>{heading}</HeldPlate>
@@ -824,7 +972,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
                 is centred on the label's line: the container's top padding
                 less 4 px. */}
             {isSliding && (
-              <div className="absolute end-4 top-3 sm:end-6 lg:end-14 lg:top-9">
+              <div className="absolute end-4 top-3 sm:end-6 lg:end-14 lg:top-9 lg:[@media(height<40rem)]:top-5">
                 <HeldPlate>
                   <SectionLink
                     href="#about"
@@ -847,7 +995,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
           {isSliding ? (
             <div
               data-part="pass-row"
-              className="flex min-h-0 flex-1 flex-col justify-center-safe pt-4 pb-4 max-lg:[translate:0_calc(var(--pass-lift,0)*var(--pass-intro,0px)*-1)] lg:pt-6 lg:pb-6"
+              className="flex min-h-0 flex-1 flex-col justify-center-safe pt-4 pb-4 max-lg:[translate:0_calc(var(--pass-lift,0)*var(--pass-intro,0px)*-1)] lg:pt-6 lg:pb-6 lg:[@media(height<40rem)]:pt-4 lg:[@media(height<40rem)]:pb-4"
             >
               <ol
                 ref={trackRef}
@@ -863,7 +1011,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
               </ol>
               <div
                 data-part="pass-controls"
-                className="mt-6 flex items-center justify-center gap-4 lg:mt-8"
+                className="mt-6 flex items-center justify-center gap-4 px-2 lg:mt-8 lg:[@media(height<40rem)]:mt-5"
               >
                 <button
                   type="button"
@@ -883,14 +1031,20 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
                 <div className="flex min-w-0 flex-col items-center gap-2">
                   <PassRail middle={middle} />
                   {/* Seen, not read aloud: each card says its place, and a
-                      screen reader moves by the buttons, not by swipes. */}
+                      screen reader moves by the buttons, not by swipes.
+                      The first card's words, the longest, hold its room
+                      unseen, so the shorter ones on the last card move
+                      neither the buttons nor the card. */}
                   <HeldPlate>
                     <p
                       aria-hidden="true"
                       data-part="pass-hint"
-                      className="text-center font-mono text-[0.6875rem] leading-[1.4] text-muted"
+                      data-room={passHint(0, isFine)}
+                      className="grid text-center font-mono text-xs leading-[1.4] text-muted before:invisible before:content-[attr(data-room)] before:[grid-area:1/1]"
                     >
-                      {passHint(middle, isFine)}
+                      <span className="[grid-area:1/1]">
+                        {passHint(middle, isFine)}
+                      </span>
                     </p>
                   </HeldPlate>
                 </div>

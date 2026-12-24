@@ -27,7 +27,8 @@ const LABEL_ID = "study-contents-label";
  * The list of a study's parts, at the inline start and held in view from
  * 1024 px, with the part being read in glow. The static HTML is the plain
  * list of links, so it works with JavaScript off; the observer only marks
- * the current part, and it is disconnected on unmount. The list rises into
+ * the current part, and it is disconnected on unmount. A Windows contrast
+ * theme paints every link one colour, so there an underline marks it. The list rises into
  * view as one block when it starts below the first screen (REQ-MOT-05).
  */
 export function StudyContents({ label, parts, className }: StudyContentsProps) {
@@ -82,7 +83,9 @@ export function StudyContents({ label, parts, className }: StudyContentsProps) {
                 aria-current={isCurrent ? "location" : undefined}
                 className={cx(
                   "inline-flex min-h-11 items-center text-[0.9375rem]",
-                  isCurrent ? "text-glow" : "text-text",
+                  isCurrent
+                    ? "text-glow forced-colors:underline forced-colors:decoration-2 forced-colors:underline-offset-4"
+                    : "text-text",
                   LINK_HOVER,
                   LINK_PRESS,
                 )}

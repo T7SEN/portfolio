@@ -4,6 +4,21 @@
 
 import { seeded, smooth } from "./math";
 
+/**
+ * The label's dark patch from its centre (0) to its rim (1): how much void it
+ * lays, dense under the whole label, then easing out so no edge shows. The
+ * step number starts the line, half the patch out, and is violet, the
+ * faintest text there: with a comet's head behind it, 0.94 leaves it 4.78
+ * to 1 (REQ-A11Y-06).
+ */
+export const PLATE_STOPS: readonly (readonly [number, number])[] = [
+  [0, 0.95],
+  [0.62, 0.94],
+  [0.78, 0.6],
+  [0.91, 0.15],
+  [1, 0],
+];
+
 interface Sizing {
   hole: number;
   spacing: number;
@@ -28,7 +43,7 @@ const DESKTOP: Sizing = {
   reach: 9,
   lift: 46,
   label: 178,
-  plate: [300, 46],
+  plate: [300, 56],
   matter: [140, 420],
   stars: 170,
   streaks: 700,
@@ -42,7 +57,7 @@ const PHONE: Sizing = {
   reach: 7,
   lift: 40,
   label: 150,
-  plate: [190, 44],
+  plate: [246, 60],
   matter: [70, 240],
   stars: 80,
   streaks: 420,

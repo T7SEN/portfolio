@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
 
+import { pageLeave } from "@/lib/page-leave";
+
 import {
   ADDRESS_LINE,
   LINE_SHARE,
@@ -313,6 +315,62 @@ describe("startSectionAddress, the home page's address per chapter", () => {
     report({ work: "above", about: "across" });
     expect(address()).toBe("/about");
     stop();
+  });
+
+  it("REQ-NAV-06 REQ-NAV-01 while a move to another page is under way it writes nothing, since the router would drop the move for the new address", () => {
+    const stop = startSectionAddress();
+    scroll();
+    flushFrames();
+    pageLeave.begin("/privacy");
+    report({ "": "above", field: "across" });
+    expect(address()).toBe("/");
+    // Back before the page arrived: the visitor stays, and so does the rule.
+    view().dispatchEvent(new PopStateEvent("popstate"));
+    report({ field: "above", work: "across" });
+    expect(address()).toBe("/#work");
+    stop();
+  });
+
+  it("REQ-NAV-06 a page the browser kept whole and shows again follows its chapters, though a move away had begun on it", () => {
+    const stop = startSectionAddress();
+    scroll();
+    flushFrames();
+    pageLeave.begin("/privacy");
+    // The new page was loaded in full; Back shows this one as it was, with
+    // no popstate and nothing mounted again.
+    view().dispatchEvent(new Event("pageshow"));
+    report({ "": "above", field: "across" });
+    expect(address()).toBe("/#field");
+    stop();
+  });
+
+  it("REQ-NAV-06 a press on the home link takes back a move under way, and the address follows the chapters again", () => {
+    const stop = startSectionAddress();
+    scroll();
+    flushFrames();
+    pageLeave.begin("/privacy");
+    pageLeave.begin("/");
+    report({ "": "above", field: "across" });
+    expect(address()).toBe("/#field");
+    stop();
+  });
+
+  it("REQ-NAV-06 a link to the page itself holds nothing back, and a page come back to starts afresh", () => {
+    const stop = startSectionAddress();
+    scroll();
+    flushFrames();
+    pageLeave.begin("/#work");
+    report({ "": "above", field: "across" });
+    expect(address()).toBe("/#field");
+    pageLeave.begin("/work");
+    stop();
+
+    const again = startSectionAddress();
+    scroll();
+    flushFrames();
+    report({ field: "above", work: "across" });
+    expect(address()).toBe("/#work");
+    again();
   });
 
   it("REQ-NAV-06 REQ-ENG-07 the teardown stops the observer and the scroll listener", () => {

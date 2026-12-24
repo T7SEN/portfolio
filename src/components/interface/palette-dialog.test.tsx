@@ -58,7 +58,7 @@ const fakes = vi.hoisted(() => {
     ticks: [] as string[],
     toggleBackground: vi.fn<() => void>(),
     toggleTicks: vi.fn<() => void>(),
-    setChosen: vi.fn<(on: boolean) => void>(),
+    pressCalm: vi.fn<(on: boolean) => void>(),
     egg: vi.fn<(egg: string) => EggOutcome>(),
     scroll: vi.fn<(id: string) => boolean>(),
     copy: vi.fn<(text: string) => Promise<boolean>>(),
@@ -75,8 +75,10 @@ vi.mock("@/lib/calm-store", () => ({
   calmStore: {
     subscribe: fakes.calm.subscribe,
     getSnapshot: fakes.calm.get,
+    subscribeShown: fakes.calm.subscribe,
+    getShown: fakes.calm.get,
     getServerSnapshot: () => ({ calm: false, system: false, chosen: false }),
-    setChosen: fakes.setChosen,
+    press: fakes.pressCalm,
   },
 }));
 
@@ -276,7 +278,7 @@ beforeEach(() => {
   fakes.push.mockReset();
   fakes.toggleBackground.mockReset();
   fakes.toggleTicks.mockReset();
-  fakes.setChosen.mockReset();
+  fakes.pressCalm.mockReset();
   fakes.egg.mockReset();
   fakes.scroll.mockReset();
   fakes.copy.mockReset();
@@ -419,6 +421,27 @@ describe("PaletteDialog", () => {
     });
     await settle();
     expect(dialog()).toBeNull();
+  });
+
+  it("REQ-A11Y-02 Tab goes round the palette: from Close back to the search, and on the tier page to the back button", async () => {
+    await render();
+    await openPalette();
+    const close = () => {
+      const found = dialog()?.querySelector('[data-part="palette-close"]');
+      if (!(found instanceof HTMLElement)) throw new Error("no close");
+      return found;
+    };
+    close().focus();
+    await press("Tab", close());
+    expect(document.activeElement).toBe(input());
+    expect(dialog()).not.toBeNull();
+
+    await run("Quality tier");
+    close().focus();
+    await press("Tab", close());
+    expect(document.activeElement).toBe(
+      dialog()?.querySelector('[data-part="palette-back"]'),
+    );
   });
 
   it("REQ-NAV-04 on touch the key hints and the Enter hint give way, and the close button shows a cross", async () => {
@@ -669,14 +692,14 @@ describe("PaletteDialog", () => {
   });
 
   it("REQ-NAV-04 REQ-A11Y-04 Calm mode turns on from the palette and says so", async () => {
-    fakes.setChosen.mockImplementation((on) =>
+    fakes.pressCalm.mockImplementation((on) =>
       fakes.calm.set({ calm: on, system: false, chosen: on }),
     );
     await render();
     await openPalette();
     await run("Calm mode");
 
-    expect(fakes.setChosen).toHaveBeenCalledWith(true);
+    expect(fakes.pressCalm).toHaveBeenCalledWith(true);
     expect(spoken(option("Calm mode"))).toBe("Calm mode, On");
     expect(status()).toBe("Calm mode on");
   });
@@ -684,7 +707,7 @@ describe("PaletteDialog", () => {
   it("REQ-A11Y-03 REQ-A11Y-04 while the device asks for reduced motion, Calm mode stays on and says why", async () => {
     const system: CalmSnapshot = { calm: true, system: true, chosen: false };
     fakes.calm.set(system);
-    fakes.setChosen.mockImplementation(() => fakes.calm.set(system));
+    fakes.pressCalm.mockImplementation(() => fakes.calm.set(system));
     await render();
     await openPalette();
 
@@ -692,7 +715,7 @@ describe("PaletteDialog", () => {
       `Calm mode, On. ${paletteCopy.calmSystem}`,
     );
     await run("Calm mode");
-    expect(fakes.setChosen).toHaveBeenCalledWith(false);
+    expect(fakes.pressCalm).toHaveBeenCalledWith(false);
     expect(spoken(option("Calm mode"))).toContain("On");
     expect(status()).toBe(paletteCopy.calmSystem);
   });

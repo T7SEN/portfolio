@@ -183,7 +183,7 @@ describe("study listings", () => {
     ).toEqual([
       [
         ["Frame time per tier", "Under 4.2 ms, capped by a 240 Hz display"],
-        ["3D payload", "239.0 KB on desktop"],
+        ["3D payload", "267.7 KB on desktop"],
       ],
       [
         ["Accounts", "6,713"],
@@ -540,6 +540,7 @@ function webpSize(bytes: Buffer) {
 
 describe("recorded facts", () => {
   const frames = readFileSync(join(RESULTS, "2026-11-12-making-of.md"), "utf8");
+  const payload = readFileSync(join(RESULTS, "2026-12-23-payload.md"), "utf8");
 
   it("REQ-PERF-06 REQ-TIER-05 A1 the frame times are the measured ones, the display's cap named and not shown as the cost", () => {
     for (const tier of [1, 2]) {
@@ -565,28 +566,28 @@ describe("recorded facts", () => {
     expect(frames).toContain("NVIDIA GeForce RTX 4060 Ti");
   });
 
-  it("REQ-PERF-05 A1 the 3D payloads are the budget check's own figures, kept in the making-of results", () => {
+  it("REQ-PERF-05 A1 the 3D payloads are the budget check's own figures, kept in a results file of their own", () => {
     const sized = full("making-of").results.filter((row) =>
       / KB$/.test(row.value),
     );
     expect(sized.map((row) => row.value)).toEqual([
-      "239.0 KB",
-      "245.4 KB",
-      "745.5 KB",
+      "267.7 KB",
+      "274.1 KB",
+      "765.0 KB",
     ]);
     // The day's budget file is written again at every gate, so the study
-    // cites the making-of results, which keep the table of one build.
+    // cites a file that keeps the table of one build.
     const [desktop, phone, still] = sized.map((row) => row.value);
-    expect(frames).toContain(`| 1 | desktop | ${desktop} |`);
-    expect(frames).toContain(`| 2 | phone | ${phone} |`);
-    expect(frames).toContain(`| 3 | phone | ${still} |`);
+    expect(payload).toContain(`| 1 | desktop | ${desktop} |`);
+    expect(payload).toContain(`| 2 | phone | ${phone} |`);
+    expect(payload).toContain(`| 3 | phone | ${still} |`);
     // The home page's row shows the same desktop figure as the study page.
     const listed = full("making-of").listing.metrics.find(
       (metric) => metric.label === "3D payload",
     );
     expect(listed?.value).toBe(`${desktop} on desktop`);
     for (const row of sized) {
-      expect(row.source).toContain("docs/results/2026-11-12-making-of.md");
+      expect(row.source).toContain("docs/results/2026-12-23-payload.md");
     }
   });
 

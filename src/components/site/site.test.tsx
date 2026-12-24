@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -98,7 +100,11 @@ function render(element: ReactElement) {
 }
 
 function arrowOf(link: Element | null) {
-  return link?.querySelector('[aria-hidden="true"]') ?? null;
+  return (
+    link?.querySelector('[data-part="link-arrow"]') ??
+    link?.querySelector('[aria-hidden="true"]') ??
+    null
+  );
 }
 
 /** A link's words: the box that carries its underline. */
@@ -137,6 +143,14 @@ const VARIANTS: readonly CalmToggleVariant[] = ["pill", "words"];
 function nameOf(element: Element | null | undefined) {
   return element?.getAttribute("aria-label") ?? spokenText(element ?? null);
 }
+
+/** matchMedia on a device with a mouse; jsdom has none, which reads as touch. */
+const finePointer = (media: string) => ({
+  matches: media.includes("pointer: fine"),
+  media,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+});
 
 let liveHost: HTMLDivElement;
 let liveRoot: Root;
@@ -201,7 +215,8 @@ describe("SiteHeader", () => {
     expect(header.querySelectorAll("nav")).toHaveLength(1);
     expect(buttons.map(nameOf)).toEqual([
       soundCopy.toggle.names.off,
-      "Open the command palette, Ctrl K",
+      // No keys until a mouse or trackpad is known to be there.
+      "Open the command palette",
       "Menu",
     ]);
     // Work, About, Contact and the Calm switch left the bar at P5.
@@ -218,14 +233,14 @@ describe("SiteHeader", () => {
     }
   });
 
-  it("REQ-NAV-02 the Ctrl K pill shows two raised key caps, a magnifying glass below 640 px", () => {
+  it("REQ-NAV-02 the Ctrl K pill shows two raised key caps with a mouse from 640 px, a magnifying glass on touch and below", () => {
     const button = render(<SiteHeader />).querySelector(
       '[data-part="palette-button"]',
     );
     const caps = button?.querySelector('span[aria-hidden="true"]');
     const glass = button?.querySelector("svg");
 
-    expect(classesOf(caps)).toContain("max-sm:hidden");
+    expect(classesOf(caps)).toContain("no-keys:hidden");
     expect([...(caps?.children ?? [])].map((cap) => cap.textContent)).toEqual([
       "Ctrl",
       "K",
@@ -235,13 +250,27 @@ describe("SiteHeader", () => {
         expect.arrayContaining(["bg-raised", "border", "font-mono"]),
       );
     }
-    expect(classesOf(glass)).toContain("sm:hidden");
+    expect(classesOf(glass)).toContain("keys:hidden");
     expect(glass?.getAttribute("aria-hidden")).toBe("true");
     expect(classesOf(button)).toEqual(
-      expect.arrayContaining(["max-sm:size-11", "max-sm:px-0"]),
+      expect.arrayContaining(["no-keys:size-11", "no-keys:px-0"]),
     );
     expect(button?.getAttribute("aria-haspopup")).toBe("dialog");
     expect(button?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  // globals.css draws the variants, so its two conditions are each other's
+  // opposite: one of the pair always shows, never both.
+  it("REQ-NAV-02 the key caps' condition and the magnifier's are one condition and its opposite", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    const condition = (name: string) =>
+      css.match(
+        new RegExp(`@custom-variant ${name} \\(@media ([^;]+)\\);`),
+      )?.[1];
+    expect(condition("keys")).toBe(
+      "(width >= 40rem) and (hover: hover) and (pointer: fine)",
+    );
+    expect(condition("no-keys")).toBe(`not all and ${condition("keys")}`);
   });
 
   it("REQ-NAV-03 REQ-MOT-07 Menu is its two-line icon alone, named Menu, a 44 px control on every width", () => {
@@ -349,8 +378,22 @@ describe("The bar's controls", () => {
     expect(palette?.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("REQ-NAV-04 WCAG 2.5.3 the palette button's name holds the keys with a mouse, and promises none on touch", async () => {
+    await mountLive(<SiteHeader />);
+    const name = () =>
+      liveHost
+        .querySelector('[data-part="palette-button"]')
+        ?.getAttribute("aria-label");
+    expect(name()).toBe("Open the command palette");
+
+    vi.stubGlobal("matchMedia", finePointer);
+    await mountLive(<SiteHeader key="with a mouse" />);
+    expect(name()).toBe("Open the command palette, Ctrl K");
+  });
+
   it("REQ-NAV-04 on an Apple device the pill shows Command K and its name says so", async () => {
     vi.stubGlobal("navigator", { platform: "MacIntel" });
+    vi.stubGlobal("matchMedia", finePointer);
     await mountLive(<SiteHeader />);
     const palette = liveHost.querySelector('[data-part="palette-button"]');
 

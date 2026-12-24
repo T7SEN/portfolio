@@ -30,7 +30,7 @@ export function StudyLinks({ links, layout = "column" }: StudyLinksProps) {
           ) : (
             <TextLink
               href={link.href}
-              className="inline-flex min-h-11 items-center font-medium"
+              className="inline-flex min-h-11 items-center font-medium wrap-anywhere"
             >
               {link.label}
             </TextLink>

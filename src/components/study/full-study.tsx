@@ -43,6 +43,11 @@ const CONTENTS: readonly ContentsPart[] = (
 
 const TITLE_ID = "study-title";
 
+// A longer title wraps on phones under 382 px in Unbounded, but fits one line
+// in the font shown until it arrives. Room for its second line is kept from
+// the first paint there, so the page does not jump (REQ-PERF-03).
+const ONE_LINE_TITLE = 15;
+
 /** Body text inside a part: muted, at the measure. */
 const PROSE = "max-w-measure leading-[1.7] text-muted";
 
@@ -69,7 +74,14 @@ export function FullStudy({ study }: FullStudyProps) {
               study.tag,
             ]}
           />
-          <h1 id={TITLE_ID} className="mt-4 font-display text-title font-bold">
+          <h1
+            id={TITLE_ID}
+            className={cx(
+              "mt-4 font-display text-title font-bold wrap-anywhere",
+              study.title.length > ONE_LINE_TITLE &&
+                "max-[23.875rem]:min-h-[2lh]",
+            )}
+          >
             {/* The box the field's re-form lands in, and the title's morph
                 (REQ-MOT-02). */}
             <ViewTransition {...studyMorph(study.slug, "title")}>

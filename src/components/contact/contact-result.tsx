@@ -34,6 +34,8 @@ type FailureProps = {
   code: ContactCode;
   /** Takes focus when a press of Send ends here. */
   focusRef?: Ref<HTMLDivElement>;
+  /** Small and unframed, to fit the room kept for the security check. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -41,8 +43,29 @@ type FailureProps = {
  * One failure in words: what happened, in the danger colour, then what the
  * visitor can do. Never a state that reads as sent (REQ-FORM-04).
  */
-export function Failure({ code, focusRef, className }: FailureProps) {
+export function Failure({
+  code,
+  focusRef,
+  compact = false,
+  className,
+}: FailureProps) {
   const words = contactFormCopy.failures[code];
+  const next = words.address ? <AddressWords words={words.next} /> : words.next;
+
+  if (compact) {
+    return (
+      <div
+        ref={focusRef}
+        tabIndex={-1}
+        data-contact-failure={code}
+        className={cx("text-[0.8125rem] leading-tight text-text", className)}
+      >
+        <p>
+          <span className="text-danger">{words.text}</span> {next}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -55,9 +78,7 @@ export function Failure({ code, focusRef, className }: FailureProps) {
       )}
     >
       <p className="text-danger">{words.text}</p>
-      <p className="text-text">
-        {words.address ? <AddressWords words={words.next} /> : words.next}
-      </p>
+      <p className="text-text">{next}</p>
     </div>
   );
 }

@@ -66,7 +66,7 @@ function NeighbourCard({
         as="span"
         parts={[isNext ? studyPage.more.next : studyPage.more.previous]}
       />{" "}
-      <span className="text-xl font-semibold text-text transition-colors group-hover:text-paper group-focus-visible:text-paper">
+      <span className="max-w-full text-xl font-semibold wrap-anywhere text-text transition-colors group-hover:text-paper group-focus-visible:text-paper">
         {isNext ? (
           <>
             {study.title} {arrow}
@@ -97,7 +97,7 @@ export function StudyNeighbours({ slug, className }: StudyNeighboursProps) {
       aria-label={studyPage.more.name}
       data-reveal=""
       className={cx(
-        "grid gap-4 border-t pt-10 sm:grid-cols-2 sm:gap-5",
+        "grid grid-cols-1 gap-4 border-t pt-10 sm:grid-cols-2 sm:gap-5",
         HAIRLINE_STRONG,
         className,
       )}

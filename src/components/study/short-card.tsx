@@ -17,7 +17,8 @@ type ShortCardProps = {
 
 // A short study on the home page: no shape, so a framed card with its own
 // fill. Below 640 px it becomes a compact row, as the phone preview draws
-// it: the name, then the kind and an arrow, the whole row one link. The same
+// it: the name, then the kind and an arrow, the whole row one link, on two
+// lines only where large browser text leaves no room for one. The same
 // markup serves both, so the page holds each study link once. The card lifts
 // 3 px with a glow border on hover and on keyboard focus inside it, and a
 // press on its link settles it (REQ-MOT-04).
@@ -44,7 +45,7 @@ export function ShortCard({ study, readLabel }: ShortCardProps) {
       padding="none"
       aria-labelledby={headingId}
       className={cx(
-        "relative flex h-full flex-col p-6 max-sm:min-h-14 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:rounded-xl max-sm:px-5 max-sm:py-1.5 sm:p-8",
+        "relative flex h-full flex-col p-6 max-sm:min-h-14 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:gap-x-4 max-sm:gap-y-1 max-sm:rounded-xl max-sm:px-5 max-sm:py-1.5 sm:p-8",
         CARD_MOTION,
         CARD_LIFT,
         "has-focus-visible:-translate-y-[3px] has-focus-visible:border-glow/45 has-focus-visible:shadow-[0_20px_44px_-28px_color-mix(in_oklab,var(--color-glow)_60%,transparent)]",

@@ -258,6 +258,13 @@ describe("FullStudy", () => {
       expect(link.textContent?.endsWith("↗")).toBe(true);
       expect(classesOf(link)).toContain("min-h-11");
     }
+    // A long address may break after each slash, before anywhere else.
+    const breaks = links.map((link) =>
+      [...link.querySelectorAll("wbr")].map((point) =>
+        point.previousSibling?.textContent?.at(-1),
+      ),
+    );
+    expect(breaks).toEqual([[], ["/"]]);
   });
 
   it("REQ-CNT-03 a study with no public repository says its code is on request, with no link", () => {
@@ -368,6 +375,22 @@ describe("FullStudy", () => {
     );
   });
 
+  it("REQ-A11Y-01 the approach diagram becomes a row by its panel's own width, never the screen's", () => {
+    const group = render(<FullStudy study={drawnStudy()} />).querySelector(
+      '[role="group"]',
+    );
+    expect(classesOf(group)).toContain("@container");
+    const list = group?.querySelector("ol") ?? null;
+    expect(classesOf(list)).toEqual(
+      expect.arrayContaining(["flex-col", "@min-[43rem]:flex-row"]),
+    );
+    for (const element of list?.querySelectorAll("*") ?? []) {
+      expect(classesOf(element).filter((name) => /^sm:/.test(name))).toEqual(
+        [],
+      );
+    }
+  });
+
   it("REQ-CNT-03 a code excerpt names its language and file, keeps its code as written and can be scrolled by keyboard", () => {
     const study = drawnStudy();
     const excerpt = study.excerpt;
@@ -376,6 +399,10 @@ describe("FullStudy", () => {
     expect(pre?.querySelector("code")?.textContent).toBe(excerpt.code);
     expect(pre?.getAttribute("tabindex")).toBe("0");
     expect(classesOf(pre)).toContain("overflow-x-auto");
+    // A named stop, its ring drawn inside the panel that would clip it.
+    expect(pre?.getAttribute("role")).toBe("region");
+    expect(pre?.getAttribute("aria-label")).toBe(excerpt.path);
+    expect(classesOf(pre)).toContain("focus-visible:-outline-offset-2");
     const figure = pre?.closest("figure");
     expect(figure?.textContent).toContain(
       `${excerpt.language} · ${excerpt.path}`,
@@ -383,6 +410,20 @@ describe("FullStudy", () => {
     expect(figure?.querySelector("figcaption")?.textContent).toBe(
       excerpt.caption,
     );
+  });
+
+  it("REQ-I18N-02 a code excerpt and its path read left to right on a right-to-left page", () => {
+    const study = drawnStudy();
+    const { excerpt } = study;
+    if (typeof excerpt === "string") throw new Error("the sample has code");
+    const figure = render(<FullStudy study={study} />)
+      .querySelector("pre")
+      ?.closest("figure");
+    expect(
+      [...(figure?.querySelectorAll('[dir="ltr"]') ?? [])].map(
+        (part) => part.textContent,
+      ),
+    ).toEqual([excerpt.path, excerpt.code]);
   });
 
   it("REQ-CNT-03 REQ-CNT-05 results show each figure in Unbounded glow over its label and its source", () => {
@@ -630,7 +671,13 @@ describe("StudyContents", () => {
       ]);
       const current = linkTo(PART_IDS.approach);
       expect(current?.getAttribute("aria-current")).toBe("location");
-      expect(classesOf(current)).toContain("text-glow");
+      // The underline shows in a contrast theme alone, which drops the glow.
+      expect(classesOf(current)).toEqual(
+        expect.arrayContaining(["text-glow", "forced-colors:underline"]),
+      );
+      expect(classesOf(linkTo(PART_IDS.problem))).not.toContain(
+        "forced-colors:underline",
+      );
       expect(linkTo(PART_IDS.problem)?.hasAttribute("aria-current")).toBe(
         false,
       );
@@ -835,6 +882,22 @@ describe("study page links", () => {
     }
   });
 
+  it("REQ-A11Y-01 with very large browser text the title, the long links, the next study's name and the excerpt's path wrap inside their own box", () => {
+    const short = render(<ShortStudy study={shortOf("t7sen-url")} />);
+    expect(classesOf(short.querySelector("h1"))).toContain("wrap-anywhere");
+    for (const link of short.querySelectorAll('ul a[href^="https://"]')) {
+      expect(classesOf(link)).toContain("wrap-anywhere");
+    }
+    expect(
+      classesOf(short.querySelector('a[rel="next"] > span:last-child')),
+    ).toContain("wrap-anywhere");
+    const full = render(<FullStudy study={drawnStudy()} />);
+    expect(classesOf(full.querySelector("h1"))).toContain("wrap-anywhere");
+    expect(classesOf(full.querySelector('figure span[dir="ltr"]'))).toContain(
+      "wrap-anywhere",
+    );
+  });
+
   it("REQ-CNT-04 links to other sites carry the up-right arrow", () => {
     const study = shortOf("t7sen-url");
     const anchors = [
@@ -927,7 +990,12 @@ describe("StudyRow", () => {
         ]),
       ).toEqual(study.listing.metrics.map((row) => [row.label, row.value]));
       const read = details?.querySelector(`a[href="${studyHref(study.slug)}"]`);
-      expect(linkName(read)).toBe(readFull);
+      // Three rows show the same words, so each link's name goes on with its
+      // study, for assistive technology alone.
+      expect(read?.getAttribute("aria-label")).toBe(
+        `${readFull}, ${study.title}`,
+      );
+      expect(read?.querySelector(".sr-only")).toBeNull();
       expect(classesOf(read)).toContain("min-h-11");
     },
   );

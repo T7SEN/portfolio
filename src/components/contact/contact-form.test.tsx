@@ -23,7 +23,7 @@ const widget = vi.hoisted(() => ({
   mounted: 0,
   resets: [] as number[],
   onToken: (() => undefined) as (token: string | null) => void,
-  onBlocked: (() => undefined) as () => void,
+  onBlocked: (() => undefined) as (isEmpty: boolean) => void,
 }));
 
 vi.mock("./turnstile-widget", async () => {
@@ -33,7 +33,7 @@ vi.mock("./turnstile-widget", async () => {
       siteKey: string;
       resets: number;
       onToken: (token: string | null) => void;
-      onBlocked: () => void;
+      onBlocked: (isEmpty: boolean) => void;
     }) {
       useEffect(() => {
         widget.mounted += 1;
@@ -554,13 +554,17 @@ describe("ContactForm, once the island runs", () => {
 
   it("REQ-FORM-04 M7 a check that did not load is the widget-blocked state with the address, before any press", async () => {
     mount();
+    // The region is there before the words, so they are said (4.1.3).
+    const region = host.querySelector('[data-contact-status="check"]');
+    expect(region?.getAttribute("role")).toBe("status");
     await act(async () => {
-      widget.onBlocked();
+      widget.onBlocked(true);
     });
 
     const failure = host.querySelector(
       '[data-contact-failure="widget-blocked"]',
     );
+    expect(region?.contains(failure)).toBe(true);
     expect(failure?.textContent).toContain(
       copy.failures["widget-blocked"].text,
     );
@@ -576,6 +580,32 @@ describe("ContactForm, once the island runs", () => {
     expect(document.activeElement).toBe(
       host.querySelector('[data-contact-failure="widget-blocked"]'),
     );
+  });
+
+  it("REQ-PERF-03 REQ-FORM-04 the words of a check that did not load take its empty box, by the same room; a check that failed on screen keeps its box, with the words above", async () => {
+    mount();
+    const box = () =>
+      host.querySelector('[data-testid="check"]')?.closest("[hidden]");
+    const failures = () => [
+      ...host.querySelectorAll('[data-contact-failure="widget-blocked"]'),
+    ];
+    expect(box()).toBeNull();
+    await act(async () => widget.onBlocked(true));
+    expect(box()).not.toBeNull();
+    expect(failures()).toHaveLength(1);
+    expect(classesOf(failures()[0])).toEqual(
+      expect.arrayContaining(["min-h-[140px]", "@min-[300px]:min-h-[65px]"]),
+    );
+
+    // The check came back after all: its box shows again, with no words.
+    await act(async () => widget.onToken("token"));
+    expect(box()).toBeNull();
+    expect(failures()).toHaveLength(0);
+
+    await act(async () => widget.onBlocked(false));
+    expect(box()).toBeNull();
+    expect(failures()).toHaveLength(1);
+    expect(failures()[0]?.closest('[data-contact-status="check"]')).toBeNull();
   });
 
   it("REQ-FORM-01 text the browser holds before the island runs is read in, not overwritten", async () => {

@@ -10,6 +10,7 @@ import { SoundToggle } from "@/components/sound/sound-toggle";
 import { site } from "@/content/site";
 import { requestEggAloud } from "@/components/interface/egg-refusal";
 import { bindLongPress } from "@/lib/eggs";
+import { pageLeave } from "@/lib/page-leave";
 
 import { cx, LINK_HOVER } from "./class-names";
 import { Container } from "./container";
@@ -49,6 +50,7 @@ export function HomeLink({ egg = true, className }: HomeLinkProps) {
       ref={link}
       href="/"
       transitionTypes={types}
+      onNavigate={() => pageLeave.begin("/")}
       aria-label={site.names.logoLink}
       aria-current={pathname === "/" ? "page" : undefined}
       // iOS opens a link's preview on a long press; the callout off keeps

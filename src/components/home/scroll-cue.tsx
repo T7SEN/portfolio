@@ -13,7 +13,7 @@ export function ScrollCue({ label, className }: ScrollCueProps) {
     <div
       aria-hidden="true"
       className={cx(
-        "flex flex-col items-center gap-2 font-mono text-[0.6875rem] leading-none tracking-[0.2em] text-muted uppercase",
+        "flex flex-col items-center gap-2 font-mono text-xs leading-none tracking-[0.2em] text-muted uppercase",
         className,
       )}
     >

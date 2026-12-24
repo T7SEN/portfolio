@@ -15,7 +15,7 @@ import { preloadOverlay } from "./overlays";
 /** A raised key cap, as the preview draws Ctrl and K. */
 export function KeyCap({ children }: { children: string }) {
   return (
-    <span className="inline-flex min-w-5.5 items-center justify-center rounded-[5px] border border-edge/40 bg-raised px-1.5 py-1 font-mono text-[0.6875rem] leading-none text-text">
+    <span className="inline-flex min-w-5.5 items-center justify-center rounded-[5px] border border-edge/40 bg-raised px-1.5 py-1 font-mono text-xs leading-none text-text">
       {children}
     </span>
   );
@@ -25,13 +25,18 @@ const preload = () => preloadOverlay("palette");
 
 /**
  * The palette's control in the bar and in the menu's bar: the Ctrl K pill
- * with two raised key caps from 640 px, a square magnifying glass below it.
- * Its name holds the keys the pill shows (WCAG 2.5.3). Opening the palette
+ * with two raised key caps for a mouse or trackpad from 640 px, a 44 px
+ * magnifying glass below that and on touch, the shape of the Menu control
+ * beside it. CSS alone picks (the keys and no-keys variants in globals.css),
+ * so nothing changes as the page hydrates. Its name holds the keys the pill
+ * shows (WCAG 2.5.3), and no keys on touch, where none open it. Opening the palette
  * closes the menu (overlay-store.ts), and the palette's code starts loading
  * as soon as the pointer or focus reaches the control.
  */
 export function PaletteButton({ className }: { className?: string }) {
   const keys = useShortcutKeys();
+  const finePointer = useFinePointer();
+  const name = paletteButtonName(keys);
   const overlay = useSyncExternalStore(
     overlayStore.subscribe,
     overlayStore.getSnapshot,
@@ -42,7 +47,7 @@ export function PaletteButton({ className }: { className?: string }) {
   return (
     <button
       type="button"
-      aria-label={paletteButtonName(keys)}
+      aria-label={finePointer ? name : name.replace(`, ${keys}`, "")}
       aria-haspopup="dialog"
       aria-expanded={overlay === "palette"}
       data-part="palette-button"
@@ -51,14 +56,14 @@ export function PaletteButton({ className }: { className?: string }) {
       onFocus={preload}
       className={cx(
         pillClassName({ variant: "quiet", size: "bar", gap: false }),
-        "gap-1.5 max-sm:size-11 max-sm:rounded-xl max-sm:px-0 sm:px-3",
+        "gap-1.5 max-sm:rounded-xl keys:px-3 no-keys:size-11 no-keys:px-0",
         className,
       )}
     >
-      <SearchIcon className="size-4.5 sm:hidden" />
+      <SearchIcon className="size-4.5 keys:hidden" />
       <span
         aria-hidden="true"
-        className="flex items-center gap-1.5 max-sm:hidden"
+        className="flex items-center gap-1.5 no-keys:hidden"
       >
         {/* The space draws nothing in the flex row, but keeps the keys
             apart in the visible text, "Ctrl K" as the name has it. */}

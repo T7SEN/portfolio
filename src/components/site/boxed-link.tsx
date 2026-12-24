@@ -47,7 +47,7 @@ export function BoxedLink({ href, children, note, className }: BoxedLinkProps) {
       <span className="sr-only">, </span>
       <span
         className={cx(
-          "text-[0.6875rem] leading-[1.4] tracking-[0.08em] text-muted",
+          "text-xs leading-[1.4] tracking-[0.08em] text-muted",
           MONO_CAPS,
         )}
       >

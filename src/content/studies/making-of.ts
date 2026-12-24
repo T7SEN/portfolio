@@ -1,13 +1,14 @@
 import type { FullStudy } from "../types";
 
 // Every number here comes from a measured run, never from an estimate
-// (REQ-PERF-05, REQ-PERF-06, REQ-TIER-05): the frame times and the payloads
-// from docs/results/2026-11-12-making-of.md, which keeps its own payload
-// table from one production build of 12 Nov 2026, where the day's budget
-// file is written again at every gate. The frame times sit on the 240 Hz
-// display's refresh, so they are given as a ceiling with the cap named.
+// (REQ-PERF-05, REQ-PERF-06, REQ-TIER-05): the frame times from
+// docs/results/2026-11-12-making-of.md, and the payloads from
+// docs/results/2026-12-23-payload.md, which keeps the table of one
+// production build, where the day's budget file is written again at every
+// gate. The frame times sit on the 240 Hz display's refresh, so they are
+// given as a ceiling with the cap named.
 const FRAMES = "docs/results/2026-11-12-making-of.md";
-const BUDGET = FRAMES;
+const BUDGET = "docs/results/2026-12-23-payload.md";
 const CAPPED = "Under 4.2 ms, capped by a 240 Hz display";
 
 export const makingOf = {
@@ -34,7 +35,7 @@ export const makingOf = {
       },
       {
         label: "3D payload",
-        value: "239.0 KB on desktop",
+        value: "267.7 KB on desktop",
         source: `Tier 1, gzip, ${BUDGET}`,
       },
     ],
@@ -68,7 +69,7 @@ export const makingOf = {
   },
   approach: [
     "The engine lives in its own folder, imports no app code and keeps one canvas for the whole site. The page sends it short commands (the tier asked for, where the story is, where the page's boxes are, the pass cards, the sky, the easter eggs, the sound's levels, the pointer and calm), and it reports only five events: ready, the tier it chose, its frame rate, and two loading steps, the renderer started and the probe started.",
-    "The tier is chosen from facts first: Save-Data gets stills, and a touch screen or a browser without WebGPU gets WebGL2. Otherwise the real field runs unseen for 2 s, and a median frame under 20 ms keeps tier 1 at 1,000,000 particles; tier 2 runs 250,000 on desktop and 100,000 on phones. A lost WebGPU device rebuilds once on tier 2, and a lost WebGL2 context ends on the stills.",
+    "The tier is chosen from facts first: Save-Data gets stills, and a touch screen or a browser without WebGPU gets WebGL2. Otherwise the real field runs unseen for 2 s, and a median frame under 20 ms, or one no slower than the screen itself, keeps tier 1 at 1,000,000 particles; tier 2 runs 250,000 on desktop and 100,000 on phones. A lost WebGPU device rebuilds once on tier 2, and a lost WebGL2 context ends on the stills.",
   ],
   diagram: {
     name: "How a frame is drawn",
@@ -132,24 +133,24 @@ export const makingOf = {
     },
     {
       label: "3D payload on desktop, tier 1",
-      value: "239.0 KB",
+      value: "267.7 KB",
       source: `Gzip, the production build, ${BUDGET}`,
     },
     {
       label: "3D payload on phones, tier 2",
-      value: "245.4 KB",
+      value: "274.1 KB",
       source: `Gzip, the production build, ${BUDGET}`,
     },
     {
       label: "Stills on tier 3, with no three.js",
-      value: "745.5 KB",
+      value: "765.0 KB",
       source: `The production build, ${BUDGET}`,
     },
   ],
   wouldChange: [
     "Time each pass on the GPU. A frame here fits inside one refresh of a 240 Hz display, so its real cost is hidden; timestamp queries would show it on WebGPU, though WebGL2 has none.",
     "Draw tier 2's velocity pass live. Tier 2 shows a still of it today, since drawing it live costs a second draw of every particle.",
-    "Measure real phones. Every frame time above comes from one desktop GPU; phones run tier 2 at 100,000 particles and are not measured yet.",
+    "Measure more phones. Every frame time above comes from one desktop GPU; phones run tier 2 at 100,000 particles, and only one has been measured so far.",
   ],
   links: {
     live: { label: "Live site", href: "https://t7sen.com" },

@@ -228,7 +228,7 @@ describe("MenuDialog", () => {
     expect(preview()?.textContent).toContain("Short-form");
     // Shown at every width: below 1024 px after the links, as a compact card.
     expect(preview()?.className).not.toContain("hidden");
-    expect(preview()?.className).toContain("max-lg:grid");
+    expect(preview()?.className).toContain("max-lg:flex");
   });
 
   it("REQ-NAV-03 REQ-MOT-04 the page links draw the glow line, and the small Privacy link draws it over its underline", async () => {
@@ -293,6 +293,15 @@ describe("MenuDialog", () => {
       if (kind === "row") {
         // The menu opens on the study on screen.
         expect(document.activeElement).toBe(current[0]);
+        // Forced colours take its glow away, so there it is underlined.
+        expect(
+          current[0]?.querySelectorAll('[class~="forced-colors:underline"]'),
+        ).toHaveLength(1);
+        expect(
+          dialog()?.querySelectorAll(
+            '[data-part="menu-row"] [class~="forced-colors:underline"]',
+          ),
+        ).toHaveLength(1);
         expect(
           dialog()?.querySelector("aside")?.getAttribute("aria-label"),
         ).toBe("Preview: Coup Online");
@@ -490,10 +499,11 @@ describe("MenuDialog", () => {
     ).toBeTruthy();
 
     await act(async () => calm?.click());
-    expect(calmStore.getSnapshot().chosen).toBe(true);
     expect(calm?.getAttribute("aria-checked")).toBe("true");
+    // The page behind hears after the frame that shows the switch.
+    await vi.waitFor(() => expect(calmStore.getSnapshot().chosen).toBe(true));
     await act(async () => calm?.click());
-    expect(calmStore.getSnapshot().chosen).toBe(false);
+    await vi.waitFor(() => expect(calmStore.getSnapshot().chosen).toBe(false));
   });
 
   it("REQ-NAV-03 REQ-PRIV-07 a small Privacy link sits beside the Calm switch, out of the page links, a 44 px target marked on its own page", async () => {

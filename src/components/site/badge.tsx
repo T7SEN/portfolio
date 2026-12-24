@@ -20,7 +20,7 @@ export function Badge({ children, tone = "plain", className }: BadgeProps) {
   return (
     <span
       className={cx(
-        "inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.25 text-[0.6875rem] leading-none tracking-[0.08em]",
+        "inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.25 text-xs leading-none tracking-[0.08em]",
         MONO_CAPS,
         HAIRLINE,
         tone === "progress" ? "text-violet" : "text-muted",

@@ -67,8 +67,8 @@ export type SummaryCard = { label: Text; lead: Text; text: Text };
 export const privacy = {
   updated: {
     label: "Last updated",
-    date: "19 November 2026",
-    iso: "2026-11-19",
+    date: "24 December 2026",
+    iso: "2026-12-24",
   },
   note: "This page says in plain words what the site does with data. It is not legal advice.",
   summary: {
@@ -82,7 +82,7 @@ export const privacy = {
       {
         label: "Turn it off",
         lead: "Any time",
-        text: ": the pill on a first visit, the footer, or Analytics in Ctrl K. Do Not Track or Global Privacy Control turns it off by itself.",
+        text: ": the pill on a first visit, the footer, or Analytics in search (Ctrl K). Do Not Track or Global Privacy Control turns it off by itself.",
       },
       {
         label: "Messages",
@@ -117,7 +117,7 @@ export const privacy = {
       ways: [
         `The pill shown on a first visit: ${consentCopy.card.turnOff}.`,
         "The analytics control in the footer of every page.",
-        `The command palette (Ctrl K): ${consentCopy.palette.label}, under Settings.`,
+        `The site's search (Ctrl K): ${consentCopy.palette.label}, under Settings.`,
         "Do Not Track or Global Privacy Control: while your browser sends either, analytics never starts and no pill shows.",
       ],
     },
@@ -142,7 +142,7 @@ export const privacy = {
       {
         key: "portfolio:tier",
         kind: "session",
-        remembers: "The quality tier you chose in the command palette.",
+        remembers: "The quality tier you chose in the site's search.",
       },
       {
         key: "portfolio:sound",

@@ -90,11 +90,16 @@ export function PassCard({
         // In the sliding row the face leaves room for the held heading over
         // it: below 1024 px the label and the title, a card's words under
         // the face and the buttons; from 1024 px the whole heading and the
-        // buttons, the words beside the face.
+        // buttons, the words beside the face, smaller in a window under 40rem
+        // tall, where the margins are tighter too (pass-viewer.tsx).
         isSliding
-          ? "h-[min(32svh,calc(100svh-36rem))] transition-[border-color,box-shadow,opacity] duration-500 motion-reduce:transition-none lg:h-[min(25rem,calc(100svh-20rem))] lg:max-h-none"
+          ? "h-[min(32svh,calc(100svh-36rem))] transition-[border-color,box-shadow,opacity] duration-500 motion-reduce:transition-none lg:h-[min(25rem,calc(100svh-20rem))] lg:max-h-none lg:[@media(height<40rem)]:h-[min(20rem,calc(100svh-18rem))]"
           : "h-[32svh]",
         isSliding && !isMiddle && "opacity-35",
+        // A touch lands on the button, never on the still inside, which goes
+        // as its card leaves the middle: a finger's events stop reaching the
+        // page once what it touched is gone, and the swipe with them.
+        isSliding && "pointer-events-none",
         hasFill && "bg-surface",
         isMarked
           ? "border-glow shadow-[0_0_40px_color-mix(in_srgb,var(--color-glow)_25%,transparent)]"
@@ -179,11 +184,14 @@ export function PassCard({
         className={cx(
           "w-full min-w-0",
           // The panel grows down the card below 1024 px, across it above.
-          isSliding && "flex-1 lg:max-w-[28rem]",
+          // In a short window it takes the smaller face's room, its words on
+          // fewer lines, so the card is no taller than the face.
+          isSliding &&
+            "flex-1 lg:max-w-[28rem] lg:[@media(height<40rem)]:max-w-none",
         )}
       >
         <div data-plate="own">
-          <p className="font-mono text-[0.6875rem] leading-[1.4] tracking-[0.14em] text-violet uppercase">
+          <p className="font-mono text-xs leading-[1.4] tracking-[0.14em] text-violet uppercase">
             {position}
           </p>
           <h3 className="mt-2 font-display text-[1.25rem] leading-tight font-semibold sm:text-[1.5rem]">

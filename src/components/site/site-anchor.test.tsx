@@ -39,9 +39,17 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/link", () => ({
   default: ({
     transitionTypes,
+    onNavigate,
     ...rest
-  }: { transitionTypes?: string[] } & Record<string, unknown>) => (
-    <a data-types={transitionTypes?.join(" ")} {...rest} />
+  }: { transitionTypes?: string[]; onNavigate?: () => void } & Record<
+    string,
+    unknown
+  >) => (
+    <a
+      data-types={transitionTypes?.join(" ")}
+      onClick={() => onNavigate?.()}
+      {...rest}
+    />
   ),
 }));
 

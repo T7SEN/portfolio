@@ -89,7 +89,7 @@ function PhoneLabel({ children }: { children: string }) {
     <span
       aria-hidden="true"
       className={cx(
-        "mb-1 block text-[0.6875rem] leading-[1.4] tracking-[0.1em] text-muted lg:hidden",
+        "mb-1 block text-xs leading-[1.4] tracking-[0.1em] text-muted lg:hidden",
         MONO_CAPS,
       )}
     >

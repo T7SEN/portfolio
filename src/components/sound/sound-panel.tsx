@@ -2,6 +2,7 @@
 
 import { type Ref, useId } from "react";
 
+import { SWITCH_KNOB, SWITCH_TRACK } from "@/components/site/calm-toggle";
 import { cx } from "@/components/site/class-names";
 import { soundCopy } from "@/content/sound";
 import type { SoundStatus, TicksStatus } from "@/lib/sound-store";
@@ -63,9 +64,17 @@ function SoundSwitch({
           muted, when off, and at the end, glow, when on. */}
       <span
         aria-hidden="true"
-        className="relative h-[18px] w-8 shrink-0 rounded-full bg-void shadow-[inset_0_0_0_1px_var(--color-edge)] transition-shadow group-aria-checked:shadow-[inset_0_0_0_1px_var(--color-glow)] motion-reduce:transition-none"
+        className={cx(
+          "relative h-[18px] w-8 shrink-0 rounded-full bg-void shadow-[inset_0_0_0_1px_var(--color-edge)] transition-shadow group-aria-checked:shadow-[inset_0_0_0_1px_var(--color-glow)] motion-reduce:transition-none",
+          SWITCH_TRACK,
+        )}
       >
-        <span className="absolute start-[3px] top-[3px] size-3 rounded-full bg-muted transition-[inset-inline-start,background-color] group-aria-checked:start-[17px] group-aria-checked:bg-glow motion-reduce:transition-none" />
+        <span
+          className={cx(
+            "absolute start-[3px] top-[3px] size-3 rounded-full bg-muted transition-[inset-inline-start,background-color] group-aria-checked:start-[17px] group-aria-checked:bg-glow motion-reduce:transition-none",
+            SWITCH_KNOB,
+          )}
+        />
       </span>
     </button>
   );

@@ -110,7 +110,7 @@ export function ContactSky() {
       <span ref={nameRef} className="block text-sm text-text" />
       <span
         ref={placeRef}
-        className="mt-1 block font-mono text-[10px] tracking-[0.14em] text-muted uppercase"
+        className="mt-1 block font-mono text-xs tracking-[0.14em] text-muted uppercase"
       />
     </div>
   );

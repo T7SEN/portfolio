@@ -79,7 +79,7 @@ afterEach(() => {
 
 type Handlers = {
   onToken: ReturnType<typeof vi.fn<(token: string | null) => void>>;
-  onBlocked: ReturnType<typeof vi.fn<() => void>>;
+  onBlocked: ReturnType<typeof vi.fn<(isEmpty: boolean) => void>>;
 };
 
 function mount(resets = 0, handlers?: Handlers): Handlers {
@@ -195,7 +195,8 @@ describe("TurnstileWidget", () => {
       loader.leases.at(-1)?.reject(new Error("blocked"));
     });
 
-    expect(onBlocked).toHaveBeenCalledTimes(1);
+    // Nothing of the widget's is in its box, so the form may use the room.
+    expect(onBlocked).toHaveBeenCalledExactlyOnceWith(true);
     expect(onToken).not.toHaveBeenCalled();
   });
 
@@ -204,9 +205,11 @@ describe("TurnstileWidget", () => {
     const { onBlocked } = mount();
     await scriptArrives(api);
 
+    rendered[0]?.container.append(document.createElement("iframe"));
     // True tells the script the page has dealt with the error.
     expect(rendered[0]?.options["error-callback"]("110200")).toBe(true);
     expect(onBlocked).toHaveBeenCalledTimes(1);
+    expect(onBlocked).toHaveBeenLastCalledWith(false);
     rendered[0]?.options["unsupported-callback"]();
     expect(onBlocked).toHaveBeenCalledTimes(2);
 
@@ -218,7 +221,7 @@ describe("TurnstileWidget", () => {
     });
     const second = mount();
     await scriptArrives(failing.api);
-    expect(second.onBlocked).toHaveBeenCalledTimes(1);
+    expect(second.onBlocked).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it("REQ-FORM-02 S3 unmounting removes the widget and gives the script's lease back", async () => {

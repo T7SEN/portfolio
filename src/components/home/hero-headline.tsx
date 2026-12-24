@@ -97,7 +97,7 @@ export function HeroHeadline({ id, className }: HeroHeadlineProps) {
     <div
       data-reserve={`${headlineParts.first}\n${headlineParts.second[reserved]}`}
       className={cx(
-        "grid grid-cols-1 before:invisible before:col-start-1 before:row-start-1 before:font-display before:text-display before:whitespace-pre-line before:content-[attr(data-reserve)]",
+        "grid grid-cols-1 wrap-break-word before:invisible before:col-start-1 before:row-start-1 before:font-display before:text-display before:whitespace-pre-line before:content-[attr(data-reserve)]",
         className,
       )}
     >

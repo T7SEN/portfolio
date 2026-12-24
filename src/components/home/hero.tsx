@@ -39,6 +39,15 @@ import { TierReadout } from "./tier-readout";
 // the dot's place sits above the words and the foot carries Skip intro, the
 // scroll cue and the Calm switch; from 1024 px the dot sits beside the
 // sub-line and the actions at the inline end.
+//
+// A phone held sideways (40rem to 64rem wide, at most 30rem tall) dissolves
+// the blocks again, so See the work and Skip intro are on its first screen
+// (REQ-NAV-01): the words at the start, the dot beside them, and the actions,
+// Skip intro and Calm on one row, 44 px tall. Below 44rem wide Calm takes a
+// row of its own. The headline follows the width at a smaller size, as from
+// 1024 px, so it leaves the dot its room. Two gaps are set by the plates
+// behind text, which merge where boxes are 32 px apart or nearer and would
+// then cover the dot: the one under the bar and the one over the actions.
 export function Hero() {
   const copy = heroCopy(STATIC_TIER);
 
@@ -53,23 +62,28 @@ export function Hero() {
         className={cx(
           "grid min-h-[calc(100svh_-_4.25rem)] grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(4rem,1fr)] gap-x-4 pt-2 pb-4 sm:grid-cols-1 sm:grid-rows-[1fr_auto] sm:gap-y-8 sm:pb-8 lg:min-h-[calc(100svh_-_6.25rem)]",
           "max-sm:[@media(max-height:40rem)]:grid-rows-[minmax(2.5rem,1fr)] max-sm:[@media(max-height:40rem)]:pt-1 max-sm:[@media(max-height:40rem)]:pb-2",
+          // On phones the hero paints over the soft plates of the field chapter
+          // just under it (held-plate.tsx), which would grey its last row.
+          "max-sm:relative max-sm:z-1 sm:max-lg:[@media(max-height:30rem)]:relative sm:max-lg:[@media(max-height:30rem)]:z-1",
+          "sm:max-lg:[@media(max-height:30rem)]:[--text-display:clamp(2rem,0.2rem_+_4.5vw,3rem)]",
+          "sm:max-lg:[@media(max-height:30rem)]:grid-cols-[repeat(3,max-content)_minmax(0,1fr)] sm:max-lg:[@media(max-height:30rem)]:grid-rows-none sm:max-lg:[@media(max-height:30rem)]:content-center sm:max-lg:[@media(max-height:30rem)]:gap-x-3 sm:max-lg:[@media(max-height:30rem)]:gap-y-1 sm:max-lg:[@media(max-height:30rem)]:pt-[1.3rem] sm:max-lg:[@media(max-height:30rem)]:pb-0",
         )}
       >
-        <div className="max-sm:contents sm:mx-auto sm:grid sm:w-full sm:max-w-[73rem] sm:grid-rows-[minmax(4rem,1fr)_auto_auto] lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:grid-rows-none lg:content-center lg:py-10">
+        <div className="max-sm:contents sm:mx-auto sm:grid sm:w-full sm:max-w-[73rem] sm:grid-rows-[minmax(4rem,1fr)_auto_auto] lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:grid-rows-none lg:content-center lg:py-10 sm:max-lg:[@media(max-height:30rem)]:contents">
           {/* The dot's place: the story measures this empty box, and the
               field draws the dot at its centre with its halo reaching its
               edges. Below 1024 px it is the room between the bar and the
               eyebrow, never over a word. */}
           <div
             aria-hidden="true"
-            className="relative max-sm:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-3"
+            className="relative max-sm:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-3 sm:max-lg:[@media(max-height:30rem)]:col-start-4 sm:max-lg:[@media(max-height:30rem)]:row-span-3 sm:max-lg:[@media(max-height:30rem)]:row-start-1"
           >
             <div
               data-stage="dot"
               className="absolute inset-0 lg:m-auto lg:size-64"
             />
           </div>
-          <div className="max-sm:contents lg:contents">
+          <div className="max-sm:contents lg:contents sm:max-lg:[@media(max-height:30rem)]:contents">
             {/* The eyebrow's box is as wide as its words at every width,
                 and so, from 1024 px, is the headline's, not both columns:
                 the plates behind text follow these boxes and merge, so a
@@ -84,6 +98,7 @@ export function Hero() {
               className={cx(
                 "mt-2 justify-self-start max-sm:col-span-2 sm:mt-0 lg:col-span-2",
                 "max-sm:[@media(max-height:40rem)]:mt-1",
+                "sm:max-lg:[@media(max-height:30rem)]:col-span-full sm:max-lg:[@media(max-height:30rem)]:col-start-1 sm:max-lg:[@media(max-height:30rem)]:row-start-1",
               )}
             />
             <HeroHeadline
@@ -91,19 +106,21 @@ export function Hero() {
               className={cx(
                 "mt-3 max-sm:col-span-2 sm:mt-6 lg:col-span-2 lg:justify-self-start",
                 "max-sm:[@media(max-height:40rem)]:mt-2",
+                "sm:max-lg:[@media(max-height:30rem)]:relative sm:max-lg:[@media(max-height:30rem)]:col-span-full sm:max-lg:[@media(max-height:30rem)]:col-start-1 sm:max-lg:[@media(max-height:30rem)]:row-start-2 sm:max-lg:[@media(max-height:30rem)]:mt-0 sm:max-lg:[@media(max-height:30rem)]:justify-self-start",
               )}
             />
             <p
               className={cx(
                 "mt-4 max-w-[32.5rem] text-lead text-muted max-sm:col-span-2 sm:mt-7 lg:col-start-1",
                 "max-sm:[@media(max-height:40rem)]:mt-2",
+                "sm:max-lg:[@media(max-height:30rem)]:col-span-full sm:max-lg:[@media(max-height:30rem)]:col-start-1 sm:max-lg:[@media(max-height:30rem)]:row-start-3 sm:max-lg:[@media(max-height:30rem)]:mt-0 sm:max-lg:[@media(max-height:30rem)]:mb-7.5 sm:max-lg:[@media(max-height:30rem)]:max-w-[22rem] sm:max-lg:[@media(max-height:30rem)]:text-base sm:max-lg:[@media(max-height:30rem)]:leading-normal",
               )}
             >
               {copy.subLine}
             </p>
             <StoryScene chapter="hero" />
           </div>
-          <div className="max-sm:contents sm:mt-10 sm:flex sm:flex-wrap sm:items-center sm:gap-3 lg:col-start-1">
+          <div className="max-sm:contents sm:mt-10 sm:flex sm:flex-wrap sm:items-center sm:gap-3 lg:col-start-1 sm:max-lg:[@media(max-height:30rem)]:contents">
             <PillLink
               href="/work"
               variant="primary"
@@ -111,6 +128,7 @@ export function Hero() {
               className={cx(
                 "mt-6 max-sm:col-span-2 sm:mt-0",
                 "max-sm:[@media(max-height:40rem)]:mt-3 max-sm:[@media(max-height:40rem)]:min-h-11",
+                "sm:max-lg:[@media(max-height:30rem)]:col-start-1 sm:max-lg:[@media(max-height:30rem)]:min-h-11",
               )}
             >
               {copy.primaryAction}
@@ -131,6 +149,7 @@ export function Hero() {
                 pillClassName({ variant: "outline", size: "lg" }),
                 "mt-1 justify-self-start max-sm:min-h-11 max-sm:min-w-0 max-sm:border-0 max-sm:px-0 max-sm:py-0 max-sm:shadow-none! max-sm:ring-0! sm:mt-0",
                 "max-sm:[@media(max-height:40rem)]:mt-0",
+                "sm:max-lg:[@media(max-height:30rem)]:min-h-11",
               )}
             >
               {copy.secondaryAction}
@@ -141,7 +160,7 @@ export function Hero() {
             </SiteAnchor>
           </div>
         </div>
-        <div className="max-sm:contents sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-4">
+        <div className="max-sm:contents sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-4 sm:max-lg:[@media(max-height:30rem)]:contents">
           {/* id "work" is Skip intro's target (REQ-NAV-01), which the page
               scrolls to rather than jumping (section-link.tsx, D-176). Its
               arrow comes before the words in the pill, after them on a
@@ -161,10 +180,13 @@ export function Hero() {
               className="size-4 text-glow sm:hidden"
             />
           </SectionLink>
-          <ScrollCue label={copy.scrollCue} className="max-sm:hidden" />
+          <ScrollCue
+            label={copy.scrollCue}
+            className="max-sm:hidden sm:max-lg:[@media(max-height:30rem)]:hidden"
+          />
           <CalmToggle
             variant="pill"
-            className="justify-self-end max-sm:hidden"
+            className="justify-self-end max-sm:hidden sm:max-[44rem]:[@media(max-height:30rem)]:col-span-full"
           />
         </div>
       </Container>

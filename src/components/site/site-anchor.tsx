@@ -13,6 +13,7 @@ import {
 
 import { calmStore } from "@/lib/calm-store";
 import { drawnTier, navTypes } from "@/lib/nav-direction";
+import { pageLeave } from "@/lib/page-leave";
 import { tierStore } from "@/lib/tier-store";
 
 import { isPagePath } from "./site-href";
@@ -73,7 +74,14 @@ export function useNavTypes(href: string): string[] {
 
 function PageLink({ href, ...rest }: SiteAnchorProps) {
   const types = useNavTypes(href);
-  return <Link href={href} transitionTypes={types} {...rest} />;
+  return (
+    <Link
+      href={href}
+      transitionTypes={types}
+      onNavigate={() => pageLeave.begin(href)}
+      {...rest}
+    />
+  );
 }
 
 // Pages of this site go through next/link, so moving between them keeps the

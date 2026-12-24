@@ -72,6 +72,8 @@ export function ContactForm({
     () => true,
     () => false,
   );
+  // The check could not load and left its box empty.
+  const [isBoxFree, setIsBoxFree] = useState(false);
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLDivElement>(null);
@@ -125,7 +127,13 @@ export function ContactForm({
     (token: string | null) => session.setToken(token),
     [session],
   );
-  const onBlocked = useCallback(() => session.setWidgetBlocked(), [session]);
+  const onBlocked = useCallback(
+    (isEmpty: boolean) => {
+      setIsBoxFree(isEmpty);
+      session.setWidgetBlocked();
+    },
+    [session],
+  );
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,6 +163,9 @@ export function ContactForm({
     return code === undefined ? null : copy.errors[field][code];
   };
   const isPending = status.kind === "pending";
+  // Said before any press, so it must move nothing: it takes the empty box.
+  const isInBox =
+    isBoxFree && status.kind === "failed" && status.code === "widget-blocked";
 
   return (
     <form
@@ -229,7 +240,7 @@ export function ContactForm({
               {isPending && (
                 <span className="sr-only">{copy.send.pending}</span>
               )}
-              {status.kind === "failed" && (
+              {status.kind === "failed" && !isInBox && (
                 <Failure
                   code={status.code}
                   focusRef={result}
@@ -247,13 +258,28 @@ export function ContactForm({
               data-contact-send-row=""
               className="flex flex-wrap items-center gap-4"
             >
-              <div className="min-w-0 flex-[1_1_18.75rem]">
-                <TurnstileWidget
-                  siteKey={siteKey}
-                  resets={widgetResets}
-                  onToken={onToken}
-                  onBlocked={onBlocked}
-                />
+              <div className="@container min-w-0 flex-[1_1_18.75rem]">
+                {/* A check that could not load says so in the room kept for
+                    it (TurnstileWidget's box, by the same 300 px rule), so
+                    Send stays where it is (REQ-PERF-03). */}
+                <div role="status" data-contact-status="check">
+                  {isInBox && (
+                    <Failure
+                      code="widget-blocked"
+                      compact
+                      focusRef={result}
+                      className="flex min-h-[140px] items-center @min-[300px]:min-h-[65px]"
+                    />
+                  )}
+                </div>
+                <div hidden={isInBox}>
+                  <TurnstileWidget
+                    siteKey={siteKey}
+                    resets={widgetResets}
+                    onToken={onToken}
+                    onBlocked={onBlocked}
+                  />
+                </div>
               </div>
               <PillButton
                 type="submit"

@@ -30,9 +30,9 @@ describe("the privacy page", () => {
     expect(host.textContent).toContain(privacy.note);
 
     const time = host.querySelector("time");
-    expect(time?.getAttribute("datetime")).toBe("2026-11-19");
-    expect(time?.textContent).toBe("19 November 2026");
-    expect(textOf(time?.parentElement)).toBe("Last updated: 19 November 2026");
+    expect(time?.getAttribute("datetime")).toBe("2026-12-24");
+    expect(time?.textContent).toBe("24 December 2026");
+    expect(textOf(time?.parentElement)).toBe("Last updated: 24 December 2026");
   });
 
   it("REQ-PRIV-07 REQ-A11Y-02 each part is a section named by its own heading, in order, ending in the common questions and the address", () => {

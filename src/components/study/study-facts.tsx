@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { cx } from "@/components/site/class-names";
 import { Label } from "@/components/site/label";
 import { TextLink } from "@/components/site/text-link";
@@ -23,13 +25,21 @@ function FactLink({ link }: { link: Link }) {
   }
 
   // The target is 44 px tall; the negative margin keeps its words on the
-  // same line as the facts beside it.
+  // same line as the facts beside it. A long address breaks after a slash;
+  // only a part too long for its line breaks inside.
+  const [first, ...rest] = readableAddress(link.href).split("/");
   return (
     <TextLink
       href={link.href}
       className="-my-3 inline-flex min-h-11 items-center wrap-anywhere"
     >
-      {readableAddress(link.href)}
+      {first}
+      {rest.map((part, index) => (
+        <Fragment key={index}>
+          /<wbr />
+          {part}
+        </Fragment>
+      ))}
     </TextLink>
   );
 }

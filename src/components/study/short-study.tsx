@@ -41,7 +41,10 @@ export function ShortStudy({ study }: ShortStudyProps) {
           />
           {study.inProgress && <InProgressLabel />}
         </div>
-        <h1 id={TITLE_ID} className="mt-3 font-display text-title font-bold">
+        <h1
+          id={TITLE_ID}
+          className="mt-3 font-display text-title font-bold wrap-anywhere"
+        >
           {/* The box the field's re-form lands in, and the title's morph
               (REQ-MOT-02). */}
           <ViewTransition {...studyMorph(study.slug, "title")}>

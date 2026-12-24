@@ -1,7 +1,12 @@
-import { FRAME_RATE_INTERVAL_MS, PARTICLES, PROBE } from "./config";
+import {
+  FRAME_RATE_INTERVAL_MS,
+  PARTICLES,
+  PROBE,
+  SCREEN_CHECK,
+} from "./config";
 import { decideTier, tier2ParticleCount } from "./tier/decide";
 import { readEnvironment } from "./tier/environment";
-import { classifyProbe } from "./tier/probe";
+import { classifyProbe, isScreenLimited } from "./tier/probe";
 import type {
   AudioLevels,
   Backend,
@@ -41,10 +46,18 @@ interface Field {
 }
 
 interface Probe {
+  /** The field's frame times. */
   samples: number[];
   startedAt: number;
+  /**
+   * The field has read slow, and the screen alone is timed with the field
+   * paused (SCREEN_CHECK).
+   */
+  checksScreen: boolean;
   /** Null while the probe waits for the field to be in view. */
   timer: ReturnType<typeof setTimeout> | null;
+  /** The next empty frame of the screen's check; null outside it. */
+  emptyFrame: number | null;
   /** A null verdict means the probe was abandoned. */
   end(verdict: ProbeVerdict | null): void;
 }
@@ -176,11 +189,47 @@ export function createEngine(
     state.startedAt = performance.now();
     state.timer = setTimeout(() => {
       state.timer = null;
-      state.end(classifyProbe(state.samples));
+      const verdict = classifyProbe(state.samples);
+      if (verdict !== "slow") {
+        state.end(verdict);
+        return;
+      }
+      state.checksScreen = true;
+      sync();
     }, PROBE.durationMs);
     // Sent once the timer is set, so a listener that disposes the engine or
     // forces a tier here ends this window and clears its timer.
     emit({ type: "probeStarted", durationMs: PROBE.durationMs });
+  }
+
+  /**
+   * Times the browser's own frames while the field is paused, its canvas
+   * still hidden, and ends the probe on what they say (REQ-TIER-01). No event
+   * goes out: the loader's test step stays at its end until the tier comes.
+   */
+  function openScreenCheck(state: Probe): void {
+    const emptyTimes: number[] = [];
+    const startedAt = performance.now();
+    let previous: number | null = null;
+
+    const tick = (time: number) => {
+      state.emptyFrame = requestAnimationFrame(tick);
+      const isWarm = performance.now() - startedAt >= SCREEN_CHECK.warmupMs;
+      if (isWarm && previous !== null) emptyTimes.push(time - previous);
+      previous = time;
+    };
+    state.emptyFrame = requestAnimationFrame(tick);
+    state.timer = setTimeout(() => {
+      state.end(isScreenLimited(state.samples, emptyTimes) ? "pass" : "slow");
+    }, SCREEN_CHECK.durationMs);
+  }
+
+  /** Stops the probe's window, or its check of the screen, half way. */
+  function closeProbeWindow(state: Probe): void {
+    if (state.timer !== null) clearTimeout(state.timer);
+    state.timer = null;
+    if (state.emptyFrame !== null) cancelAnimationFrame(state.emptyFrame);
+    state.emptyFrame = null;
   }
 
   /** Runs one runtime call. False when the field is no longer the live one. */
@@ -196,16 +245,16 @@ export function createEngine(
   /**
    * The one place that starts and stops the field (REQ-ENG-07). It runs while
    * the document is visible and the host is in view, and then only for the
-   * probe or for a settled tier with calm off.
+   * probe's window or for a settled tier with calm off.
    */
   function sync(): void {
     const target = field;
     if (target === null) return;
 
+    const inView = !doc.hidden && intersecting;
     const wanted =
-      !doc.hidden &&
-      intersecting &&
-      (probe !== null || (chosen !== null && !calm));
+      inView &&
+      (probe !== null ? !probe.checksScreen : chosen !== null && !calm);
 
     if (wanted !== running) {
       running = wanted;
@@ -217,13 +266,14 @@ export function createEngine(
     }
 
     if (probe !== null) {
-      if (running && probe.timer === null) {
-        openProbeWindow(probe);
-      } else if (!running && probe.timer !== null) {
-        // Frames from before a hidden tab say nothing about the GPU, so the
-        // probe starts again from nothing when the field is back in view.
-        clearTimeout(probe.timer);
-        probe.timer = null;
+      if (inView && probe.timer === null) {
+        if (probe.checksScreen) openScreenCheck(probe);
+        else openProbeWindow(probe);
+      } else if (!inView && probe.timer !== null) {
+        // Frames from before a hidden tab say nothing about the GPU or the
+        // screen, so whichever was being timed starts again from nothing
+        // when the field is back in view.
+        closeProbeWindow(probe);
       }
     }
 
@@ -257,6 +307,7 @@ export function createEngine(
     if (probe !== null) {
       const counted =
         probe.timer !== null &&
+        !probe.checksScreen &&
         performance.now() - probe.startedAt >= PROBE.warmupMs;
       if (counted) probe.samples.push(frameMs);
       return;
@@ -417,17 +468,19 @@ export function createEngine(
 
   /**
    * Runs the ambient field unseen, with no story, and judges its frame times
-   * (REQ-TIER-01).
+   * (REQ-TIER-01). A slow reading passes all the same when the screen turns
+   * out to be what is slow.
    */
   function measure(target: Field): Promise<ProbeVerdict | null> {
     return new Promise((resolve) => {
       const state: Probe = {
         samples: [],
         startedAt: 0,
+        checksScreen: false,
         timer: null,
+        emptyFrame: null,
         end(verdict) {
-          if (state.timer !== null) clearTimeout(state.timer);
-          state.timer = null;
+          closeProbeWindow(state);
           if (probe === state) probe = null;
           resolve(verdict);
         },

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { WORK_SHAPES, type ShapeId } from "../story";
 import type { ChapterId } from "../types";
+import { packAtlas } from "./atlas";
 import { outline } from "./shapes";
 import {
   AMBIENT,
@@ -52,7 +53,9 @@ import {
   glideStage,
   isNarrow,
   lightArea,
+  openLineClear,
   openLinePoint,
+  openLineShift,
   ORBIT_CLEAR,
   ORBIT_GROWTH_MAX,
   orbitAxes,
@@ -103,6 +106,14 @@ const KEYS = [
 const landscape: Frame = { halfWidth: 2.33 * 1.6, halfHeight: 2.33 };
 const wide: Frame = { halfWidth: 2.33 * (16 / 9), halfHeight: 2.33 };
 const portrait: Frame = { halfWidth: 2.33 * (375 / 812), halfHeight: 2.33 };
+
+/** A frame of this width over height. */
+function frameOf(aspect: number): Frame {
+  return { halfWidth: 2.33 * aspect, halfHeight: 2.33 };
+}
+
+/** The wordmark's extent as the runtime has it, a hair inside its outline. */
+const sampledWordmark = packAtlas().extents.wordmark;
 
 /** How much of the formation each shape holds: the morph spread over both. */
 function shapeShares(targets: StoryTargets): Record<string, number> {
@@ -1008,21 +1019,19 @@ describe("flow lines", () => {
   });
 
   test.each([
-    ["1280 by 800", landscape, true],
-    ["1920 by 1080", wide, true],
-    ["375 by 812", portrait, true],
-    ["768 by 1024", { halfWidth: 2.33 * 0.75, halfHeight: 2.33 }, true],
-    ["a square", { halfWidth: 2.33, halfHeight: 2.33 }, true],
-    // An open line crosses the wordmark this wide: flagged for T7SEN on
-    // 16 Nov 2026, so only the ellipse is held here.
-    [
-      "an ultrawide 2.4 to 1",
-      { halfWidth: 2.33 * 2.4, halfHeight: 2.33 },
-      false,
-    ],
+    ["1280 by 800", landscape],
+    ["1920 by 1080", wide],
+    ["375 by 812", portrait],
+    ["768 by 1024", frameOf(0.75)],
+    ["a square", frameOf(1)],
+    ["1.78 to 1", frameOf(1.78)],
+    ["2 to 1", frameOf(2)],
+    ["2.1 to 1", frameOf(2.1)],
+    ["an ultrawide 2.4 to 1", frameOf(2.4)],
+    ["3 to 1", frameOf(3)],
   ] as const)(
-    "REQ-SCR-07 at %s the ellipse closes round the wordmark, its corners too at the wobble's low point, on the screen at its high point, and the lines that keep running stay clear of it",
-    (_, frame, holdsOpenLines) => {
+    "REQ-SCR-07 at %s the ellipse closes round the wordmark, its corners too at the wobble's low point, on the screen at its high point, and the lines that keep running stay clear of it at every moment of the flow clock",
+    (_, frame) => {
       const staged = stagedFrame(
         bloomStage(frame.halfWidth / frame.halfHeight),
         frame,
@@ -1059,21 +1068,48 @@ describe("flow lines", () => {
       expect(b).toBeGreaterThanOrEqual(plain.b - 1e-9);
       expect(b / plain.b).toBeLessThanOrEqual(ORBIT_GROWTH_MAX + 1e-9);
 
-      if (!holdsOpenLines) return;
+      const clear = openLineClear(frame, sampledWordmark);
       for (const line of FLOW_LINES) {
         if (line.closed || line.keeps === 0) continue;
-        for (let t = 0; t <= 1; t += 1 / 400) {
-          for (const clock of [0, 97, 311, 640]) {
-            const point = openLinePoint(line, t, clock);
+        let nearest = Number.POSITIVE_INFINITY;
+        for (let clock = 0; clock < FLOW_PERIOD; clock += 2) {
+          for (let t = 0; t <= 1; t += 1 / 200) {
+            const point = openLinePoint(line, t, clock, clear);
             if (Math.abs(point.x * frame.halfWidth) > halfWidth) continue;
-            expect(
-              Math.abs(point.y * frame.halfHeight) - width,
-            ).toBeGreaterThan(halfHeight);
+            nearest = Math.min(
+              nearest,
+              Math.sign(line.centre) * point.y * frame.halfHeight - width,
+            );
           }
         }
+        expect(nearest).toBeGreaterThan(halfHeight);
       }
     },
   );
+
+  test("REQ-SCR-07 at 16 to 9 and narrower no open line moves, so the stills hold; wider, lines 1 and 2 move apart just enough", () => {
+    const shifts = (aspect: number) => {
+      const clear = openLineClear(frameOf(aspect), sampledWordmark);
+      return FLOW_LINES.map((line) => openLineShift(line, clear));
+    };
+
+    for (const aspect of [0.3, 375 / 812, 9 / 16, 0.75, 1, 1.6, 16 / 9]) {
+      for (const shift of shifts(aspect)) expect(Math.abs(shift)).toBe(0);
+    }
+
+    const [, low, high] = shifts(2.4);
+    expect(low).toBeCloseTo(-0.074, 2);
+    expect(high).toBeCloseTo(0.074, 2);
+    // The ellipse grows on its own, and the line through the middle joins
+    // every formation, so neither steps aside.
+    for (const aspect of [2.4, 3, 5]) {
+      expect(Math.abs(shifts(aspect)[0] ?? 1)).toBe(0);
+      expect(Math.abs(shifts(aspect)[5] ?? 1)).toBe(0);
+    }
+    // Each keeps its side and moves further as the window widens.
+    expect(shifts(3)[1]).toBeLessThan(low ?? 0);
+    expect(shifts(3)[2]).toBeGreaterThan(high ?? 0);
+  });
 });
 
 describe("about strands and the contact sky", () => {

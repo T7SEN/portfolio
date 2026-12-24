@@ -8,7 +8,12 @@ import {
   type MockInstance,
 } from "vitest";
 
-import { FRAME_RATE_INTERVAL_MS, PARTICLES, PROBE } from "./config";
+import {
+  FRAME_RATE_INTERVAL_MS,
+  PARTICLES,
+  PROBE,
+  SCREEN_CHECK,
+} from "./config";
 import { createEngine } from "./index";
 import type {
   Backend,
@@ -246,12 +251,36 @@ async function startTier2(options: EngineOptions = {}) {
   return { ...started, runtime: nth(started.stubs.built, 0) };
 }
 
-/** Plays one whole probe window: a warm-up, then frames of one length. */
-async function playProbe(runtime: StubRuntime, frameMs: number, frames = 30) {
+/** Plays the probe's window alone: a warm-up, then frames of one length. */
+async function playWindow(runtime: StubRuntime, frameMs: number, frames = 30) {
   await vi.advanceTimersByTimeAsync(PROBE.warmupMs);
   for (let index = 0; index < frames; index += 1) runtime.frame(frameMs);
   await vi.advanceTimersByTimeAsync(PROBE.durationMs - PROBE.warmupMs);
   await settle();
+}
+
+/** Plays the check of the screen that follows a slow window. */
+async function playScreenCheck() {
+  await vi.advanceTimersByTimeAsync(SCREEN_CHECK.durationMs);
+  await settle();
+}
+
+/**
+ * Plays one whole probe. The fake timers run animation frames every 16 ms, so
+ * the screen is never the limit unless a test holds it (holdScreen).
+ */
+async function playProbe(runtime: StubRuntime, frameMs: number, frames = 30) {
+  await playWindow(runtime, frameMs, frames);
+  const isSlow = frameMs > PROBE.passMedianMs && frames >= PROBE.minFrames;
+  if (isSlow) await playScreenCheck();
+}
+
+/** A screen, or a browser, that shows a frame every this many ms. */
+function holdScreen(frameMs: number): void {
+  vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) =>
+    setTimeout(() => run(performance.now()), frameMs),
+  );
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
 }
 
 async function startTier1(options: EngineOptions = {}) {
@@ -1209,7 +1238,8 @@ describe("tier flow", () => {
     const probed = nth(stubs.built, 0);
     await playProbe(probed, 40);
 
-    expect(probed.log).toEqual(["run", "pause", "dispose"]);
+    // Paused for the check of the screen, and again as it is let go.
+    expect(probed.log).toEqual(["run", "pause", "pause", "dispose"]);
     expect(nth(stubs.built, 1).log).toEqual(["story work 0.4", "run"]);
   });
 
@@ -1858,6 +1888,222 @@ describe("pausing and teardown", () => {
     expect(stubs.requests).toHaveLength(1);
     expect(events).toEqual([]);
     expect(canvas()).toBeNull();
+  });
+});
+
+describe("the check of the screen after a slow probe", () => {
+  // A field that takes 34 ms on a screen of 33 ms.
+  const FIELD_MS = 34;
+  const SCREEN_MS = 33;
+
+  test("REQ-TIER-01 a slow field on a screen as slow keeps tier 1, on the canvas the probe ran on, hidden until tier 1 has drawn", async () => {
+    holdScreen(SCREEN_MS);
+    const { engine, events, log, stubs, canvas } = await startWith({
+      environment: facts(),
+    });
+    engine.setStory("bloom", 0.4);
+    const runtime = nth(stubs.built, 0);
+    const probeCanvas = canvas();
+
+    await playWindow(runtime, FIELD_MS);
+
+    // The field waits, unseen, while the screen alone is timed.
+    expect(runtime.running).toBe(false);
+    expect(events).toEqual([]);
+    expect(probeCanvas?.style.visibility).toBe("hidden");
+
+    await playScreenCheck();
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 1, reason: "probe-pass" },
+    ]);
+    expect(stubs.requests).toHaveLength(1);
+    expect(runtime.isDisposed).toBe(false);
+    expect(runtime.running).toBe(true);
+    expect(runtime.log).toEqual(["run", "pause", "story bloom 0.4", "run"]);
+    expect(canvas()).toBe(probeCanvas);
+    expect(probeCanvas?.style.visibility).toBe("hidden");
+
+    runtime.frame(FIELD_MS);
+
+    expect(probeCanvas?.style.visibility).toBe("");
+    expect(events.map((event) => event.type)).toEqual(["tierChosen", "ready"]);
+    // The loader's test step hears one window, never a second for the check.
+    expect(log.map((event) => event.type)).toEqual([
+      "rendererStarted",
+      "probeStarted",
+      "tierChosen",
+      "ready",
+    ]);
+  });
+
+  test("REQ-TIER-01 a field slower than the slow screen is still too slow, and gives tier 2", async () => {
+    holdScreen(SCREEN_MS);
+    const { events, stubs } = await startWith({ environment: facts() });
+
+    await playProbe(nth(stubs.built, 0), 2 * SCREEN_MS);
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 2, reason: "probe-slow" },
+    ]);
+    expect(nth(stubs.built, 0).isDisposed).toBe(true);
+  });
+
+  test("REQ-TIER-01 a slow field on a quick screen gives tier 2 half a second after its window", async () => {
+    const { events, stubs } = await startWith({ environment: facts() });
+
+    await playWindow(nth(stubs.built, 0), FIELD_MS);
+    await vi.advanceTimersByTimeAsync(SCREEN_CHECK.durationMs - 1);
+    expect(events).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await settle();
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 2, reason: "probe-slow" },
+    ]);
+  });
+
+  test("REQ-TIER-01 a pass and a failed probe are not checked: the tier comes with the end of the window", async () => {
+    for (const [frames, reason] of [
+      [30, "probe-pass"],
+      [PROBE.minFrames - 1, "probe-failed"],
+    ] as const) {
+      const { events, stubs } = await startWith({ environment: facts() });
+      const frameSpy = vi.spyOn(globalThis, "requestAnimationFrame");
+
+      await playWindow(nth(stubs.built, 0), 10, frames);
+
+      expect(nth(events, 0)).toMatchObject({ type: "tierChosen", reason });
+      expect(frameSpy).not.toHaveBeenCalled();
+      frameSpy.mockRestore();
+    }
+  });
+
+  test("REQ-TIER-01 the first frames after the field stops are not counted", async () => {
+    // The field's last work is still being shown when the check begins: two
+    // frames of 48 ms inside the warm-up. After it six quick frames and five
+    // slow ones, so the two would tip the median if they counted.
+    const waits = [1, 48, 48, 16, 60, 16, 60, 16, 60, 16, 60, 16, 60, 16];
+    let shown = 0;
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+      const wait = waits[shown] ?? 48;
+      shown += 1;
+      return setTimeout(() => run(performance.now()), wait);
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+    const { events, stubs } = await startWith({ environment: facts() });
+
+    await playProbe(nth(stubs.built, 0), 48);
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 2, reason: "probe-slow" },
+    ]);
+  });
+
+  test("REQ-TIER-01 REQ-LOAD-01 a tab hidden during the check times the screen again once shown, and never the field, with no second probeStarted", async () => {
+    holdScreen(SCREEN_MS);
+    const { events, log, stubs } = await startWith({ environment: facts() });
+    const runtime = nth(stubs.built, 0);
+    await playWindow(runtime, FIELD_MS);
+
+    await vi.advanceTimersByTimeAsync(SCREEN_CHECK.durationMs - 1);
+    setHidden(true);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(PROBE.durationMs * 3);
+    expect(events).toEqual([]);
+
+    setHidden(false);
+    expect(runtime.running).toBe(false);
+    await vi.advanceTimersByTimeAsync(SCREEN_CHECK.durationMs - 1);
+    expect(events).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await settle();
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 1, reason: "probe-pass" },
+    ]);
+    expect(log.filter((event) => event.type === "probeStarted")).toHaveLength(
+      1,
+    );
+  });
+
+  test("REQ-TIER-01 the check waits while the host is out of view, as on another page", async () => {
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    holdScreen(SCREEN_MS);
+    const { events, stubs } = await startWith({ environment: facts() });
+    const runtime = nth(stubs.built, 0);
+    await playWindow(runtime, FIELD_MS);
+
+    nth(FakeObserver.instances, 0).report(false);
+    await vi.advanceTimersByTimeAsync(PROBE.durationMs * 3);
+    expect(events).toEqual([]);
+
+    nth(FakeObserver.instances, 0).report(true);
+    await playScreenCheck();
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 1, reason: "probe-pass" },
+    ]);
+  });
+
+  test("REQ-TIER-01 REQ-A11Y-03 calm turned on during the check lets it end, then freezes tier 1", async () => {
+    holdScreen(SCREEN_MS);
+    const { engine, events, stubs } = await startWith({ environment: facts() });
+    const runtime = nth(stubs.built, 0);
+    await playWindow(runtime, FIELD_MS);
+
+    engine.setCalm(true);
+    await playScreenCheck();
+
+    expect(runtime.running).toBe(false);
+    expect(runtime.log).toEqual(["run", "pause", "drawStill"]);
+    expect(events.map((event) => event.type)).toEqual(["tierChosen", "ready"]);
+  });
+
+  test("REQ-ENG-07 dispose during the check stops its timer and its frames, and sends nothing", async () => {
+    const { engine, events, stubs, canvas } = await startWith({
+      environment: facts(),
+    });
+    await playWindow(nth(stubs.built, 0), FIELD_MS);
+    expect(vi.getTimerCount()).toBe(2);
+
+    await engine.dispose();
+
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(PROBE.durationMs * 2);
+    expect(nth(stubs.built, 0).isDisposed).toBe(true);
+    expect(stubs.requests).toHaveLength(1);
+    expect(events).toEqual([]);
+    expect(canvas()).toBeNull();
+  });
+
+  test("REQ-TIER-04 a tier forced during the check ends it, and a forced tier is never checked", async () => {
+    const { engine, events, stubs } = await startWith({ environment: facts() });
+    await playWindow(nth(stubs.built, 0), FIELD_MS);
+
+    engine.setTier(1);
+    await settle();
+    await playScreenCheck();
+
+    expect(nth(stubs.built, 0).isDisposed).toBe(true);
+    expect(events).toEqual([{ type: "tierChosen", tier: 1, reason: "forced" }]);
+    expect(nth(stubs.built, 1).log).toEqual(["run"]);
+  });
+
+  test("REQ-ENG-08 a device lost during the check gives tier 2 with device-lost, and no verdict after it", async () => {
+    holdScreen(SCREEN_MS);
+    const { events, stubs } = await startWith({ environment: facts() });
+    const runtime = nth(stubs.built, 0);
+    await playWindow(runtime, FIELD_MS);
+
+    runtime.lose();
+    await settle();
+    await playScreenCheck();
+
+    expect(events).toEqual([
+      { type: "tierChosen", tier: 2, reason: "device-lost" },
+    ]);
+    expect(runtime.isDisposed).toBe(true);
   });
 });
 

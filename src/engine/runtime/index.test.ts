@@ -39,6 +39,7 @@ import {
   dotSwell,
   dotTravel,
   meanStreamShare,
+  openLineClear,
   orbitAxes,
   PASS_STREAM_SECONDS,
   FLOW_SHARE,
@@ -69,6 +70,8 @@ const fakes = vi.hoisted(() => {
     stepSeconds: { value: 0 },
     /** The field chapter's ellipse, as the runtime sets it. */
     orbit: { value: vector() },
+    /** How far the open lines keep from the middle, as the runtime sets it. */
+    lineClear: { value: 0 },
     /** The story's uniforms, as the fake simulation hands them out. */
     story: {
       release: { value: 1 },
@@ -519,6 +522,7 @@ vi.mock("./simulation", () => ({
       elapsedSeconds: { value: 0 },
       reseat: fakes.state.reseat,
       orbit: fakes.state.orbit,
+      lineClear: fakes.state.lineClear,
       ...uniforms,
       update: fakes.part("update"),
       carry: fakes.carry,
@@ -1088,6 +1092,27 @@ describe("the calm story", () => {
     expect(state.computes).toHaveLength(SETTLE_STEPS * 2);
     expect(count("render")).toBe(3);
     expect(state.loop).toBeNull();
+  });
+
+  test("REQ-A11Y-03 REQ-PERF-06 a still is drawn at the screen's own ratio, whatever slow frames had lowered the running field to", async () => {
+    const { options } = mount("webgpu", 1000, 500);
+    const runtime = await createRuntime(options);
+    const sizes = () => state.log.filter((line) => line.startsWith("size "));
+    runtime.setStory("hero", 0);
+    const own = sizes().at(-1);
+    runtime.run();
+    for (let frame = 0; frame < 40; frame += 1) state.loop?.(30 * frame);
+    const lowered = sizes().at(-1);
+    expect(lowered).not.toBe(own);
+
+    runtime.pause();
+    await runtime.drawStill();
+    expect(sizes().at(-1)).toBe(own);
+
+    // The running field goes on from the ratio its own frames had led to.
+    runtime.run();
+    state.loop?.(5000);
+    expect(sizes().at(-1)).toBe(lowered);
   });
 
   test("REQ-A11Y-03 a stage and a story sent together to a calm field settle it once and draw it once", async () => {
@@ -1843,10 +1868,19 @@ describe("the halftone's grid", () => {
     // Frames of 30 ms, slower than the adaptive rule allows: the ratio
     // steps down, the buffer is sized again, and the cells stay.
     runtime.run();
-    for (let frame = 0; frame < 60; frame += 1) state.loop?.(frame * 30);
+    for (let frame = 0; frame < 40; frame += 1) state.loop?.(frame * 30);
 
     expect(state.log).toContain("size 1000 500 0.75");
     expect(halftone?.resizes.at(-1)).toEqual([125, 63, 0.75]);
+    expect(state.grids.at(-1)).toMatchObject({ columns: 125, rows: 63 });
+
+    // Lowering gained nothing, so the ratio goes back up, on the same cells.
+    for (let frame = 40; frame < 400; frame += 1) state.loop?.(frame * 30);
+    expect(halftone?.resizes).toEqual([
+      [125, 63, 1],
+      [125, 63, 0.75],
+      [125, 63, 1],
+    ]);
     expect(state.grids.at(-1)).toMatchObject({ columns: 125, rows: 63 });
   });
 
@@ -2161,7 +2195,7 @@ describe("the stage follow", () => {
     expect(count("render")).toBe(renders + 1);
   });
 
-  test("REQ-SCR-07 the runtime sets the field chapter's ellipse for the wordmark from the start and again on every resize", async () => {
+  test("REQ-SCR-07 the runtime sets the field chapter's ellipse, and the open lines' clearance, for the wordmark from the start and again on every resize", async () => {
     // The fake atlas's square stands in for the wordmark's extent.
     const square = { halfWidth: 1, halfHeight: 1, area: 2 };
     const { options, resizeTo } = mount("webgpu", 1000, 500);
@@ -2169,11 +2203,19 @@ describe("the stage follow", () => {
     const wide = orbitAxes(viewFor(2), square);
     expect(state.orbit.value.x).toBeCloseTo(wide.a, 9);
     expect(state.orbit.value.y).toBeCloseTo(wide.b, 9);
+    expect(state.lineClear.value).toBeCloseTo(
+      openLineClear(viewFor(2), square),
+      9,
+    );
 
     resizeTo(500, 1000);
     const tall = orbitAxes(viewFor(0.5), square);
     expect(state.orbit.value.x).toBeCloseTo(tall.a, 9);
     expect(state.orbit.value.y).toBeCloseTo(tall.b, 9);
+    expect(state.lineClear.value).toBeCloseTo(
+      openLineClear(viewFor(0.5), square),
+      9,
+    );
   });
 
   test("REQ-SCR-08 D-146 a horizon the page sends wins over the band's", async () => {

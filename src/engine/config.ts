@@ -22,6 +22,22 @@ export const PROBE = {
   minFrames: 10,
 } as const;
 
+// What a slow probe is held against before tier 1 is given up (REQ-TIER-01).
+// The probe reads the time between frames, so a 30 Hz screen, or a browser
+// saving power, reads as a slow GPU. The field is paused and the browser's
+// own frames are timed: as slow as the field's, the screen is the limit.
+export const SCREEN_CHECK = {
+  durationMs: 500,
+  // The field's last frames may still be on their way to the screen.
+  warmupMs: 100,
+  // Fewer counted frames than this is a page held up by something else, not
+  // a screen: the 400 ms counted hold nine at 24 Hz.
+  minFrames: 6,
+  // The field's frames may take this many times as long and still count as
+  // the screen's own.
+  sameFrame: 1.1,
+} as const;
+
 /** How often a frameRate event goes out while the field runs. */
 export const FRAME_RATE_INTERVAL_MS = 1000;
 

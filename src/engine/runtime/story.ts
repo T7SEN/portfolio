@@ -424,7 +424,9 @@ export interface FlowLine {
 /**
  * The lines, the ellipse first. Shares add up to 1. Their heights and
  * lights follow the home preview's field drawing: the brightest open line
- * low, one high, two near the edges, all clear of the wordmark's band.
+ * low, one high, two near the edges, all clear of the wordmark's band. On a
+ * frame wider than 16 to 9 the wordmark grows taller than that band, and the
+ * lines beside it step aside (openLineShift).
  */
 export const FLOW_LINES: readonly FlowLine[] = [
   {
@@ -534,6 +536,19 @@ export const ORBIT_CLEAR = 0.98;
 /** The most the ellipse grows to close round the wordmark. */
 export const ORBIT_GROWTH_MAX = 1.6;
 
+/** The wordmark's half sizes on the field chapter's stage, in world units. */
+function stagedWordmark(frame: Frame, wordmark: ShapeExtent): Frame {
+  const staged = stagedFrame(
+    bloomStage(frame.halfWidth / frame.halfHeight),
+    frame,
+  );
+  const scale = fitScale(wordmark, staged.frame);
+  return {
+    halfWidth: wordmark.halfWidth * scale,
+    halfHeight: wordmark.halfHeight * scale,
+  };
+}
+
 /**
  * The ellipse's half axes in world units for a frame. With the wordmark's
  * extent it is grown, both axes alike, until the wordmark's corners sit
@@ -555,13 +570,7 @@ export function orbitAxes(
   const b = Math.min(ORBIT_HEIGHT * frame.halfHeight, ORBIT_ASPECT * a);
   if (wordmark === undefined) return { a, b };
 
-  const staged = stagedFrame(
-    bloomStage(frame.halfWidth / frame.halfHeight),
-    frame,
-  );
-  const scale = fitScale(wordmark, staged.frame);
-  const halfWidth = wordmark.halfWidth * scale;
-  const halfHeight = wordmark.halfHeight * scale;
+  const { halfWidth, halfHeight } = stagedWordmark(frame, wordmark);
   const line = FLOW_WIDTH * shortHalf(frame);
   const amplitude =
     FLOW_LINES.find((entry) => entry.closed)?.waves[0].amplitude ?? 0;
@@ -579,6 +588,46 @@ export function orbitAxes(
     }
   }
   return { a: Math.min(a * ORBIT_GROWTH_MAX, wide), b: b * ORBIT_GROWTH_MAX };
+}
+
+/**
+ * The space left between the wordmark and an open line's edge, as a share of
+ * the half height: just under what a 16 to 9 frame leaves by itself, so the
+ * lines move only on a wider one.
+ */
+export const OPEN_LINE_GAP = 0.009;
+
+/**
+ * How far from the middle of the frame an open line's core has to stay to
+ * clear the wordmark, as a share of the half height. The runtime works it
+ * out on each resize and hands it to the simulation, as with orbitAxes.
+ */
+export function openLineClear(frame: Frame, wordmark: ShapeExtent): number {
+  const { halfHeight } = stagedWordmark(frame, wordmark);
+  const line = FLOW_WIDTH * shortHalf(frame);
+  return (halfHeight + line) / frame.halfHeight + OPEN_LINE_GAP;
+}
+
+/**
+ * The side of the wordmark a line steps to: 1 above, -1 below. 0 for the
+ * ellipse and for a line that keeps no particles, which joins the wordmark.
+ */
+export function openLineSide(line: FlowLine): number {
+  return line.closed || line.keeps === 0 ? 0 : Math.sign(line.centre);
+}
+
+/** The nearest an open line's waves bring it to the middle, as centre is. */
+export function openLineNearest(line: FlowLine): number {
+  const swing = line.waves.reduce((sum, wave) => sum + wave.amplitude, 0);
+  return Math.abs(line.centre) - swing;
+}
+
+/**
+ * How far an open line's centre moves for its waves never to cross the
+ * wordmark: 0 where they already clear it. simulation.ts uses the same rule.
+ */
+export function openLineShift(line: FlowLine, clear: number): number {
+  return openLineSide(line) * Math.max(0, clear - openLineNearest(line));
 }
 
 /**
@@ -683,15 +732,17 @@ function drifted(wave: FlowWave, clock: number): number {
 
 /**
  * A point of an open line in frame units (the frame is -1 to 1 on both
- * axes, y up) at a place t from 0 to 1 along it.
+ * axes, y up) at a place t from 0 to 1 along it. clear is the frame's
+ * openLineClear; 0 leaves the line where the table has it.
  */
 export function openLinePoint(
   line: FlowLine,
   t: number,
   clock: number,
+  clear = 0,
 ): { x: number; y: number } {
   const x = (2 * t - 1) * FLOW_REACH;
-  let y = line.centre;
+  let y = line.centre + openLineShift(line, clear);
   for (const wave of line.waves) {
     y +=
       wave.amplitude *

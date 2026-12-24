@@ -334,13 +334,18 @@ for (const tier of [1, 2] as const) {
     await page.waitForTimeout(RAISE_AFTER_MS + 500);
     expect(await ratio(), "the ratio held 1 through its trial").toBe(1);
 
-    // Every frame of the page now takes 30 ms or more, whatever the GPU.
-    await page.evaluate(() => {
+    // Every frame of the page now takes 45 ms or more, whatever the GPU, and
+    // 30 ms at a lower ratio: still slow, and quicker for it. Frames that
+    // lowering did not help would send the ratio back up (adaptive.ts).
+    await canvas.evaluate((element) => {
       const state = { on: true, spins: 0 };
       Object.defineProperty(window, "slowFrames", { value: state });
       const burn = () => {
         if (!state.on) return;
-        const until = performance.now() + 30;
+        const isLower =
+          element instanceof HTMLCanvasElement &&
+          element.width < element.clientWidth;
+        const until = performance.now() + (isLower ? 30 : 45);
         while (performance.now() < until) state.spins += 1;
         requestAnimationFrame(burn);
       };
@@ -367,7 +372,7 @@ for (const tier of [1, 2] as const) {
     // speak of the same value.
     const restored = await ratio();
     console.log(
-      `lifecycle adaptive tier ${tier}: ratio 1, then ${restored === 1 ? "0.75 under 30 ms frames, then 1 again" : `not restored (${restored})`}`,
+      `lifecycle adaptive tier ${tier}: ratio 1, then ${restored === 1 ? "0.75 under slow frames, then 1 again" : `not restored (${restored})`}`,
     );
     expect(restored, "the ratio is 1 again after the last screenshot").toBe(1);
     expect(errors).toEqual([]);

@@ -1,4 +1,4 @@
-import { PROBE } from "../config";
+import { PROBE, SCREEN_CHECK } from "../config";
 import type { ProbeVerdict } from "../types";
 
 /**
@@ -34,4 +34,18 @@ export function median(values: readonly number[]): number {
 export function classifyProbe(frameTimesMs: readonly number[]): ProbeVerdict {
   if (frameTimesMs.length < PROBE.minFrames) return "failed";
   return median(frameTimesMs) <= PROBE.passMedianMs ? "pass" : "slow";
+}
+
+/**
+ * True when the screen, not the field, set the pace of a slow probe
+ * (REQ-TIER-01): the browser's frames with the field paused took as long.
+ * A field slower than that is slow, however slow the screen, and too few
+ * empty frames prove nothing.
+ */
+export function isScreenLimited(
+  fieldTimesMs: readonly number[],
+  emptyTimesMs: readonly number[],
+): boolean {
+  if (emptyTimesMs.length < SCREEN_CHECK.minFrames) return false;
+  return median(fieldTimesMs) <= median(emptyTimesMs) * SCREEN_CHECK.sameFrame;
 }

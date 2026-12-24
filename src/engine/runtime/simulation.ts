@@ -68,6 +68,8 @@ import {
   FLOW_RELEASE_DONE,
   FLOW_SHARE,
   FLOW_WIDTH,
+  openLineNearest,
+  openLineSide,
   orbitAxes,
   SHEET_FIT,
   SKY_DIM,
@@ -358,6 +360,9 @@ export function createSimulation(
   // orbitAxes): the runtime sets them for the wordmark on every resize.
   const firstOrbit = orbitAxes(view);
   const orbit = uniform(new Vector2(firstOrbit.a, firstOrbit.b));
+  // How far the open lines keep from the middle to clear the wordmark
+  // (story.ts openLineClear), set with the ellipse; 0 moves none.
+  const lineClear = uniform(0);
   const pointer = uniform(new Vector3());
   const pointerStrength = uniform(0);
   // 1 for one step puts every particle on its target with no speed. A still
@@ -621,9 +626,14 @@ export function createSimulation(
           ),
       ).mul(lineValue((entry) => entry.waves[index].amplitude, line));
 
-    // An open line runs across the frame and past both sides.
+    // An open line runs across the frame and past both sides, and steps
+    // aside for the wordmark on a wide one (story.ts, openLineShift).
     const x = place.mul(2).sub(1).mul(FLOW_REACH);
+    const shift = lineValue(openLineSide, line).mul(
+      max(0, lineClear.sub(lineValue(openLineNearest, line))),
+    );
     const y = lineValue((entry) => entry.centre, line)
+      .add(shift)
       .add(wave(0, x))
       .add(wave(1, x));
     const depth = seed.z.mul(FLOW_DEPTH);
@@ -917,6 +927,7 @@ export function createSimulation(
     elapsedSeconds,
     frame,
     orbit,
+    lineClear,
     pointer,
     pointerStrength,
     reseat,

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { PROBE } from "../config";
-import { classifyProbe, median, percentile } from "./probe";
+import { PROBE, SCREEN_CHECK } from "../config";
+import { classifyProbe, isScreenLimited, median, percentile } from "./probe";
 
 function frames(count: number, frameMs: number): number[] {
   return Array.from({ length: count }, () => frameMs);
@@ -120,5 +120,62 @@ describe("classifyProbe", () => {
     const times = [...frames(10, 8), ...frames(50, 33)];
 
     expect(classifyProbe(times)).toBe("slow");
+  });
+});
+
+describe("isScreenLimited", () => {
+  it("REQ-TIER-01 the check is half a second, and empty frames within a tenth of the field's count as the same", () => {
+    expect(SCREEN_CHECK.durationMs).toBe(500);
+    expect(SCREEN_CHECK.warmupMs).toBeLessThan(SCREEN_CHECK.durationMs);
+    expect(SCREEN_CHECK.sameFrame).toBe(1.1);
+  });
+
+  it.each([20.8, 33.3, 41.7])(
+    "REQ-TIER-01 empty frames as slow as the field's at %f ms are the screen's limit",
+    (frameMs) => {
+      // As many empty frames as the check has time for.
+      const empty = Math.floor(
+        (SCREEN_CHECK.durationMs - SCREEN_CHECK.warmupMs) / frameMs,
+      );
+
+      expect(isScreenLimited(frames(30, frameMs), frames(empty, frameMs))).toBe(
+        true,
+      );
+    },
+  );
+
+  it("REQ-TIER-01 quick empty frames mean the field is what is slow", () => {
+    expect(isScreenLimited(frames(40, 33.3), frames(24, 16.7))).toBe(false);
+    expect(isScreenLimited(frames(40, 24), frames(90, 4.2))).toBe(false);
+  });
+
+  it("REQ-TIER-01 a field slower than a slow screen is slow all the same", () => {
+    // A 30 Hz screen and a GPU that needs 60 ms.
+    expect(isScreenLimited(frames(22, 66.7), frames(12, 33.3))).toBe(false);
+  });
+
+  it("REQ-TIER-01 the line is a tenth", () => {
+    expect(isScreenLimited(frames(30, 36.6), frames(12, 33.3))).toBe(true);
+    expect(isScreenLimited(frames(30, 36.7), frames(12, 33.3))).toBe(false);
+  });
+
+  it("REQ-TIER-01 a screen that is slower with no field still counts as the limit", () => {
+    expect(isScreenLimited(frames(30, 24), frames(12, 33.3))).toBe(true);
+  });
+
+  it("REQ-TIER-01 a few long empty frames prove nothing", () => {
+    const empty = [...frames(20, 16.7), ...frames(4, 50)];
+
+    expect(isScreenLimited(frames(40, 33.3), empty)).toBe(false);
+  });
+
+  it("REQ-TIER-01 too few empty frames to judge leave the reading slow", () => {
+    expect(isScreenLimited(frames(30, 33.3), [])).toBe(false);
+    expect(
+      isScreenLimited(
+        frames(30, 33.3),
+        frames(SCREEN_CHECK.minFrames - 1, 33.3),
+      ),
+    ).toBe(false);
   });
 });

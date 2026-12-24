@@ -27,7 +27,13 @@ import type {
 } from "../types";
 import type * as Catalogue from "../sky/catalogue";
 import { skyFrame, type SkyCatalogue } from "../sky/sky";
-import { nextResolution, startResolution } from "./adaptive";
+import {
+  ADAPT_EVERY_MS,
+  FRAME_WINDOW,
+  RECENT_FRAMES,
+  nextResolution,
+  startResolution,
+} from "./adaptive";
 import { packAtlas, type Atlas } from "./atlas";
 import { liveBackend } from "./backend";
 import {
@@ -107,6 +113,7 @@ import {
   formedLight,
   glideStage,
   meanStreamShare,
+  openLineClear,
   orbitAxes,
   PASS_STREAM_SECONDS,
   releaseRankScale,
@@ -122,10 +129,6 @@ const MAX_STEP_SECONDS = 1 / 30;
 // starts as, or a formation that has gathered. Each step is MAX_STEP_SECONDS
 // long, so this is three seconds.
 const SETTLE_STEPS = 90;
-// How many frame times the adaptive resolution looks back over, and how
-// often it looks.
-const FRAME_WINDOW = 90;
-const ADAPT_EVERY_MS = 250;
 // Homes reach a tenth past the frame (simulation.ts), so a still frame fits
 // until the frame's shape has changed by more than that.
 const RESEAT_BEYOND = 0.1;
@@ -267,10 +270,12 @@ function startRuntime(
   // The contact sky's stars, moved to this year once (D-146).
   const skyField = createSkyField(catalogue, Date.now());
   const simulation = createSimulation(particleCount, view, shapes, skyField);
-  // The field chapter's ellipse round the wordmark, for this frame.
+  // The field chapter's ellipse round the wordmark, and the open lines clear
+  // of it, for this frame.
   const placeOrbit = () => {
     const { a, b } = orbitAxes(view, atlas.extents.wordmark);
     simulation.orbit.value.set(a, b);
+    simulation.lineClear.value = openLineClear(view, atlas.extents.wordmark);
   };
   placeOrbit();
   // The making-of's passes are the halftone's own, so the soft look has
@@ -639,6 +644,13 @@ function startRuntime(
   const currentCalmKey = () =>
     story === null ? "ambient" : calmKey(story.chapter, story.progress);
 
+  // A still is one draw, so it takes the screen's sharpest ratio whatever
+  // the running field's frames had led to: no frame follows it to raise it.
+  const ownRatio = () =>
+    still
+      ? startResolution(window.devicePixelRatio).pixelRatio
+      : resolution.pixelRatio;
+
   // Sizing the drawing buffer clears the canvas and makes WebGPU configure
   // its context again, even when nothing changed (three r187, CanvasTarget),
   // so unchanged values stop here. The canvas is sized by CSS; this call
@@ -655,7 +667,7 @@ function startRuntime(
     // An unseen first buffer is one pixel at a ratio of 1: a ratio under 1
     // would floor it to no pixels at all. The frame loop puts the real ratio
     // back once the canvas is shown.
-    const ratio = unseen ? 1 : resolution.pixelRatio;
+    const ratio = unseen ? 1 : ownRatio();
     if (
       width === bufferWidth &&
       height === bufferHeight &&
@@ -1090,6 +1102,7 @@ function startRuntime(
 
     const next = nextResolution(resolution, {
       medianFrameMs: median(frameTimes),
+      recentFrameMs: median(frameTimes.slice(-RECENT_FRAMES)),
       elapsedMs: sinceAdaptMs,
       devicePixelRatio: window.devicePixelRatio,
     });
@@ -1217,8 +1230,8 @@ function startRuntime(
     pause,
     drawStill() {
       if (disposal === null && loss.message === null) {
-        applySize();
         still = true;
+        applySize();
         // Calm ends an egg at once, and the still is the story's own: its
         // particles are seated and settled again, wherever the egg left them.
         if (egg !== null) {

@@ -13,7 +13,7 @@ type StudyFactsProps = {
 };
 
 /** An address as it reads on the page: no scheme and no closing slash. */
-export function readableAddress(href: string) {
+function readableAddress(href: string) {
   return href.replace(/^(?:https:\/\/|mailto:)/, "").replace(/\/$/, "");
 }
 
@@ -24,14 +24,16 @@ function FactLink({ link }: { link: Link }) {
     return <span className="text-muted">{link.href}</span>;
   }
 
-  // The target is 44 px tall; the negative margin keeps its words on the
-  // same line as the facts beside it. A long address breaks after a slash;
-  // only a part too long for its line breaks inside.
+  // Running text in a box of its own, so the arrow follows the address's last
+  // word. The block padding makes the target at least 44 px tall, and the
+  // negative margin keeps its words on the same line as the facts beside it.
+  // A long address breaks after a slash; only a part too long for its line
+  // breaks inside.
   const [first, ...rest] = readableAddress(link.href).split("/");
   return (
     <TextLink
       href={link.href}
-      className="-my-3 inline-flex min-h-11 items-center wrap-anywhere"
+      className="-my-3 inline-block py-3 wrap-anywhere"
     >
       {first}
       {rest.map((part, index) => (

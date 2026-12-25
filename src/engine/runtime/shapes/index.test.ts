@@ -41,6 +41,20 @@ function inside(rings: Ring[], x: number, y: number): boolean {
   return rings.reduce((sum, ring) => sum + crossings(ring, x, y), 0) % 2 === 1;
 }
 
+/** Whether two segments cross at a point inside both. */
+function segmentsCross(a: number[], b: number[]): boolean {
+  const [ax = 0, ay = 0, bx = 0, by = 0] = a;
+  const [cx = 0, cy = 0, dx = 0, dy = 0] = b;
+  const side = (px: number, py: number, line: number[]) => {
+    const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = line;
+    return Math.sign((x1 - x0) * (py - y0) - (y1 - y0) * (px - x0));
+  };
+  return (
+    side(ax, ay, b) * side(bx, by, b) < 0 &&
+    side(cx, cy, a) * side(dx, dy, a) < 0
+  );
+}
+
 function distanceToEdges(rings: Ring[], x: number, y: number): number {
   let nearest = Infinity;
   for (const ring of rings) {
@@ -272,8 +286,19 @@ describe("the wordmark", () => {
 
   it("REQ-SCR-07 has no crossing rings, so the even-odd fill is the letters themselves", () => {
     const shape = outline("wordmark");
-    // The letters have no counters: every ring is a solid letter, and a
-    // point inside one letter is inside exactly one ring.
+    // The letters have no counters: every ring is a solid letter. Were an
+    // outline to cross itself or another letter's, the even-odd rule would
+    // leave a hole there.
+    const segments = shape.flatMap((ring) =>
+      Array.from({ length: ring.length / 2 }, (_, index) => [
+        ...point(ring, index),
+        ...point(ring, index + 1),
+      ]),
+    );
+    const crossed = segments.flatMap((one, index) =>
+      segments.slice(index + 1).filter((other) => segmentsCross(one, other)),
+    );
+    expect(crossed).toEqual([]);
     for (const ring of shape) {
       const box = bounds(ring);
       const midY = (box.minY + box.maxY) / 2;
@@ -326,7 +351,7 @@ describe("the study shapes", () => {
     }
   });
 
-  it("REQ-SCR-01 every layer of a study shape has a dotted outline, and the layers behind the front a fainter fill", () => {
+  it("REQ-SCR-01 the sheets, the cards and the bubble have dotted outlines, the lines a fill alone, and the sheets and cards behind the front a fainter fill", () => {
     for (const id of WORK_SHAPES) {
       const shape = layers(id);
       for (const layer of shape) {
@@ -367,9 +392,9 @@ describe("the study shapes", () => {
     expect(cards[0]).toBe(cards[4]);
     expect(cards[1]).toBe(cards[3]);
     expect(cards[0]).toBeLessThan(cards[1] ?? 0);
-    // The bubble behind; the middle line in front, so only it turns white;
-    // the last line a step behind it and the first further (preview: the
-    // accent, the text colour, and between the two).
+    // The bubble behind; the middle line in front, so its rim turns white;
+    // the last line a step behind it, part white, and the first further, in
+    // the accent.
     expect(weights("archelab")).toEqual([0.7, 0.86, 1, 0.9]);
   });
 

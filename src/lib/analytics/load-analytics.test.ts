@@ -110,7 +110,7 @@ describe("analytics loader", () => {
       );
     });
 
-    it("REQ-PRIV-03 M4 config: the class that blocks lines repeating typed text is the one the library reads", () => {
+    it("REQ-PRIV-03 config: the class that blocks lines repeating typed text is the one the library reads", () => {
       const { session_recording: replay } = analyticsConfig(EU_HOST);
 
       expect(REPLAY_BLOCK_CLASS).toBe("ph-no-capture");
@@ -321,6 +321,17 @@ describe("analytics loader", () => {
 
       await expect(analytics.start()).resolves.toBeDefined();
       expect(() => analytics.capture("anything")).not.toThrow();
+
+      const consent = fakeConsent();
+      consent.store.getSnapshot = () => {
+        throw new Error("no store");
+      };
+      const { analytics: withoutStore, loadPosthog } = setup({ consent });
+      expect(() => withoutStore.capture("anything")).not.toThrow();
+      const client = await withoutStore.start();
+      expect(() => client.capture("anything")).not.toThrow();
+      expect(() => withoutStore.stop()).not.toThrow();
+      expect(loadPosthog).not.toHaveBeenCalled();
     });
 
     it("REQ-PRIV-04 a capture that throws inside the library is swallowed", async () => {
@@ -352,13 +363,24 @@ describe("analytics loader", () => {
     });
   });
 
-  describe("the opt-out's four parts (finding M9)", () => {
-    it("REQ-PRIV-01 M9 stop closes capture first, then stops the recorder, then drops what is queued", async () => {
+  describe("the opt-out's four parts", () => {
+    it("REQ-PRIV-01 stop closes capture first, then stops the recorder, then drops what is queued", async () => {
       const { analytics, posthog } = setup();
       await analytics.start();
       expect(posthog.requestQueue._queue).toHaveLength(2);
+      const waiting: number[] = [];
+      posthog.library.stopSessionRecording.mockImplementation(() => {
+        posthog.calls.push("stopSessionRecording");
+        waiting.push(
+          posthog.requestQueue._queue.length,
+          posthog.retryQueue._queue.length,
+        );
+      });
 
       analytics.stop();
+
+      // Still queued as the recorder stopped, since it may hand over more.
+      expect(waiting).toEqual([2, 1]);
 
       expect(posthog.calls).toEqual([
         "init",
@@ -369,7 +391,7 @@ describe("analytics loader", () => {
       expect(posthog.retryQueue._queue).toEqual([]);
     });
 
-    it("REQ-PRIV-01 M9 an opt-out in the consent store stops everything, with no call from the page", async () => {
+    it("REQ-PRIV-01 an opt-out in the consent store stops everything, with no call from the page", async () => {
       const { analytics, consent, posthog } = setup();
       await analytics.start();
 
@@ -383,7 +405,7 @@ describe("analytics loader", () => {
       expect(posthog.library.capture).not.toHaveBeenCalled();
     });
 
-    it("REQ-PRIV-01 M9 another tab's opt-out, arriving as a storage event, stops this tab too", async () => {
+    it("REQ-PRIV-01 another tab's opt-out, arriving as a storage event, stops this tab too", async () => {
       // The real store over a window whose storage another tab writes to.
       const { createConsentStore, ANALYTICS_STORAGE_KEY } =
         await import("./consent-store");
@@ -427,7 +449,7 @@ describe("analytics loader", () => {
       expect(handlers.size).toBe(0);
     });
 
-    it("REQ-PRIV-01 M9 events that waited for the library are not sent after an opt-out", async () => {
+    it("REQ-PRIV-01 events that waited for the library are not sent after an opt-out", async () => {
       const consent = fakeConsent();
       const posthog = fakePosthog();
       let arrive: (library: PosthogLike) => void = () => undefined;
@@ -451,7 +473,7 @@ describe("analytics loader", () => {
       expect(posthog.library.capture).not.toHaveBeenCalled();
     });
 
-    it("REQ-PRIV-01 M9 stop before the library has loaded drops what waits and calls nothing", async () => {
+    it("REQ-PRIV-01 stop before the library has loaded drops what waits and calls nothing", async () => {
       const { analytics, posthog } = setup();
       analytics.capture("waiting");
 
@@ -462,7 +484,7 @@ describe("analytics loader", () => {
       expect(posthog.library.opt_out_capturing).not.toHaveBeenCalled();
     });
 
-    it("REQ-PRIV-01 M9 stop is safe to call twice", async () => {
+    it("REQ-PRIV-01 stop is safe to call twice", async () => {
       const { analytics } = setup();
       await analytics.start();
 
@@ -534,6 +556,25 @@ describe("analytics loader", () => {
       ]);
     });
 
+    it("REQ-PRIV-04 a waiting event the library refuses is lost alone: the ones after it are sent and analytics starts", async () => {
+      const posthog = fakePosthog();
+      posthog.library.capture.mockImplementationOnce(() => {
+        throw new Error("blocked");
+      });
+      const { analytics } = setup({ posthog });
+      analytics.capture("first");
+      analytics.capture("second");
+
+      const client = await analytics.start();
+      client.capture("third");
+
+      expect(posthog.library.capture.mock.calls.map(([name]) => name)).toEqual([
+        "first",
+        "second",
+        "third",
+      ]);
+    });
+
     it("REQ-PRIV-04 only a bounded number of events wait for the library", async () => {
       const { analytics, posthog } = setup();
       for (let index = 0; index < 50; index += 1) {
@@ -555,6 +596,14 @@ describe("analytics loader", () => {
 
       expect(consent.listeners.size).toBe(0);
       expect(posthog.library.opt_out_capturing).not.toHaveBeenCalled();
+
+      const early = setup();
+      early.analytics.capture("before the library");
+      early.analytics.dispose();
+      expect(early.consent.listeners.size).toBe(0);
+      await early.analytics.start();
+      expect(early.posthog.calls).toContain("init");
+      expect(early.posthog.library.capture).not.toHaveBeenCalled();
     });
   });
 });

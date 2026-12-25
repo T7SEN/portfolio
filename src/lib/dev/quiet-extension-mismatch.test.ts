@@ -44,12 +44,30 @@ describe("the extension mismatch filter (development only)", () => {
     expect(isExtensionOnlyMismatch(message)).toBe(true);
   });
 
+  it.each([
+    [
+      "a value with commas in it",
+      '-     style={{--darkreader-inline-bgcolor:"rgba(0, 0,..."}}',
+    ],
+    [
+      "a style React cuts short",
+      '-     style={{--darkreader-inline-fill:"#e8e6e3", ...}}',
+    ],
+  ])("REQ-OPS-07 D-166 drops a Dark Reader style with %s", (_, line) => {
+    expect(isExtensionOnlyMismatch(report(line).join("\n"))).toBe(true);
+  });
+
   it("REQ-OPS-07 D-166 keeps a report with any other attribute, a client side attribute or style, or a text difference with both sides", () => {
     for (const lines of [
       [...EXTENSIONS, '-     className="old"'],
       [...EXTENSIONS, '+     className="new"'],
       [...EXTENSIONS, '+     style={{color:"red"}}'],
       [...EXTENSIONS, '-     style={{color:"red"}}'],
+      [
+        ...EXTENSIONS,
+        '-     style={{--darkreader-inline-fill:"#e8e6e3", color:"red"}}',
+      ],
+      [...EXTENSIONS, "-     style={{...}}"],
       ["+       Client words", "-       Server words"],
       ["+       Client words"],
     ]) {

@@ -24,7 +24,7 @@ type TierReadoutProps = {
 };
 
 // Both read the tier the engine reported, and say nothing until it is ready,
-// so nothing is claimed before the device has shown it (A14). The static
+// so nothing is claimed before the device has shown it. The static
 // HTML holds the empty line, which keeps its height, so the words arriving
 // move nothing. Both are plain text, not live regions: a status would
 // announce the tier at load wherever the reader is, and a reader who
@@ -75,9 +75,9 @@ export function TierReadout({ variant, className }: TierReadoutProps) {
   );
 }
 
-// Where to change the tier, muted after it (phase P5): the
-// palette's keys where the pointer is a mouse, so a keyboard is likely; the
-// bar's search button on touch, where no key opens the palette.
+// Where to change the tier, muted after it: the palette's keys where the
+// pointer is a mouse, so a keyboard is likely; the bar's search button on
+// touch, where no key opens the palette.
 function TierChangeHint() {
   const keys = useShortcutKeys();
   const finePointer = useFinePointer();

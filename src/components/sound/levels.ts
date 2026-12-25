@@ -32,7 +32,7 @@ function unit(value: number): number {
 /**
  * The mean loudness of a band, 0 to 1. Each byte is already the bin's level
  * on the analyser's decibel scale, so the mean of the bytes is a loudness, not
- * an energy. A band narrower than one bin reads the bin it falls in.
+ * an energy. A band with no whole bin in it reads the next bin up.
  */
 export function bandLevel(spectrum: Spectrum, [fromHz, toHz]: Band): number {
   const { bins, binHz } = spectrum;
@@ -43,14 +43,6 @@ export function bandLevel(spectrum: Spectrum, [fromHz, toHz]: Band): number {
   let sum = 0;
   for (let i = from; i <= to; i += 1) sum += bins[i] ?? 0;
   return unit(sum / ((to - from + 1) * 255));
-}
-
-/** The strands' three levels from one frame, before smoothing. */
-export function strandLevels(spectrum: Spectrum): AudioLevels {
-  const [low, mid, high] = STRAND_BANDS.map((band) =>
-    bandLevel(spectrum, band),
-  );
-  return [low ?? 0, mid ?? 0, high ?? 0];
 }
 
 /**
@@ -87,13 +79,13 @@ export function follow(
 }
 
 /**
- * A bed is steady: measured offline on 14 Nov 2026, each band of each of the
- * three beds stays within about 0.05 of its own mean once faded in. So a bar
- * shows how far its band sits from its own recent mean, not the loudness
- * itself, which would hold every bar still. MEAN_MS is how long that mean
- * takes to follow; WOBBLE_GAIN turns a step of 0.08 above it into half the
- * bar's travel. A band whose mean is below PRESENCE_FULL is partly silent and
- * moves its bar that much less, so a band with no sound in it rests short.
+ * The bed is steady: measured offline, each band of it stays within about 0.05
+ * of its own mean once faded in. So a bar shows how far its band sits from its
+ * own recent mean, not the loudness itself, which would hold every bar still.
+ * MEAN_MS is how long that mean takes to follow; WOBBLE_GAIN turns a step of
+ * 0.08 above it into half the bar's travel. A band whose mean is below
+ * PRESENCE_FULL is partly silent and moves its bar that much less, so a band
+ * with no sound in it rests short.
  */
 export const MEAN_MS = 2500;
 export const WOBBLE_GAIN = 6;

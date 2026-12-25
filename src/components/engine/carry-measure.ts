@@ -5,9 +5,9 @@ import type { CarryTarget } from "@/lib/carry";
 // field has drawn, so it never enters a page's first load.
 
 /**
- * The least of the picture, in CSS px, that must be on the first screen for
- * the field to form it (the mockup of 21 Nov 2026). On a phone it is below
- * the first screen, so the field forms the title alone.
+ * The least of the picture, in CSS px, that must be on the first screen for the
+ * field to form it. On a phone it is below the first screen, so the field forms
+ * the title alone.
  */
 export const PICTURE_MIN_PX = 96;
 

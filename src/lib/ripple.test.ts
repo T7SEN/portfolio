@@ -47,7 +47,7 @@ describe("ripple requests", () => {
     }
   });
 
-  it("REQ-FORM-05 A14 on a route without the field nothing is sent and the reason is no-field, whatever the tier", () => {
+  it("REQ-FORM-05 on a route without the field nothing is sent and the reason is no-field, whatever the tier", () => {
     expect(FIELD_ROUTES).not.toContain("/contact");
     for (const pathname of ["/contact", "/work", "/privacy"]) {
       for (const tier of [1, 2, 3, null] as const) {
@@ -68,7 +68,7 @@ describe("ripple requests", () => {
     expect(ripple).not.toHaveBeenCalled();
   });
 
-  it("REQ-FORM-05 REQ-TIER-03 A14 tier 3's still sends nothing and says so, calm or not, drawn or not", () => {
+  it("REQ-FORM-05 REQ-TIER-03 tier 3's still sends nothing and says so, calm or not, drawn or not", () => {
     for (const calm of [false, true]) {
       for (const ready of [false, true]) {
         const { request, ripple } = scene({ tier: 3, calm, ready });
@@ -87,7 +87,7 @@ describe("ripple requests", () => {
       { hidden: true },
     ],
   ])(
-    "REQ-FORM-05 A14 with %s, nothing is sent and the reason is not-drawn",
+    "REQ-FORM-05 with %s, nothing is sent and the reason is not-drawn",
     (_name, setting) => {
       const { request, ripple } = scene(setting);
       expect(request()).toEqual({ played: false, reason: "not-drawn" });

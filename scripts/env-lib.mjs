@@ -11,20 +11,22 @@ export function exampleNames(exampleText) {
   return names;
 }
 
-// Every name with a non-empty value in a .env file, with that value. The
+// Every name with a non-empty value in a .env file, with that value, in the
+// spellings @next/env reads: "NAME=value" and "NAME: value". The
 // values are compared with published test values and never printed
 // (REQ-SEC-01): nothing built from this map may reach the output.
 export function envValues(envText) {
   const values = new Map();
   for (const line of envText.split(/\r?\n/)) {
     const match = line.match(
-      /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/,
+      /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*=|:\s+)(.*)$/,
     );
     if (!match) continue;
     const raw = match[2].trim();
-    const quoted = raw.match(/^(['"`])(.*)\1/);
-    // Unquoted values end at a comment: "KEY= # note" has no value.
-    const value = quoted ? quoted[2] : raw.replace(/(?:^|\s+)#.*$/, "").trim();
+    const quoted = raw.match(/^(['"`])((?:\\\1|(?!\1).)*)\1/);
+    // Unquoted values end at the first "#", with or without a space before
+    // it: "KEY= # note" has no value.
+    const value = quoted ? quoted[2] : raw.replace(/#.*$/, "").trim();
     if (value.length > 0) values.set(match[1], value);
   }
   return values;
@@ -76,6 +78,8 @@ export const TURNSTILE_TEST_KEYS = {
   siteKeys: [
     "1x00000000000000000000AA",
     "2x00000000000000000000AB",
+    "1x00000000000000000000BB",
+    "2x00000000000000000000BB",
     "3x00000000000000000000FF",
   ],
   secrets: [

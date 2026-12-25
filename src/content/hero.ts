@@ -19,14 +19,17 @@ export type HeroCopy = {
 // it only after the engine reports tier 1 or 2 (D-027, REQ-CNT-10).
 export const STATIC_TIER = 3 satisfies Tier;
 
-/** The headline's two lines. Only the second changes with the tier. */
+/**
+ * The headline's two lines. Only the second changes with the tier, and the
+ * hero reserves the space of the longer one, so the swap moves nothing
+ * (REQ-PERF-03).
+ */
 export const headlineParts = {
   first: "Real-time worlds,",
   second: { gpu: "rendered by your GPU.", still: "built for your GPU." },
 } as const satisfies { first: Text; second: TierLines };
 
-// Both whole lines are exported so the hero can reserve the space of the
-// longer one and the swap moves nothing (REQ-PERF-03).
+// The headline as one string, for the h1's text and the page descriptions.
 export const headlines = {
   gpu: "Real-time worlds, rendered by your GPU.",
   still: "Real-time worlds, built for your GPU.",
@@ -35,12 +38,12 @@ export const headlines = {
 export function heroCopy(tier: Tier): HeroCopy {
   const form = tier === 3 ? "still" : "gpu";
   return {
-    // The lead role [T7SEN, 16 Nov 2026] (D-178).
+    // The lead role (D-178).
     eyebrow: "Software Architect",
     headline: headlines[form],
     headlineLines: [headlineParts.first, headlineParts.second[form]],
     subLine:
-      "Interactive 3D, campaigns and web games, shipped to every screen.",
+      "Interactive 3D, campaigns and web games that run on every screen.",
     primaryAction: "See the work",
     secondaryAction: "Send a message",
     cornerControl: "Skip intro",
@@ -81,7 +84,7 @@ export function particleCount(count: number): Text {
 /**
  * The phone hero's readout, from the real tier and the count its ready event
  * reported: "Tier 2 · WebGL2 · 100K particles". None on tier 3, which draws
- * no particles, and none before the field is ready (A14).
+ * no particles, and none before the field is ready.
  */
 export function tierReadout(
   tier: Tier | null,

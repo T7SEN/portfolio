@@ -1,7 +1,6 @@
 // Numbers the controller, the tier decision and the runtime share. The
-// desktop particle counts were measured in headed runs on a real GPU on
-// 10 Nov 2026 (REQ-TIER-05, docs/test-log.md); one Android phone was
-// measured at P7.
+// desktop particle counts were measured in headed runs on a real GPU
+// (REQ-TIER-05, docs/test-log.md); one Android phone was measured later.
 
 export const PARTICLES = {
   tier1: 1_000_000,

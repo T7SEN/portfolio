@@ -18,6 +18,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SkipLink } from "@/components/site/skip-link";
 import { InterfaceTicks } from "@/components/sound/interface-ticks";
+import { headlines } from "@/content/hero";
 import { site } from "@/content/site";
 import { pageTitle, SITE_URL } from "@/lib/page-metadata";
 import { JsonLd, personData } from "@/lib/structured-data";
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
   // ones with no address of their own, such as Page not found.
   title: { default: site.name, template: pageTitle("%s") },
   // The tier 3 line: true for every visitor, whatever their device draws.
-  description: "Real-time worlds, built for your GPU.",
+  description: headlines.still,
 };
 
 export const viewport: Viewport = {
@@ -82,8 +83,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <SiteFooter />
-        {/* Last in body, so the skip link stays the first focus stop. It is
-            mounted once here and never recreated on navigation. */}
+        {/* After everything that takes focus, so the skip link stays the
+            first focus stop. It is mounted once here and never recreated on
+            navigation. */}
         <EngineHost />
         {/* Renders nothing. On a study page opened from home, it measures
             the title and picture the field re-forms into. */}
@@ -96,7 +98,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Renders nothing. On a fine pointer, the site's own scrollbar,
             started after first content and kept across routes. */}
         <ScrollRail />
-        {/* Ctrl K and the typed eggs; renders nothing. Then the menu and the
+        {/* Ctrl K and the typed eggs; renders only the polite status that
+            says why an egg did not play. Then the menu and the
             palette, each loaded on its first open and portalled into body,
             so neither is ever a Tab stop before it opens. */}
         <InterfaceKeys />

@@ -77,7 +77,7 @@ describe("the v1 archive", () => {
     }
   });
 
-  it("REQ-SEO-05 A15 the words say what was left out: the drawing on every page, the claim on the two that made it, and never repeat the claim", () => {
+  it("REQ-SEO-05 the words say what was left out: the drawing on every page, the claim on the two that made it, and never repeat the claim", () => {
     expect(v1.gallery.notes).toContain(
       "The drawing of T7SEN and one claim are left out of the pictures.",
     );
@@ -90,7 +90,7 @@ describe("the v1 archive", () => {
     for (const text of words) expect(text).not.toMatch(/0\.1|top \d/i);
   });
 
-  it("REQ-CNT-09 A1 the before and after states the one measured pair, how and when it was measured, and that the 3D loads later", () => {
+  it("REQ-CNT-09 the before and after states the one measured pair, how and when it was measured, and that the 3D loads later", () => {
     expect(v1.compare.before.kilobytes).toBe(firstLoad.v1);
     expect(v1.compare.after.kilobytes).toBe(firstLoad.now);
     const measured = readFileSync(

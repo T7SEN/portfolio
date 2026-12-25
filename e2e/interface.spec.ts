@@ -47,7 +47,7 @@ import {
 
 // Every tab opens the home page with no loader cover (withoutLoader in
 // e2e/support/loader.ts), so the bar is reachable from the first frame.
-// From P6 no tab sends anything to the analytics service, the security
+// No tab sends anything to the analytics service, the security
 // check's script is a stand-in, and the visitor has answered the analytics
 // card: this file is about the bar, the menu, the palette and sound, and
 // e2e/consent.spec.ts covers the card, its place in the Tab order and the
@@ -91,9 +91,13 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
+// By the document's own width: on a phone the window's grows with whatever
+// overflows it.
 function sideways(page: Page) {
   return page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
   );
 }
 
@@ -144,22 +148,25 @@ test("REQ-NAV-02 the bar holds the home link, then Sound, the palette and Menu i
     });
     const controls = [soundToggle(page), paletteButton(page), menuButton(page)];
 
-    // In order inside the nav named Site controls, the home link first.
-    expect(
-      await barControls(page)
-        .getByRole("button")
-        .evaluateAll((buttons) =>
-          buttons.map((button) => button.getAttribute("aria-label") ?? ""),
-        ),
-    ).toEqual([
-      soundCopy.toggle.names.off,
-      // Keys are named only where there is a mouse or trackpad.
-      isMobile
-        ? "Open the command palette"
-        : "Open the command palette, Ctrl K",
-      site.controls.menu,
-    ]);
-    // Menu is its icon alone from D-227 [T7SEN, 22 Nov 2026].
+    // In order inside the nav named Site controls, the home link first. The
+    // static HTML names no keys; the page's script adds them.
+    await expect
+      .poll(() =>
+        barControls(page)
+          .getByRole("button")
+          .evaluateAll((buttons) =>
+            buttons.map((button) => button.getAttribute("aria-label") ?? ""),
+          ),
+      )
+      .toEqual([
+        soundCopy.toggle.names.off,
+        // Keys are named only where there is a mouse or trackpad.
+        isMobile
+          ? "Open the command palette"
+          : "Open the command palette, Ctrl K",
+        site.controls.menu,
+      ]);
+    // Menu is its icon alone (D-227).
     await expect(barControls(page).getByRole("button").last()).toHaveText("");
 
     const bar = await boxOf(banner);
@@ -286,6 +293,35 @@ test("REQ-NAV-03 REQ-PERF-04 no Radix, cmdk or sound code loads before the first
   await expect(dialog).toBeHidden();
   await expect(menuButton(page)).toBeFocused();
   await expect(menuButton(page)).toHaveAttribute("aria-expanded", "false");
+});
+
+test("REQ-NAV-04 REQ-A11Y-02 Esc while the palette asked for from the open menu is still loading closes both and gives focus back to Menu", async ({
+  page,
+}) => {
+  test.setTimeout(ENGINE_TIMEOUT_MS + 30_000);
+  await page.goto("/work", { waitUntil: "networkidle" });
+  const dialog = await openMenu(page);
+  // The palette's code, asked for by the keys and held back.
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  await page.keyboard.press("Control+k");
+  await expect(dialog).toHaveCount(0);
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-overlay-loading", "");
+  await page.keyboard.press("Escape");
+  await expect(html).not.toHaveAttribute("data-overlay-loading", "");
+  await expect(menuButton(page)).toBeFocused();
+  // Its code arriving later opens nothing and moves nothing.
+  release();
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(paletteDialog(page)).toHaveCount(0);
+  await expect(menuButton(page)).toBeFocused();
 });
 
 test("REQ-NAV-03 on a study page the menu opens on that study's row, marked as the page", async ({
@@ -501,7 +537,7 @@ test("REQ-TIER-04 REQ-TIER-03 the palette forces tier 2 on a visitor who came wi
   });
 });
 
-test("REQ-NAV-05 A14 a hidden code on a page without the field says so and plays nothing", async ({
+test("REQ-NAV-05 a hidden code on a page without the field says so and plays nothing", async ({
   page,
 }) => {
   await page.goto("/work");

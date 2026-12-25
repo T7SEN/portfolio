@@ -62,14 +62,14 @@ const SPLIT_STAGES: Stages = {
   work: { x: 0.45, y: 0, halfWidth: 0.45, halfHeight: 0.9 },
 };
 
-// The pass cards' test layouts: flat faces of 4:5, as the home page's
-// making-of row lays its cards. ?pass=<id>: one face in the middle of the
-// canvas, 320 by 400 CSS px, 208 by 260 below the md breakpoint, as the
-// home page's middle card; its box goes as the making-of stage, so the T7
-// mark forms inside it, and as the one card, so the face shows that pass of
-// the mark one to one. A capture of the face is the tier 3 still of the
-// pass. ?passes=1: one face per pass in a row across the middle, the middle
-// one (MIDDLE_PASS) the making-of stage.
+// The pass cards' test layouts: flat faces of 4:5, as the home page's making-of
+// row lays its cards. ?pass=<id>: one face in the middle of the canvas, 320 by
+// 400 CSS px, 208 by 260 below the md breakpoint, the largest the home page's
+// middle card grows on a desktop and on a phone; its box goes as the making-of
+// stage, so the T7 mark forms inside it, and as the one card, so the face shows
+// that pass of the mark one to one. A capture of the face is the tier 3 still
+// of the pass. ?passes=1: one face per pass in a row across the middle, the
+// middle one (MIDDLE_PASS) the making-of stage.
 const MIDDLE_PASS: PassId = PASSES[Math.floor(PASSES.length / 2)] ?? "density";
 
 // The contact sky's test view (D-146, D-147): ?when=<ISO time> fixes the
@@ -207,8 +207,8 @@ function readOptions(search: string) {
     options.particleCount = count;
   }
 
-  // ?look=soft keeps the fallback field tested (rule A11); the engine draws
-  // the halftone otherwise, where the device can.
+  // ?look=soft keeps the fallback field tested, since a device that cannot
+  // draw the halftone gets it.
   if (params.get("look") === "soft") options.look = "soft";
 
   const chapter = CHAPTERS.find((value) => value === params.get("chapter"));

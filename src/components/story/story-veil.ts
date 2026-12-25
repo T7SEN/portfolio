@@ -5,20 +5,19 @@ import { colors } from "@/tokens/colors";
 // across the whole field, opens to VEIL_OPEN while the story runs on a live
 // tier, so a formation with nothing written over it shows its light. Behind
 // every block of the page's text a soft plate of void brings the veil there
-// to VEIL_TEXT (REQ-A11Y-06). The plates sit in the page, so
-// they scroll with the text natively, and outside header, main and footer,
-// so the contrast spec, which hides those three, still sees them. A study
+// to VEIL_TEXT (REQ-A11Y-06). The plates sit in the page, so they scroll
+// with the text natively, and outside header, main and footer, so the
+// contrast spec, which hides those three, still sees them. A study
 // frame holds no text and is where the field forms the study's shape, so no
 // plate reaches into it: the frame shows the field under the open veil alone.
 // The face of a making-of card the field draws a pass in is kept clear the
 // same way.
 
 /**
- * The veil behind text. 0.7 until the halftone: a full glow cell behind
- * muted text then measured 4.49 to 1, so it went to 0.75 (5.01 to 1), as the
- * P3.5 plan set for that case. The headed contrast spec then found a white
- * dot of the making-of sheet behind muted text on a phone at 0.75: 4.42 and
- * 4.31 to 1 in two runs (12 Nov 2026). A white pixel needs 0.8 (REQ-A11Y-06).
+ * The veil behind text. A full glow cell behind muted text needs 0.75 (5.01
+ * to 1; 4.49 at 0.7), and a white dot of the making-of sheet, which the
+ * headed contrast spec measured at 4.42 and 4.31 to 1 on a phone at 0.75,
+ * needs 0.8 (REQ-A11Y-06).
  */
 export const VEIL_TEXT = 0.8;
 /** The veil everywhere else while the story runs on a live tier. */
@@ -29,15 +28,15 @@ export const VEIL_OPEN = 0.35;
  */
 export const PLATE_ALPHA = 1 - (1 - VEIL_TEXT) / (1 - VEIL_OPEN);
 /**
- * The veil over the contact chapter's sky (D-146): open, so the real stars
- * show at their own light where no text is [T7SEN, 14 Nov 2026]. The plates
- * darken to match, so text keeps VEIL_TEXT_SKY.
+ * The veil over the contact chapter's sky (D-146): open, so the real stars show
+ * at their own light where no text is. The plates darken to match, so text
+ * keeps VEIL_TEXT_SKY.
  */
 export const VEIL_SKY = 0;
 /**
  * What text keeps behind it over the sky. More than VEIL_TEXT: the sky's
  * brightest stars are white points, brighter than any formation's cells,
- * and one under muted text read 4.47 to 1 through 0.8 at gate run 1.
+ * and one under muted text read 4.47 to 1 through 0.8.
  */
 export const VEIL_TEXT_SKY = 0.85;
 /** A plate's own opacity while the sky's veil is open: over it, VEIL_TEXT_SKY. */
@@ -66,11 +65,6 @@ export function veilFor(chapter: ChapterId | null): {
  * measured 3.86 to 1; at 0.94 it leaves about 4.8.
  */
 export const VEIL_DENSE = 0.94;
-/**
- * The dense plate's own opacity (globals.css, the dense plate): over the
- * page's plate, at VEIL_TEXT, it makes VEIL_DENSE.
- */
-export const DENSE_ALPHA = 1 - (1 - VEIL_DENSE) / (1 - VEIL_TEXT);
 /** How far the dense plate's edge fades out beyond its box, in px. */
 export const DENSE_SOFT = 16;
 /** Room around each line of text that its plate covers in full, in px. */
@@ -195,9 +189,9 @@ export function plates(
   pageWidth = Number.POSITIVE_INFINITY,
   pageEnd = Number.POSITIVE_INFINITY,
 ): PageRect[] {
-  // Never past the page's own end: a plate there would hold the page long,
-  // an empty stretch under the footer (16 Nov 2026). Its soft shadow may
-  // reach on; a shadow moves no scroll height.
+  // Never past the page's own end: a plate there would hold the page long, an
+  // empty stretch under the footer. Its soft shadow may reach on; a shadow
+  // moves no scroll height.
   let blocks = lines
     .filter((line) => line.top < pageEnd)
     .map((line) => ({

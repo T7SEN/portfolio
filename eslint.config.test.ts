@@ -17,7 +17,7 @@ async function boundaryErrors(code: string, filePath: string) {
 }
 
 // The first lint loads the whole config, its plugins and the TypeScript
-// parser. Beside forty other test files in the full run that took longer than
+// parser. Beside the other test files in the full run that took longer than
 // Vitest's 5 s default, so the boundary tests get more room.
 describe("engine and tokens boundary", { timeout: 30_000 }, () => {
   it.each([

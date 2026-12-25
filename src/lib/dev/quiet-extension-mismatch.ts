@@ -1,4 +1,4 @@
-// Development only [T7SEN, 15 Nov 2026]: browser extensions (one writes
+// Development only (D-166): browser extensions (one writes
 // bis_skin_checked, bis_register and inmaintabuse on every element, Dark
 // Reader its data-darkreader attributes and style variables) change the
 // server's HTML before React hydrates, and React then reports an attribute
@@ -25,11 +25,16 @@ const DIFF_LINE = /^\s*([+-])\s+(.*)$/;
 const ATTRIBUTE_LINE = /^([\w:-]+)=/;
 const STYLE_LINE = /^style=\{\{(.*)\}\}$/;
 
+const QUOTED = /"(?:[^"\\]|\\.)*"/g;
+
+// The names in a printed style. A value may hold commas, so quoted text goes
+// first; a style too long for its line ends in a bare "...".
 function isExtensionStyle(body: string): boolean {
   const names = body
+    .replace(QUOTED, '""')
     .split(",")
     .map((part) => part.split(":")[0]?.trim() ?? "")
-    .filter(Boolean);
+    .filter((name) => name !== "" && name !== "...");
   return (
     names.length > 0 && names.every((name) => name.startsWith("--darkreader"))
   );

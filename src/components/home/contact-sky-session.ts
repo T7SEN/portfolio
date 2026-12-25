@@ -1,3 +1,7 @@
+import {
+  createSkyMoment,
+  type SkyMoment,
+} from "@/components/engine/sky-moment";
 import type * as Catalogue from "@/engine/sky/catalogue";
 import type * as SkyMaths from "@/engine/sky/sky";
 import type { ChapterId, SkyView } from "@/engine/types";
@@ -12,13 +16,15 @@ import type { SkyMessage } from "@/lib/sky-message";
 
 /** A tap on the sky (a phone has no hover) holds its place this long, ms. */
 export const TAP_HOLD_MS = 4000;
+/** A finger that moved further than this, CSS px, before it lifted is no tap. */
+const TAP_SLOP_PX = 10;
 /** The name shows once a constellation's reveal passes this. */
-export const LABEL_FROM = 0.35;
+const LABEL_FROM = 0.35;
 /** After Send the traced constellation's name shows this long, ms. */
-export const SENT_NAME_MS = 6000;
+const SENT_NAME_MS = 6000;
 /**
  * The name sits this far above its constellation's top star, CSS px, or
- * this far below its bottom star where less of it would be hidden there.
+ * this far below its bottom star where something stands in the way above.
  */
 const LABEL_ABOVE_PX = 34;
 const LABEL_BELOW_PX = 14;
@@ -68,6 +74,13 @@ export type ContactSkyOptions = {
    */
   story(): { chapter: ChapterId; progress: number } | null;
   calm(): boolean;
+  /**
+   * Whether the sky turns with the pointer; left out, it does. Tier 3's
+   * still never turns, so its names must not either.
+   */
+  turns?: () => boolean;
+  /** The moment to draw the sky for; the page passes its one (sky-moment.ts). */
+  moment?: SkyMoment;
   message(): SkyMessage;
   send(view: SkyView | null): void;
   /** Calls back with true while the section is near the screen. */
@@ -109,6 +122,7 @@ export function startContactSky(options: ContactSkyOptions): () => void {
     now = () => target.performance.now(),
     clock = () => Date.now(),
   } = options;
+  const moment = options.moment ?? createSkyMoment(clock);
   const near = options.near ?? nearByObserver;
   const sky = maths.prepareSky(
     {
@@ -128,8 +142,9 @@ export function startContactSky(options: ContactSkyOptions): () => void {
   let lastTime: number | null = null;
   let mouse: Point | null = null;
   let tap: (Point & { until: number }) | null = null;
+  let finger: (Point & { id: number }) | null = null;
   let eased: SkyMaths.EasedPointer | null = null;
-  let frozenAt: number | null = null;
+
   let traced = -1;
   let sentNull = true;
 
@@ -173,8 +188,15 @@ export function startContactSky(options: ContactSkyOptions): () => void {
             ),
         0,
       );
+    // With no free place the name would print over the page's own words, so
+    // it waits until the scroll or the sky gives it one.
+    const top = [above, below].find((place) => hidden(place) === 0);
+    if (top === undefined) {
+      hideLabel();
+      return;
+    }
     label.style.left = `${x}px`;
-    label.style.top = `${hidden(below) < hidden(above) ? below : above}px`;
+    label.style.top = `${top}px`;
     label.style.opacity = String(
       Math.min(Math.max((level - LABEL_FROM) / 0.4, 0), 1),
     );
@@ -187,9 +209,7 @@ export function startContactSky(options: ContactSkyOptions): () => void {
     const seconds = lastTime === null ? 0 : (time - lastTime) / 1000;
     lastTime = time;
     const calm = options.calm();
-    if (calm) frozenAt ??= clock();
-    else frozenAt = null;
-    const at = frozenAt ?? clock();
+    const at = moment(calm);
 
     // The canvas's own width, which leaves out a classic scrollbar, so the
     // names sit on the stars the field draws.
@@ -203,7 +223,8 @@ export function startContactSky(options: ContactSkyOptions): () => void {
         : { width, height, horizon };
     if (tap !== null && time > tap.until) tap = null;
     eased = maths.easePointer(eased, mouse ?? tap, seconds);
-    const turn = calm ? { turn: 0, tilt: 0 } : maths.headTurn(eased, view);
+    const isTurning = !calm && (options.turns?.() ?? true);
+    const turn = isTurning ? maths.headTurn(eased, view) : { turn: 0, tilt: 0 };
     maths.placeSky(sky, at, view, turn, placed);
     // How much of the sky the field shows: none before the contact chapter,
     // all of it in calm's still of the chapter (runtime/story.ts
@@ -321,17 +342,36 @@ export function startContactSky(options: ContactSkyOptions): () => void {
   // scrolls at once (REQ-SCR-06).
   const passive = { passive: true } as const;
   const onMove = (event: PointerEvent) => {
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch") {
+      if (finger?.id !== event.pointerId) return;
+      const moved = Math.hypot(
+        event.clientX - finger.x,
+        event.clientY - finger.y,
+      );
+      if (moved > TAP_SLOP_PX) finger = null;
+      return;
+    }
     mouse = { x: event.clientX, y: event.clientY };
   };
   const onOut = (event: PointerEvent) => {
     if (event.relatedTarget === null) mouse = null;
   };
+  // A tap is a finger that lifts where it came down. One that scrolls is
+  // taken over by the browser, which sends a cancel and no lift.
   const onDown = (event: PointerEvent) => {
     if (event.pointerType !== "touch") return;
     const element = event.target instanceof Element ? event.target : null;
-    if (element?.closest(NOT_SKY)) return;
-    tap = { x: event.clientX, y: event.clientY, until: now() + TAP_HOLD_MS };
+    finger = element?.closest(NOT_SKY)
+      ? null
+      : { x: event.clientX, y: event.clientY, id: event.pointerId };
+  };
+  const onUp = (event: PointerEvent) => {
+    if (finger === null || finger.id !== event.pointerId) return;
+    tap = { x: finger.x, y: finger.y, until: now() + TAP_HOLD_MS };
+    finger = null;
+  };
+  const onCancel = () => {
+    finger = null;
   };
   const onVisibility = () => {
     if (target.document.hidden) halt();
@@ -340,6 +380,8 @@ export function startContactSky(options: ContactSkyOptions): () => void {
   target.addEventListener("pointermove", onMove, passive);
   target.addEventListener("pointerout", onOut, passive);
   target.addEventListener("pointerdown", onDown, passive);
+  target.addEventListener("pointerup", onUp, passive);
+  target.addEventListener("pointercancel", onCancel, passive);
   target.document.addEventListener("visibilitychange", onVisibility);
 
   return () => {
@@ -348,6 +390,8 @@ export function startContactSky(options: ContactSkyOptions): () => void {
     target.removeEventListener("pointermove", onMove);
     target.removeEventListener("pointerout", onOut);
     target.removeEventListener("pointerdown", onDown);
+    target.removeEventListener("pointerup", onUp);
+    target.removeEventListener("pointercancel", onCancel);
     target.document.removeEventListener("visibilitychange", onVisibility);
   };
 }

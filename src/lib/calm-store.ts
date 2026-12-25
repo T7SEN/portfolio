@@ -25,6 +25,7 @@ export type CalmStore = {
   /**
    * The choice, heard by everything at once. It can only add calm: while the
    * system asks for reduced motion, calm stays on whatever the choice says.
+   * The switches use press below; tests set the choice with this.
    */
   setChosen(on: boolean): void;
   /**

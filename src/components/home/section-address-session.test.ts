@@ -163,6 +163,16 @@ describe("startSectionAddress, the home page's address per chapter", () => {
       "contact",
     ]);
     expect(observer().options?.rootMargin).toBe(ADDRESS_LINE);
+    // The margins cut the screen to the band: from the top, and from the
+    // bottom up to where reading() has the line.
+    const [top = 0, , bottom = 0] = ADDRESS_LINE.split(" ").map(
+      (margin) => -Number.parseFloat(margin) / 100,
+    );
+    expect(1 - bottom).toBeCloseTo(LINE_SHARE, 6);
+    expect(LINE_SHARE).toBeGreaterThan(0.4);
+    expect(LINE_SHARE).toBeLessThanOrEqual(0.5);
+    expect(LINE_SHARE - top).toBeGreaterThan(0);
+    expect(LINE_SHARE - top).toBeLessThanOrEqual(0.02);
     stop();
   });
 
@@ -371,6 +381,101 @@ describe("startSectionAddress, the home page's address per chapter", () => {
     report({ field: "above", work: "across" });
     expect(address()).toBe("/#work");
     again();
+  });
+
+  describe("the place a history step was left at", () => {
+    let key = "";
+    let scrollTo: ReturnType<typeof vi.fn>;
+
+    /** The page at a scroll position, with the scroll that says so. */
+    function scrolledTo(y: number) {
+      Object.assign(view(), { scrollY: y });
+      scroll();
+    }
+
+    beforeEach(() => {
+      scrollTo = vi.fn();
+      Object.assign(view(), {
+        navigation: Object.defineProperty(new EventTarget(), "currentEntry", {
+          get: () => ({ key }),
+        }),
+        scrollTo,
+        scrollY: 0,
+      });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(view(), "navigation");
+      Object.assign(view(), { scrollY: 0 });
+    });
+
+    it("REQ-NAV-06 Back to the page goes to the place it was left at, again once the browser has gone to the address's part; a new visit does not", () => {
+      key = "first";
+      startSectionAddress()();
+      expect(scrollTo).not.toHaveBeenCalled();
+      const stop = startSectionAddress();
+      scrolledTo(3472);
+      report({ work: "across" });
+      expect(address()).toBe("/#work");
+      // The move away: the address goes first, then the new page's top.
+      view().history.replaceState(null, "", "/work/coup-online");
+      scrolledTo(0);
+      stop();
+
+      // A link to the home page is a step of its own: it stays at its top.
+      view().history.replaceState(null, "", "/");
+      key = "second";
+      startSectionAddress()();
+      flushFrames();
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      // Back to the first step.
+      view().history.replaceState(null, "", "/#work");
+      key = "first";
+      const back = startSectionAddress();
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: 3472,
+        behavior: "instant",
+      });
+      // Chromium goes to the part the address names after the page is drawn.
+      scrolledTo(2560);
+      flushFrames();
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: 3472,
+        behavior: "instant",
+      });
+      back();
+    });
+
+    it("REQ-NAV-06 REQ-LOAD-01 under the loader's cover, which holds the page at the top, no place is kept or gone to", () => {
+      key = "covered";
+      const stop = startSectionAddress();
+      scrolledTo(900);
+      stop();
+      document.documentElement.setAttribute(LOADER_ATTRIBUTE, "up");
+      const covered = startSectionAddress();
+      scrolledTo(0);
+      flushFrames();
+      expect(scrollTo).not.toHaveBeenCalled();
+      covered();
+      document.documentElement.removeAttribute(LOADER_ATTRIBUTE);
+      startSectionAddress()();
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: 900,
+        behavior: "instant",
+      });
+    });
+
+    it("REQ-NAV-06 a browser with no Navigation API keeps its own way back", () => {
+      Reflect.deleteProperty(view(), "navigation");
+      const stop = startSectionAddress();
+      scrolledTo(3472);
+      stop();
+      startSectionAddress()();
+      flushFrames();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
   });
 
   it("REQ-NAV-06 REQ-ENG-07 the teardown stops the observer and the scroll listener", () => {

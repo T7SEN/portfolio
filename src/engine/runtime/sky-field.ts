@@ -28,10 +28,10 @@ export const SKY_TEXTURE_WIDTH = 64;
 export const SKY_PICKS = 4096;
 /** A shown line's light where the pointer settles, and where words trace it. */
 export const SKY_HOVER_LIGHT = 1.8;
-export const SKY_TRACE_LIGHT = 2.4;
+const SKY_TRACE_LIGHT = 2.4;
 /** A traced constellation's stars brighten by this, more for the flash. */
-export const SKY_TRACE_BOOST = 0.8;
-export const SKY_FLASH_GAIN = 1.5;
+const SKY_TRACE_BOOST = 0.8;
+const SKY_FLASH_GAIN = 1.5;
 
 function floatTexture(texels: number): DataTexture {
   const rows = Math.max(1, Math.ceil(texels / SKY_TEXTURE_WIDTH));
@@ -54,7 +54,7 @@ function floatTexture(texels: number): DataTexture {
  * roots of the stars' light reaches (i + 0.5) / SKY_PICKS, so bright stars
  * draw more particles without the faint ones going unseen.
  */
-export function skyPicks(light: Float32Array, picks = SKY_PICKS): Float32Array {
+function skyPicks(light: Float32Array, picks = SKY_PICKS): Float32Array {
   const table = new Float32Array(picks);
   let total = 0;
   for (const value of light) total += Math.sqrt(value);
@@ -72,7 +72,7 @@ export function skyPicks(light: Float32Array, picks = SKY_PICKS): Float32Array {
 }
 
 /** A place in CSS pixels to world units at the focus plane. */
-export type ToWorld = (x: number, y: number) => { x: number; y: number };
+type ToWorld = (x: number, y: number) => { x: number; y: number };
 
 /**
  * The sky's textures for this catalogue (catalogue.ts, which the runtime
@@ -132,19 +132,10 @@ export function createSkyField(catalogue: SkyCatalogue, atMs: number) {
         const reveal = view.reveal[constellation] ?? 0;
         const lines = sky.segmentsOf[constellation] ?? 1;
         const shown = Math.min(Math.max(reveal * lines - order, 0), 1);
-        let light = shown > 0 ? SKY_HOVER_LIGHT : 0;
-        let limit = shown;
+        let part = 0;
         if (constellation === traced) {
-          const part =
-            order < progress.done
-              ? 1
-              : order === progress.done
-                ? progress.partial
-                : 0;
-          if (part > 0) {
-            light = SKY_TRACE_LIGHT * (1 + SKY_FLASH_GAIN * flash);
-            limit = Math.max(limit, part);
-          }
+          if (order < progress.done) part = 1;
+          else if (order === progress.done) part = progress.partial;
         }
         const at = segment * 8;
         lineData[at] = from.x;
@@ -152,9 +143,12 @@ export function createSkyField(catalogue: SkyCatalogue, atMs: number) {
         lineData[at + 2] = to.x;
         lineData[at + 3] = to.y;
         lineData[at + 4] = placed.up[a] === 1 && placed.up[b] === 1 ? 1 : 0;
-        lineData[at + 5] = light;
-        lineData[at + 6] = limit;
-        lineData[at + 7] = 0;
+        // Two parts, each from the line's start: the simulation lights the
+        // traced one by this light and the rest of the shown one by
+        // SKY_HOVER_LIGHT, so letters draw a line the pointer already shows.
+        lineData[at + 5] = SKY_TRACE_LIGHT * (1 + SKY_FLASH_GAIN * flash);
+        lineData[at + 6] = shown;
+        lineData[at + 7] = part;
       }
       stars.needsUpdate = true;
       segments.needsUpdate = true;

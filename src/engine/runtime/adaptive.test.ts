@@ -476,11 +476,11 @@ describe("a screen or a browser that holds frames back", () => {
   it("REQ-PERF-06 a phone that heats up with no cap never goes back up while it is slow", () => {
     const heating: FrameTime = (ratio, seconds) =>
       (5 + 5 * ratio ** 2) * (1 + 2 * Math.min(seconds / 180, 1));
-    const { changes, end } = play(heating, 600);
-    const lastDown = changes.findLastIndex(({ to }) => to === end);
+    const { changes, returns, end } = play(heating, 600);
 
     expect(end).toBeLessThan(MAX_PIXEL_RATIO);
-    expect(changes.slice(lastDown + 1)).toEqual([]);
+    // The usual try of the next ratio once frames are fast is no return.
+    expect(returns).toEqual([]);
     expect(changes.length).toBeLessThanOrEqual(12);
   });
 

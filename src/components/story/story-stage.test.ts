@@ -187,6 +187,13 @@ describe("the stages that keep one place", () => {
       right: 1280,
     });
     expect(measureLayout(root, view()).stages.hero?.y).toBe(-0.9);
+    place(root.querySelector('[data-stage="dot"]')!, {
+      top: -300,
+      bottom: -200,
+      left: 0,
+      right: 1280,
+    });
+    expect(measureLayout(root, view()).stages.hero?.y).toBe(0.9);
   });
 
   it("REQ-SCR-01 D-146 the contact panel sends no stage: the sky has its own band", () => {
@@ -203,6 +210,9 @@ describe("the stages that keep one place", () => {
     });
     const { stages } = measureLayout(root, view());
     expect(stages).not.toHaveProperty("hero");
+
+    root.querySelector('[data-stage="dot"]')!.remove();
+    expect(measureLayout(root, view()).stages).not.toHaveProperty("hero");
   });
 
   it("REQ-SCR-01 REQ-I18N-01 a layout read right to left gives mirrored stages, with nothing to swap", () => {

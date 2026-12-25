@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
+import { overlayStore } from "@/lib/overlay-store";
 
 import {
   hasSeenHint,
@@ -57,6 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  overlayStore.close();
   vi.useRealTimers();
   html().removeAttribute(LOADER_ATTRIBUTE);
 });
@@ -102,6 +104,37 @@ describe("the sound hint's moment", () => {
     await vi.advanceTimersByTimeAsync(HINT_DELAY_MS);
     expect(hint.onShow).toHaveBeenCalledTimes(1);
     hint.stop();
+  });
+
+  it.each(["hint", "note"] as const)(
+    "REQ-SND-02 the %s waits while the menu or the palette is open, unspent, and shows once it closes",
+    async (notice) => {
+      const hint = watch(() => true, notice);
+      hint.firstContent();
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS - 100);
+      overlayStore.open("menu");
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS + HINT_SHOW_MS);
+      // The menu handing over to the palette is still an overlay.
+      overlayStore.open("palette");
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS * 2);
+      expect(hint.onShow).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem(HINT_KEY)).toBeNull();
+
+      overlayStore.close();
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS - 1);
+      expect(hint.onShow).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(hint.onShow).toHaveBeenCalledTimes(1);
+      hint.stop();
+    },
+  );
+
+  it("REQ-SND-02 goes when the menu or the palette opens over it", async () => {
+    const hint = watch();
+    hint.firstContent();
+    await vi.advanceTimersByTimeAsync(HINT_DELAY_MS);
+    overlayStore.open("menu");
+    expect(hint.onHide).toHaveBeenCalledTimes(1);
   });
 
   it("REQ-SND-02 goes on the first scroll", async () => {
@@ -261,5 +294,32 @@ describe("the sound hint's moment", () => {
     await vi.advanceTimersByTimeAsync(HINT_SHOW_MS);
     expect(hint.onHide).not.toHaveBeenCalled();
     expect(hint.cancelFirstContent).toHaveBeenCalled();
+
+    // During the delay.
+    resetHintForTests();
+    window.localStorage.clear();
+    const delayed = watch();
+    delayed.firstContent();
+    await vi.advanceTimersByTimeAsync(HINT_DELAY_MS - 1);
+    delayed.stop();
+    await vi.advanceTimersByTimeAsync(HINT_DELAY_MS);
+    expect(delayed.onShow).not.toHaveBeenCalled();
+
+    // Under the cover, and under the menu.
+    html().setAttribute(LOADER_ATTRIBUTE, "up");
+    const covered = watch();
+    covered.firstContent();
+    covered.stop();
+    html().setAttribute(LOADER_ATTRIBUTE, "done");
+    await vi.advanceTimersByTimeAsync(HINT_DELAY_MS * 2);
+    expect(covered.onShow).not.toHaveBeenCalled();
+
+    overlayStore.open("menu");
+    const behind = watch();
+    behind.firstContent();
+    behind.stop();
+    overlayStore.close();
+    await vi.advanceTimersByTimeAsync(HINT_DELAY_MS * 2);
+    expect(behind.onShow).not.toHaveBeenCalled();
   });
 });

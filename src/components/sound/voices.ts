@@ -1,13 +1,10 @@
-// The sound itself (REQ-SND-03). The bed is rain at sea, T7SEN's pick on 14
-// Nov 2026 after three rounds of listening on a page outside the site: calm
-// sea and soft rain "Both blended", then "Softer overall ... quieter and
-// darker" with the sea's shower-like hiss removed, then "Use it but make it
-// very low by default". It was made live with Web Audio until 16 Nov 2026,
-// when a phone could not keep up with its 3.2 s room and broke it up; it is
-// now that same bed, recorded from the code that made it, played from a file
-// (D-179). The ticks are still made here, with plain Web Audio and only
-// erasable types, so a page outside the site can run a copy with its types
-// stripped and play exactly what the site plays.
+// The sound itself (REQ-SND-03). The bed is rain at sea: a calm sea and soft
+// rain blended, quiet and dark, without the hiss that makes a sea sound like
+// a shower, and very low by default. It plays from a recording of the code
+// that made it, since a phone cannot keep up with its 3.2 s room live and
+// breaks it up (D-179). The ticks are made here, with plain Web Audio and
+// only erasable types, so a page outside the site can run a copy with its
+// types stripped and play exactly what the site plays.
 
 export type BedId = "rain-at-sea";
 
@@ -25,7 +22,6 @@ export interface BedFile {
 }
 
 export interface BedVoice {
-  label: string;
   /** The recording in each format, in the order to try them. */
   files: readonly BedFile[];
   /**
@@ -52,8 +48,10 @@ export interface Output {
 /** The bed the site plays. */
 export const BED: BedId = "rain-at-sea";
 
-// The whole mix sits well below full scale: the bed is a background, and the
-// limiter only catches a tick landing on a swell.
+// The whole mix sits well below full scale, the bed being a background. The
+// bed and the ticks each have a chain of their own (sound-session.ts), so
+// each chain's limiter catches only its own peaks: ticks played close
+// together, or a swell of the bed.
 const MIX_LEVEL = 0.5;
 const MIX_RAMP_S = 0.6;
 const BED_FADE_IN_S = 2.5;
@@ -72,16 +70,13 @@ export const TICK_ROOM_S = 1;
  */
 export const CROSSFADE_S = 4;
 
-// The recording is the bed at RAIN_AT_SEA_LEVEL (0.07, "very low by default",
-// then halved on 15 Nov 2026: "Lower by 25% more so it becomes 50% of what it
-// was") through its room, its peak of 0.01283 raised to -1 dBFS for the
-// encoding; this gain takes it back down, so the site plays it as loud as the
-// live bed was.
+// The bed was recorded at a level of 0.07 (D-152, D-179) through its room, its
+// peak of 0.01283 raised to -1 dBFS for the encoding; this gain takes it back
+// down to that peak.
 const RAIN_AT_SEA_FILE_GAIN = 0.014404;
 
 export const BEDS: Record<BedId, BedVoice> = {
   "rain-at-sea": {
-    label: "Rain at sea",
     // Opus in WebM is the smaller (384 KB); AAC in MP4 (540 KB) is for a
     // browser that cannot decode Opus.
     files: [
@@ -364,8 +359,8 @@ function sweep(
   };
 }
 
-// The hover sound [T7SEN, 15 Nov 2026]: "it needs to be a new sound, and it
-// needs to be very soft". A rounded touch rather than a click: a low sine and
+// The hover sound, a sound of its own and very soft: it comes far more often
+// than a press. A rounded touch rather than a click: a low sine and
 // its fifth, swelling in over 6 ms instead of striking, a quarter of a
 // press's loudness, gone in under a tenth of a second.
 function touch(ctx: AudioContext, out: AudioNode, at: number): void {

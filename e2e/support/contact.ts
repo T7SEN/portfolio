@@ -14,13 +14,13 @@ import {
   type ServerCode,
 } from "../../src/lib/contact/contact-shape";
 
-// The contact form in the gate (phase P6, REQ-FORM-01 to 06). The gate's
-// server has no mail or security check settings (playwright.config.ts), so
-// the handler answers "not configured" and can send nothing. Every state of
-// the form is reached by answering its one request here, in the browser; the
-// handler itself is tested apart from the page (src/app/api/contact). The two
-// cannot drift: the form's own payload is fed to the handler's parser in
-// contact.spec.ts and in contact-shape.test.ts.
+// The contact form in the gate (REQ-FORM-01 to 06). The gate's server has no
+// mail or security check settings (playwright.config.ts), so the handler
+// answers "not configured" and can send nothing. Every state of the form is
+// reached by answering its one request here, in the browser; the handler itself
+// is tested apart from the page (src/app/api/contact). The two cannot drift:
+// the form's own payload is fed to the handler's parser in contact.spec.ts and
+// in contact-shape.test.ts.
 
 /** The handler's address; the form posts nowhere else. */
 export const CONTACT_PATH = "/api/contact";
@@ -345,7 +345,7 @@ export async function passCheck(page: Page): Promise<void> {
 }
 
 /** Cloudflare's own frame, once the real widget is in the page. */
-export function turnstileFrame(page: Page): Frame | null {
+function turnstileFrame(page: Page): Frame | null {
   return (
     page
       .frames()

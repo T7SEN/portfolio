@@ -42,7 +42,8 @@ function View({ name, view }: { name: string; view: V1View }) {
  * 1600 by 1125 and 750 by 1624, with a hair more for the phone's borders, so
  * both frames come out the same height. On a phone the desktop view takes the
  * width and the phone view stands under it, narrower than the screen, so the
- * two are not taken for one size.
+ * two are not taken for one size, and never wider than its column, so large
+ * text adds no sideways scroll (REQ-A11Y-01).
  */
 export function V1Gallery({ gallery }: V1GalleryProps) {
   return (
@@ -56,9 +57,9 @@ export function V1Gallery({ gallery }: V1GalleryProps) {
             >
               {shot.title}
             </h3>
-            <div className="mt-4 grid gap-5 sm:grid-cols-[minmax(0,1.4222fr)_minmax(0,0.464fr)]">
+            <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-[minmax(0,1.4222fr)_minmax(0,0.464fr)]">
               <View name={gallery.views.desktop} view={shot.desktop} />
-              <div className="w-52 sm:w-auto">
+              <div className="w-52 max-w-full sm:w-auto">
                 <View name={gallery.views.phone} view={shot.phone} />
               </div>
             </div>

@@ -170,7 +170,7 @@ describe("carry requests", () => {
     }
   });
 
-  it("REQ-MOT-03 A14 tier 3, calm, and a field not on screen send nothing and say why", () => {
+  it("REQ-MOT-03 tier 3, calm, and a field not on screen send nothing and say why", () => {
     const cases = [
       [{ tier: 3 as const }, "still"],
       [{ calm: true }, "calm"],

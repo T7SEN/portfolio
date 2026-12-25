@@ -35,7 +35,7 @@ function writeChoice(
   try {
     localStorageOf(win)?.setItem(key, choice);
   } catch {
-    // Blocked or full: the choice lasts for this page only, as it always did.
+    // Blocked or full: the choice lasts for this page only.
   }
 }
 

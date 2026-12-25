@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { about } from "./about";
+import { consentCopy } from "./consent";
+import { contactFormCopy } from "./contact-form";
 import {
   headlineParts,
   headlines,
@@ -22,12 +24,20 @@ import {
   studySlugs,
 } from "./index";
 import { isMarker } from "./markers";
+import { menuCopy } from "./menu";
 import { pages, studyPage } from "./pages";
+import { paletteCopy } from "./palette";
 import { passViewer } from "./passes";
+import { privacy } from "./privacy";
+import { seo } from "./seo";
 import { services } from "./services";
+import { shareCards } from "./share-cards";
 import { copyright, site } from "./site";
+import { soundCopy } from "./sound";
+import { story } from "./story";
 import type { FullStudy, Link, ShortStudy, Tier } from "./types";
 import { studyInProgress, waitingLink } from "./unfinished.fixture";
+import { v1 } from "./v1";
 
 function strings(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -66,6 +76,17 @@ const everything = {
   pages,
   studyPage,
   site,
+  seo,
+  shareCards,
+  v1,
+  passViewer,
+  story,
+  menuCopy,
+  paletteCopy,
+  soundCopy,
+  consentCopy,
+  contactFormCopy,
+  privacy,
 };
 
 describe("study index", () => {
@@ -301,7 +322,7 @@ describe("hero copy", () => {
       expect(rest).toEqual({
         eyebrow: "Software Architect",
         subLine:
-          "Interactive 3D, campaigns and web games, shipped to every screen.",
+          "Interactive 3D, campaigns and web games that run on every screen.",
         primaryAction: "See the work",
         secondaryAction: "Send a message",
         cornerControl: "Skip intro",
@@ -326,7 +347,7 @@ describe("tier readout", () => {
     expect(tierReadout(2, 100_000)).toBe("Tier 2 · WebGL2 · 100K particles");
   });
 
-  it("REQ-CNT-10 REQ-TIER-05 A14 shows no readout on tier 3 or before the field is ready", () => {
+  it("REQ-CNT-10 REQ-TIER-05 shows no readout on tier 3 or before the field is ready", () => {
     expect(tierReadout(3, null)).toBeNull();
     expect(tierReadout(3, 0)).toBeNull();
     expect(tierReadout(null, null)).toBeNull();
@@ -335,7 +356,7 @@ describe("tier readout", () => {
     expect(tierReadout(2, Number.NaN)).toBeNull();
   });
 
-  it("REQ-CNT-10 REQ-TIER-05 shortens a count without overstating it", () => {
+  it("REQ-CNT-10 REQ-TIER-05 rounds a count to its short form", () => {
     expect(particleCount(1_000_000)).toBe("1M");
     expect(particleCount(1_500_000)).toBe("1.5M");
     expect(particleCount(262_144)).toBe("262K");
@@ -566,7 +587,7 @@ describe("recorded facts", () => {
   const frames = readFileSync(join(RESULTS, "2026-11-12-making-of.md"), "utf8");
   const payload = readFileSync(join(RESULTS, "2026-12-23-payload.md"), "utf8");
 
-  it("REQ-PERF-06 REQ-TIER-05 A1 the frame times are the measured ones, the display's cap named and not shown as the cost", () => {
+  it("REQ-PERF-06 REQ-TIER-05 the frame times are the measured ones, the display's cap named and not shown as the cost", () => {
     for (const tier of [1, 2]) {
       expect(frames).toMatch(
         new RegExp(`^making-of tier ${tier} .* median 4\\.20 ms`, "m"),
@@ -590,7 +611,7 @@ describe("recorded facts", () => {
     expect(frames).toContain("NVIDIA GeForce RTX 4060 Ti");
   });
 
-  it("REQ-PERF-05 A1 the 3D payloads are the budget check's own figures, kept in a results file of their own", () => {
+  it("REQ-PERF-05 the 3D payloads are the budget check's own figures, kept in a results file of their own", () => {
     const sized = full("making-of").results.filter((row) =>
       / KB$/.test(row.value),
     );
@@ -615,18 +636,31 @@ describe("recorded facts", () => {
     }
   });
 
+  it("REQ-SCR-02 REQ-PERF-01 the making-of names each constraint's exception: the home page's loader and its pass cards", () => {
+    const { constraints } = full("making-of").problem;
+    expect(constraints.find((line) => /2 s or less/.test(line))).toMatch(
+      /loader is the one exception/,
+    );
+    expect(constraints.find((line) => /scrolling/.test(line))).toMatch(
+      /except on the home page's pass cards/,
+    );
+  });
+
   it("REQ-CNT-03 the making-of's code excerpt is in its file as written", () => {
     const excerpt = full("making-of").excerpt;
     if (typeof excerpt === "string") throw new Error("the excerpt is supplied");
     expect(repoFile(excerpt.path)).toContain(excerpt.code);
   });
 
-  it("REQ-CNT-06 the player quotes are as recorded, each with its permission of 12 Nov 2026", () => {
+  it("REQ-CNT-06 the player quotes are as recorded, word for word, each with its permission of 12 Nov 2026", () => {
     const recorded = fullStudies.flatMap((study) =>
       typeof study.quotes === "string" ? [] : (study.quotes ?? []),
     );
-    expect(recorded.map((quote) => [quote.who, quote.permission])).toEqual([
+    expect(
+      recorded.map((quote) => [quote.text, quote.who, quote.permission]),
+    ).toEqual([
       [
+        "No download, no ads. I was in a game with friends in under a minute. Looks gorgeous, and calling out a fake Duke never gets old.",
         "Rafael Borges, Coup Online player",
         {
           grantedBy:
@@ -635,6 +669,7 @@ describe("recorded facts", () => {
         },
       ],
       [
+        "Colored chat messages that actually fit, plus all the database pages and timers in one spot. Super handy.",
         "BunnyEnjoyer, ArcheLab player",
         { grantedBy: "BunnyEnjoyer by email", date: "12 Nov 2026" },
       ],
@@ -667,7 +702,7 @@ describe("recorded facts", () => {
     );
     expect(markers).toEqual([]);
     expect(short("t7ui").why).toBe(
-      "To read a squad's condition at a glance, in a mod built for game updates: a feature that keeps failing switches itself off and the game carries on.",
+      "It lets you read a squad's condition at a glance. It is also built for game updates: a feature that keeps failing switches itself off and the game carries on.",
     );
     expect(short("t7sen-url").why).toBe(
       "My links in one place on my own domain, with short links that show what people click.",
@@ -698,7 +733,7 @@ describe("about", () => {
     expect(about.heading).toBe("Real time, end to end.");
     expect(about.paragraphs).toEqual([
       "I'm T7SEN, a software architect. I like software that runs in real time: every frame has to land, and people leave the moment it stalls.",
-      "I build for the web the same way, with a pull towards security, WebGPU and three.js.",
+      "I build for the web the same way, and my interests are security, WebGPU and three.js.",
     ]);
   });
 
@@ -750,10 +785,10 @@ describe("services", () => {
 
   it("REQ-CNT-11 each offer has its accepted description, and the hiring line follows", () => {
     expect(services.offers.map((offer) => offer.description)).toEqual([
-      "Interactive centrepieces for a brand or product, with a fallback for every device.",
-      "Playable, shareable and built to load fast.",
+      "An interactive 3D scene for your brand or product, with a fallback for every device.",
+      "People can play and share them, and I build them to load fast.",
     ]);
-    // The lead role [T7SEN, 16 Nov 2026] (D-178).
+    // The lead role (D-178).
     expect(services.hiring).toBe(
       "Hiring a software architect? Send a message the same way.",
     );
@@ -783,7 +818,7 @@ describe("pages", () => {
     ]);
     expect(pages.work.table.v1.link.href).toBe("/v1");
     // The row says what /v1 opens with, screenshots included: they are in
-    // public/v1, checked in v1.test.ts (A1).
+    // public/v1, checked in v1.test.ts.
     expect(pages.work.table.v1.what).toBe(pages.v1.intro);
     expect(pages.work.table.v1.what).toMatch(/screenshots/);
     expect(pages.work.closing).toEqual({
@@ -813,14 +848,14 @@ describe("pages", () => {
     expect(pages.contact.hiring.title).toBe("Hiring?");
     // The form is built, so no marker holds its place.
     expect(pages.contact).not.toHaveProperty("form");
-    // The intro promises a reply and names no inbox (A13, A14).
+    // The intro promises a reply and names no inbox.
     expect(pages.contact.intro).toBe(
-      "Tell me what you are building, and I will reply by email.",
+      "Write to me here and I will reply by email.",
     );
     expect(pages.contact.intro).not.toMatch(/inbox/i);
   });
 
-  it("REQ-CNT-01 A15 the index link's note claims nothing unmeasured", () => {
+  it("REQ-CNT-01 the index link's note claims nothing unmeasured", () => {
     expect(pages.home.work.index.note).toEqual(["No 3D", "Static HTML"]);
     expect(pages.home.work.index.note.join(" ")).not.toMatch(/instant|fast/i);
   });
@@ -844,7 +879,7 @@ describe("pages", () => {
     expect(contact).not.toHaveProperty("panel");
   });
 
-  it("REQ-CNT-01 REQ-ENG-09 A14 the making-of line says the passes come one at a time on the T7 mark, asks for no pick and claims no stirring", () => {
+  it("REQ-CNT-01 REQ-ENG-09 the making-of line says the passes come one at a time on the T7 mark, asks for no pick and claims no stirring", () => {
     expect(pages.home.makingOf.intro).toBe(
       "The render passes that draw this field, one at a time, each shown on the T7 mark.",
     );

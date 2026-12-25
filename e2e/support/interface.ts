@@ -10,8 +10,8 @@ import { menuCopy } from "../../src/content/menu";
 import { paletteCopy } from "../../src/content/palette";
 import { site } from "../../src/content/site";
 
-// The bar and its two overlays as built at P5 (REQ-NAV-02 to 04): the home
-// link, then the nav named Site controls holding Sound, Ctrl K and Menu.
+// The bar and its two overlays (REQ-NAV-02 to 04): the home link, then the nav
+// named Site controls holding Sound, Ctrl K and Menu.
 
 /** The bar's nav. While the menu is open the page is hidden from the tree, so this names the menu's own bar instead. */
 export function barControls(page: Page): Locator {
@@ -36,8 +36,8 @@ export function paletteButton(page: Page): Locator {
 }
 
 /**
- * The bar's sound pill, whatever its state: its name ends "Sound settings"
- * (from 15 Nov 2026 it opens the panel of the two settings).
+ * The bar's sound pill, whatever its state: its name ends "Sound settings",
+ * since it opens the panel of the two settings.
  */
 export function soundToggle(page: Page): Locator {
   return page
@@ -109,9 +109,8 @@ export async function waitForHydration(page: Page): Promise<void> {
 /**
  * Waits until React has attached its handlers to this element. Each island
  * hydrates on its own, so the palette button's handlers say nothing about
- * the Menu button's or a link's: a press that lands first is lost (the full
- * run of 14 Nov 2026, loader.spec.ts line 770, where the trace showed the
- * click land on a Menu button that never expanded).
+ * the Menu button's or a link's: a press that lands first is lost, and a
+ * Menu button pressed that early never expands.
  */
 export async function waitForHandlers(target: Locator): Promise<void> {
   await expect
@@ -178,9 +177,9 @@ export async function openMenu(page: Page): Promise<Locator> {
   // machine, its chunk waited more than 5 s behind the page's own requests.
   await expect(dialog).toBeVisible({ timeout: DIALOG_CODE_MS });
   await expect(dialog).toHaveCSS("opacity", "1");
-  // From D-227 the menu opens as a halftone and its parts come in behind
-  // it; a scan or a press waits until every part is at rest.
-  // Its steps stretch with many browsers sharing the machine, as above.
+  // The menu opens as a halftone and its parts come in behind it (D-227); a
+  // scan or a press waits until every part is at rest. Its steps stretch with
+  // many browsers sharing the machine, as above.
   await expect(dialog).toHaveAttribute("data-settled", "true", {
     timeout: DIALOG_CODE_MS,
   });
@@ -193,9 +192,9 @@ export async function paletteShown(page: Page): Promise<void> {
 }
 
 /**
- * A move inside the site as the bar offers it from P5, when its page links
- * moved into the menu: opens the menu and follows the link of that name in
- * its Pages row ("All work, no 3D" for /work, "About", "Contact").
+ * A move inside the site as the bar offers it, its page links being in the
+ * menu: opens the menu and follows the link of that name in its Pages row ("All
+ * work, no 3D" for /work, "About", "Contact").
  */
 export async function goThroughMenu(page: Page, name: string): Promise<void> {
   const dialog = await openMenu(page);

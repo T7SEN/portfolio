@@ -82,7 +82,7 @@ function NeighbourCard({
 }
 
 // The studies before and after this one in the study order (REQ-CNT-07), as
-// two raised cards. The first study has no previous card and the last no
+// two cards. The first study has no previous card and the last no
 // next card; a lone next card keeps to the end column. The pair rises into
 // view as one block (REQ-MOT-05), marked on the nav rather than the cards, so
 // the reveal's transform never meets a card's own hover lift.

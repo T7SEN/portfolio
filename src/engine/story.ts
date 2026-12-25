@@ -1,8 +1,7 @@
-// The shapes the work chapter forms, one per full study, in the order the
-// page lists them. Each forms inside its study row's frame (phase P3.5); the
-// short studies have no shape. The engine cannot read the content
-// (REQ-ENG-02), so a test on the app side checks this list against the full
-// studies in the study index.
+// The shapes the work chapter forms, one per full study, in the order the page
+// lists them. Each forms inside its study row's frame; the short studies have
+// no shape. The engine cannot read the content (REQ-ENG-02), so a test on the
+// app side checks this list against the full studies in the study index.
 //
 // This file imports nothing, so app code may read it without pulling three.js
 // into the first load.
@@ -36,13 +35,13 @@ export const LIVE_PASSES: Readonly<Record<1 | 2, readonly PassId[]>> = {
   2: ["points", "density", "glow", "final"],
 };
 
-export type WorkShape = (typeof WORK_SHAPES)[number];
+type WorkShape = (typeof WORK_SHAPES)[number];
 
 /**
- * The easter eggs the field plays (REQ-NAV-05, T7SEN 9 Nov 2026): gg, the
- * field spells GG and then falls apart; mark, it re-forms into the T7 mark;
- * flip, its gravity turns over and the particles pour upward for a few
- * seconds. Each plays once over whatever the story shows, then hands back.
+ * The easter eggs the field plays (REQ-NAV-05): gg, the field spells GG and
+ * then falls apart; mark, it re-forms into the T7 mark; flip, the particles
+ * rise like rain falling up, hang and settle back. Each plays once over
+ * whatever the story shows, then hands back.
  */
 export const EGGS = ["gg", "mark", "flip"] as const;
 

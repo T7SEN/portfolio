@@ -511,6 +511,14 @@ describe("story bridge", () => {
     bridge.setPasses([card("final")]);
     bridge.setVeil(0.4);
     bridge.setAudio([0.5, 0.5, 0.5]);
+    bridge.setSky({
+      at: 1000,
+      turn: 0,
+      tilt: 0,
+      horizon: null,
+      reveal: [],
+      trace: null,
+    });
     first.calls.length = 0;
 
     bridge.reset();

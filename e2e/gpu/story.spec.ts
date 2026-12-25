@@ -33,8 +33,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -44,7 +44,7 @@ test.beforeEach(async ({ context }) => {
 // and forced tier 2 (250,000, WebGL2) in the halftone look, its light where
 // the chapter puts it, the burn rule held cell by cell, and its frame times
 // over a short window. Then calm: one still per chapter and per study. Then
-// the soft fallback look, which ?look=soft forces (rule A11).
+// the soft fallback look, which ?look=soft forces.
 
 const VIEW = '[data-testid="engine-view"]';
 const HOST = `${VIEW} [data-part="host"]`;
@@ -63,22 +63,20 @@ const FRAMES_WINDOW_MS = 3_000;
 const MARGIN_SHARE = 0.05;
 const MARGIN_PX = 16;
 
-// The burn rule for the halftone (the P3.5 plan, part A): white dots are
-// part of the look, so a single pixel may be near white. What must not
-// happen is light piling up. The brightest 8 px cell's mean relative
-// luminance stays under 0.5 (the glow token is about 0.34, the near-white
-// text token about 0.85), and white cells stay a small share of the lit
-// cells and of the frame.
+// The burn rule for the halftone: white dots are part of the look, so a single
+// pixel may be near white. What must not happen is light piling up. The
+// brightest 8 px cell's mean relative luminance stays under 0.5 (the glow token
+// is about 0.34, the near-white text token about 0.85), and white cells stay a
+// small share of the lit cells and of the frame.
 const BURN_CELL_MEAN = 0.5;
-// The two shares, set from the runs of 12 Nov 2026 on this PC (RTX 4060 Ti,
-// Chromium 158) across every state below on both tiers and the portrait
-// frame: white cells reached 21.6% of the lit cells (the wordmark, whose
-// rims are white) and 4.15% of all cells (Coup Online's front card, whose
-// outline is white, now that each study shape is drawn as outlines over its
-// front layer's fill; ArcheLab's lines were four-cell white bars at 5.2%
-// before, 1.8% now). Each limit sits a little over the worst measured, no
-// more. The brightest cell mean reached 0.336 (the hero dot's own disc on
-// the portrait frame).
+// The two shares, set from the runs on this PC (RTX 4060 Ti, Chromium 158)
+// across every state below on both tiers and the portrait frame: white cells
+// reached 21.6% of the lit cells (the wordmark, whose rims are white) and 4.15%
+// of all cells (Coup Online's front card, whose outline is white, now that each
+// study shape is drawn as outlines over its front layer's fill; ArcheLab's
+// lines were four-cell white bars at 5.2% before, 1.8% now). Each limit sits a
+// little over the worst measured, no more. The brightest cell mean reached
+// 0.336 (the hero dot's own disc on the portrait frame).
 const WHITE_OF_LIT = 0.25;
 const WHITE_OF_ALL = 0.045;
 
@@ -92,13 +90,13 @@ const TIERS = [
 // own hold.
 const MARK_AT = BLOOM_MARK_AT;
 const WORDMARK_AT = calmProgress("bloom", 0);
-// The share of the frame's light inside the wordmark's box, at least, one
-// limit per frame shape: half the lines that may keep go on streaming round
-// the wordmark, past both sides of the frame by design, and on a portrait
-// frame they cross more of it. Measured on 12 Nov 2026 on this PC: 0.959 on
-// the landscape frame on tiers 1 and 2, and 0.908 on the portrait phone
-// frame with the wordmark across its whole width (0.85 in the middle 0.8 of
-// it, when the line was 0.5). The limits sit a little under each.
+// The share of the frame's light inside the wordmark's box, at least, one limit
+// per frame shape: half the lines that may keep go on streaming round the
+// wordmark, past both sides of the frame by design, and on a portrait frame
+// they cross more of it. Measured on this PC: 0.959 on the landscape frame on
+// tiers 1 and 2, and 0.908 on the portrait phone frame with the wordmark across
+// its whole width (0.85 in the middle 0.8 of it, when the line was 0.5). The
+// limits sit a little under each.
 const WORDMARK_SHARE = { landscape: 0.9, portrait: 0.85 } as const;
 
 const atlas = packAtlas();
@@ -426,17 +424,16 @@ function ratioOf(page: Page) {
 }
 
 /**
- * Waits for the field to be drawn at its full pixel ratio and returns the
- * ratio it had before. A slow start (a cold page on the development server)
- * lowers the ratio to 0.75, and it rises again only after four seconds of
- * fast frames (adaptive.ts, RAISE_AFTER_MS), so a state measured three
- * seconds in may still be drawn small. At 0.75 the faint dots of the lines
- * fall under the lit line while the white ones stay: on 12 Nov 2026 the
- * wordmark measured 444 white of 1732 lit cells (25.6%) at 0.75 and 446 to
- * 457 of 2069 to 2114 (21.1 to 21.9%) at 1. The burn limits are for the
- * full ratio, so each state is measured there. The buffer takes its new size
- * at once, but the screen keeps the last frame drawn small until the field
- * draws again: on 16 Nov 2026 a capture straight after the ratio read 1 gave
+ * Waits for the field to be drawn at its full pixel ratio and returns the ratio
+ * it had before. A slow start (a cold page on the development server) lowers
+ * the ratio to 0.75, and it rises again only after four seconds of fast frames
+ * (adaptive.ts, RAISE_AFTER_MS), so a state measured three seconds in may still
+ * be drawn small. At 0.75 the faint dots of the lines fall under the lit line
+ * while the white ones stay: the wordmark measured 444 white of 1732 lit cells
+ * (25.6%) at 0.75 and 446 to 457 of 2069 to 2114 (21.1 to 21.9%) at 1. The burn
+ * limits are for the full ratio, so each state is measured there. The buffer
+ * takes its new size at once, but the screen keeps the last frame drawn small
+ * until the field draws again: a capture straight after the ratio read 1 gave
  * 446 white of 1718 lit cells (26.0%). So a few frames pass first.
  */
 async function atFullRatio(page: Page): Promise<number> {
@@ -551,6 +548,7 @@ for (const { tier, count } of TIERS) {
       await expect(settled(page, tier)).toHaveCount(1, { timeout: 90_000 });
       await expect(page.locator(VIEW)).toHaveAttribute("data-stage", "split");
       await page.waitForTimeout(SETTLE_MS);
+      await atFullRatio(page);
       const measured = await frameOf(
         page,
         entry,
@@ -787,6 +785,7 @@ for (const { tier, count } of TIERS) {
     // lattice is its own.
     const lattice = latticeOf(box.width, box.height);
     await page.waitForTimeout(1_000);
+    await atFullRatio(page);
 
     const atDot = await cellStats(page, await canvas.screenshot(), lattice);
 
@@ -846,22 +845,22 @@ for (const { tier, count } of TIERS) {
   });
 }
 
-// The soft look stays tested (rule A11): the engine draws it when a
-// half-float target cannot be rendered, and the development page forces it
-// with ?look=soft. The live look is not an event (REQ-ENG-03), so the two
-// are told apart by what they draw: the halftone puts one disc at each
-// cell's centre and leaves the cell's corners nearly dark, while the soft
-// sprites have no lattice. Measured on 12 Nov 2026 at the wordmark: the
-// halftone's corners held 0.025 of its centres' light on both tiers, the
-// soft field's 0.99 to 1.01. The lines sit well apart from both.
+// The soft look stays tested, since the engine draws it when a half-float
+// target cannot be rendered, and the development page forces it with
+// ?look=soft. The live look is not an event (REQ-ENG-03), so the two are told
+// apart by what they draw: the halftone puts one disc at each cell's centre and
+// leaves the cell's corners nearly dark, while the soft sprites have no
+// lattice. Measured at the wordmark: the halftone's corners held 0.025 of its
+// centres' light on both tiers, the soft field's 0.99 to 1.01. The lines sit
+// well apart from both.
 const LATTICE_CORNERS = 0.1;
 const SOFT_CORNERS = 0.5;
-// The soft look is the field before P3.5, held to that look's burn rule:
+// The soft look draws no lattice, and is held to a burn rule of its own:
 // no pixel past this relative luminance.
 const SOFT_BURN_LUMINANCE = 0.5;
 
 for (const { tier, count } of TIERS) {
-  test(`REQ-ENG-05 REQ-PERF-06 rule A11: on forced tier ${tier} the default draws the halftone and ?look=soft the soft field, both forming the wordmark on the pass line`, async ({
+  test(`REQ-ENG-05 REQ-PERF-06 on forced tier ${tier} the default draws the halftone and ?look=soft the soft field, both forming the wordmark on the pass line`, async ({
     page,
   }, testInfo) => {
     test.setTimeout(180_000);

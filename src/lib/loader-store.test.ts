@@ -123,7 +123,7 @@ describe("loader store", () => {
     });
   });
 
-  it("REQ-LOAD-01 A14 where no test runs, step 3 passes with tierChosen and its label never shows", () => {
+  it("REQ-LOAD-01 where no test runs, step 3 passes with tierChosen and its label never shows", () => {
     const { store } = setUp();
     const steps: Array<number | null> = [];
     store.subscribe(() => steps.push(store.getSnapshot().step));
@@ -395,7 +395,7 @@ describe("loader store", () => {
       expect(timers.size).toBe(0);
     });
 
-    it("REQ-LOAD-01 A14 begin starts from what the engine has reported, whatever the cover before it left", () => {
+    it("REQ-LOAD-01 begin starts from what the engine has reported, whatever the cover before it left", () => {
       const { store, advance, timers } = setUp();
       store.start(0);
       store.engineLoaded();

@@ -305,7 +305,7 @@ test("REQ-ENG-01 the host and the canvas survive client navigation, and the fiel
   const kept = { page: "kept", host: "kept", canvas: "kept", canvases: 1 };
   const field = page.locator(FIELD);
 
-  // From P5 the bar's page links are in its menu.
+  // The bar's page links are in its menu.
   await goThroughMenu(page, "About");
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -366,7 +366,9 @@ test("REQ-CNT-02 REQ-ENG-07 coming from the home page, the field is hidden on /w
     page
       .locator(CANVAS)
       .evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height]);
-  const shown = await bufferSize();
+  const size = await page
+    .locator(CANVAS)
+    .evaluate((canvas) => [canvas.clientWidth, canvas.clientHeight]);
 
   await goThroughMenu(page, MENU_WORK);
   await expect(page).toHaveURL(/\/work$/);
@@ -380,13 +382,14 @@ test("REQ-CNT-02 REQ-ENG-07 coming from the home page, the field is hidden on /w
   expect(await frameRateEvents(page, QUIET_MS)).toBe(0);
   // A hidden canvas is not a small one: it must not be sized down to
   // nothing, and it keeps the buffer it was hidden with. The field may
-  // have lowered its pixel ratio a step before it was hidden (on slow
-  // frames, to MIN_PIXEL_RATIO), so the buffer is held to that step of the
-  // one it showed, not to that one itself (D-180).
+  // have lowered its pixel ratio before it was hidden, a step at a time on
+  // slow frames, down to MIN_PIXEL_RATIO, so the buffer is held to that
+  // ratio of the canvas's size (D-180).
   expect(await bufferSize()).toEqual(hidden);
   for (const [index, side] of hidden.entries()) {
+    expect(size[index], "the canvas's size while shown").toBeGreaterThan(0);
     expect(side).toBeGreaterThanOrEqual(
-      Math.floor((shown[index] ?? 0) * MIN_PIXEL_RATIO),
+      Math.floor((size[index] ?? 0) * MIN_PIXEL_RATIO),
     );
   }
 });
@@ -547,7 +550,7 @@ test("REQ-CNT-10 REQ-PERF-03 on tier 2 the headline changes once the field has d
   expect(log.swaps[0]?.text).toBe(headlines.gpu);
   expect(log.swaps[0]?.tier).toBe("2");
   // The tier 1 and 2 line never shows before the tier is chosen and its
-  // field has drawn (rule A14).
+  // field has drawn: a visitor's own screen has to show it first.
   expect(
     log.samples.filter(
       (sample) =>
@@ -674,8 +677,8 @@ const SKY_ABOVE_SHARE = 0.9;
 // under the horizon.
 const HORIZON_MARGIN_PX = 12;
 
-// The halo's dots are antialiased, so a little light can fall just past the
-// dot box's edge.
+// Past the dot box the halo is too faint to count, but its dots are
+// antialiased, so a little light can fall just over the box's edge.
 const DOT_MARGIN_PX = 4;
 // Half the core box: the solid disc's radius is 7 CSS px
 // (halftone-rules.ts HERO_DOT_PX), so this box sits inside it.
@@ -736,12 +739,12 @@ test("REQ-A11Y-03 with reduced motion the field draws the hero's dot and the con
     "0",
   );
 
-  // The hero's still is the storyboard's first frame: one dot on a black
-  // field, at the centre of the hero's empty dot box, its halo reaching the
-  // box's inscribed circle (halftone-rules.ts haloReach), beside the
-  // headline from 1024 px and above the words below that. In screenshot
-  // pixels: the box as the page lays it out at the top, and a core box round
-  // its centre that the solid disc fills.
+  // The hero's still is the storyboard's first frame: one dot on a black field,
+  // at the centre of the hero's empty dot box, its halo reaching at least the
+  // box's inscribed circle and, from 1024 px, past it, too faint there to count
+  // (halftone-rules.ts haloReach), beside the headline from 1024 px and above
+  // the words below that. In screenshot pixels: the box as the page lays it out
+  // at the top, and a core box round its centre that the solid disc fills.
   const hero = await stillScreenshot(page);
   await writeFile(testInfo.outputPath("calm-still-hero.png"), hero.frame);
   const scale = await page.evaluate(() => window.devicePixelRatio);

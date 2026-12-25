@@ -4,8 +4,7 @@ import type { ContactRole } from "@/lib/contact/contact-shape";
 // The form's fields. Uncontrolled, so text typed before the island hydrates
 // is never overwritten; the island reads their values into its session.
 
-// Mono capitals, as the site's other small labels [T7SEN, 19 Nov 2026,
-// "B · Compact"].
+// Mono capitals, as the site's other small labels.
 const LABEL = "font-mono text-xs tracking-[0.08em] text-muted uppercase";
 
 // Darker than the panel, with the control border (edge on surface, 3.37 to
@@ -126,14 +125,14 @@ type RolePillsProps = {
 
 /**
  * Who the visitor writes as: real radio inputs in a named group, drawn as one
- * segmented control [T7SEN, 19 Nov 2026, "B · Compact"]. The chosen segment
- * takes the raised fill, the full text colour and a lavender ring, so the
- * choice does not rest on colour alone; a contrast theme, which takes both
- * away, fills it with its own highlight. Options that do not fit one line,
- * with larger text or wider spacing, wrap onto the next (WCAG 1.4.4,
- * 1.4.12), the corners as round as the one line's. Each radio is visually hidden and
- * stays in the Tab order; the focus ring is drawn round its segment. No
- * segment is chosen at first: a send with none goes as Something else.
+ * segmented control. The chosen segment takes the raised fill, the full text
+ * colour and a lavender ring, so the choice does not rest on colour alone; a
+ * contrast theme, which takes both away, fills it with its own highlight.
+ * Options that do not fit one line, with larger text or wider spacing, wrap
+ * onto the next (WCAG 1.4.4, 1.4.12), the corners as round as the one line's.
+ * Each radio is visually hidden and stays in the Tab order; the focus ring is
+ * drawn round its segment. No segment is chosen at first: a send with none goes
+ * as Something else.
  */
 export function RolePills({
   id,

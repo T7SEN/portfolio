@@ -28,7 +28,7 @@ export const SEND_LIMIT_MS = 20_000;
  */
 export const CHECK_WAIT_MS = 1_500;
 
-/** Who a message is from when the visitor chose no pill [T7SEN, 18 Nov 2026]. */
+/** Who a message is from when the visitor chose no pill. */
 export const DEFAULT_ROLE: ContactRole = "other";
 
 /** The fields a visitor fills in, in the order they stand in the form. */
@@ -50,8 +50,9 @@ export type FailureCode = Exclude<ContactCode, "unknown">;
 /**
  * idle: nothing to say. invalid: a field needs a change. pending: Send was
  * pressed and no answer has come. sent: the server answered ok, and only
- * then. failed: the message did not go, for the reason the code names.
- * unknown: the request left and no answer came, so it may have arrived.
+ * then. failed: the message did not go, for the reason the code names; the
+ * one exception is send-unknown, where the mail may have left. unknown: the
+ * request left and no answer came, so it may have arrived.
  */
 export type FormStatus =
   | { kind: "idle" }
@@ -132,6 +133,17 @@ function toSend(values: FormValues) {
   return { ...values, role: values.role === "" ? DEFAULT_ROLE : values.role };
 }
 
+// The answers of the mail service itself, by which this press sent nothing:
+// the next one is a new submission. At worst, after an earlier press with no
+// answer, the message arrives twice, and never not at all. Every other refusal
+// comes before the mail is asked for, or cannot say whether it left.
+const MAIL_REFUSED: ReadonlySet<ContactCode> = new Set<ContactCode>([
+  "rate-limited",
+  "quota-day",
+  "quota-month",
+  "send-failed",
+]);
+
 type TokenWait = "token" | "blocked" | "timeout" | "stopped";
 
 export function createContactFormSession({
@@ -157,9 +169,12 @@ export function createContactFormSession({
   let request: AbortController | null = null;
   let endWait: ((outcome: TokenWait) => void) | null = null;
   // The id of a send whose outcome is unknown, with the text it carried: the
-  // same message sent again keeps it, so the check and the mail service see
-  // one submission and not two.
+  // same message sent again keeps it, so the mail service sees one submission
+  // and not two. Only the mail's own answer ends it: a press that stops
+  // before the mail service says nothing of the send before it.
   let retry: { id: string; text: string } | null = null;
+  const idFor = (text: string) =>
+    retry !== null && retry.text === text ? retry.id : makeId();
 
   const set = (next: Partial<FormSnapshot>) => {
     snapshot = { ...snapshot, ...next };
@@ -224,7 +239,7 @@ export function createContactFormSession({
   async function run(): Promise<void> {
     const started = epoch;
     const text = JSON.stringify(snapshot.values);
-    const id = retry !== null && retry.text === text ? retry.id : makeId();
+    let id = idFor(text);
 
     // The visible fields first, by the rules the handler itself runs.
     const first = parseContact({
@@ -259,8 +274,10 @@ export function createContactFormSession({
       }
     }
 
-    // Read again: the text may have changed while Send waited for the check.
+    // Read again: the text may have changed while Send waited for the check,
+    // and a kept id belongs to its own text alone.
     const sentText = JSON.stringify(snapshot.values);
+    if (sentText !== text) id = idFor(sentText);
     const parsed = parseContact({ id, ...toSend(snapshot.values), token });
     if (!parsed.ok) {
       const fields = visibleErrors(parsed.fields);
@@ -277,7 +294,6 @@ export function createContactFormSession({
     set({ status: { kind: "pending" } });
     if (!isOnline()) {
       // Nothing left the device, so the token is unspent and stays.
-      retry = null;
       settle({ kind: "failed", code: "offline" });
       return;
     }
@@ -303,12 +319,13 @@ export function createContactFormSession({
       settle({ kind: "unknown" });
       return;
     }
-    // The mail service did not confirm: the mail may have left, so the id
-    // stays for the same text, as after no answer (D-186).
-    retry =
-      !answer.ok && answer.code === "send-unknown"
-        ? { id, text: sentText }
-        : null;
+    if (answer.ok || MAIL_REFUSED.has(answer.code)) {
+      retry = null;
+    } else if (answer.code === "send-unknown") {
+      // The mail service did not confirm: the mail may have left, so the id
+      // stays for the same text, as after no answer (D-186).
+      retry = { id, text: sentText };
+    }
 
     if (answer.ok) {
       // Only here, on the server's ok (REQ-FORM-04): the sky lights the
@@ -396,7 +413,7 @@ export function createContactFormSession({
         await run();
       } catch {
         // Nothing in run is meant to throw. Should something, the press
-        // still ends in words with a way forward (A11), never a dead button:
+        // still ends in words with a way forward, never a dead button:
         // whether anything left is not known, so it is the unknown state.
         // Read through a call: the check at the top of submit narrowed the
         // status, and run may have changed it since.

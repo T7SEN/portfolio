@@ -1,6 +1,6 @@
 // What the scene is made of: its layout for a screen, and the seeded stars,
 // disk streaks, matter and grid it draws, built once. The numbers are the
-// mockup's (black-hole-combined.html, version "1 + 4 Combined").
+// approved mockup's.
 
 import { seeded, smooth } from "./math";
 

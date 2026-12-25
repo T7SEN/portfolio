@@ -21,7 +21,7 @@ export type MenuCopy = {
   commandsHint: (keys: ShortcutKeys) => Text;
 };
 
-// The menu's words, from the launch artboard (phase P5).
+// The menu's words, from the launch artboard.
 export const menuCopy = {
   name: "Menu",
   workLabel: (count) => ["Work", `${count} projects`],
@@ -30,7 +30,6 @@ export const menuCopy = {
   previewName: (title) => `Preview: ${title}`,
   readStudy: "Read the study",
   pagesName: "Pages",
-  // Home first [T7SEN, 15 Nov 2026]: "the menu first item should be Home".
   pages: [
     { label: "Home", href: "/" },
     { label: "About", href: "/about" },

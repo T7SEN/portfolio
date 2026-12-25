@@ -373,13 +373,13 @@ export function createCarryNodes(
     },
 
     /**
-     * The carry on one particle as the vertex stage draws it, from its seed,
-     * its speed and whether the hero's dot holds it: x, what its own light
-     * is multiplied by; y, the light of the point it lands on; z, how far it
-     * has taken that light in place of its own; w, how far its flight bows
-     * sideways, as a multiple of its speed turned a quarter. (1, 0, 0, 0)
-     * while no carry plays, worked out inside a test of `on`, so a field
-     * with no carry pays for one comparison a vertex. carry.ts carryLook.
+     * The carry on one particle as the vertex stage draws it, from its seed and
+     * whether the hero's dot holds it: x, what its own light is multiplied by;
+     * y, the light of the point it lands on; z, how far it has taken that light
+     * in place of its own; w, how far its flight bows sideways, as a multiple
+     * of its speed turned a quarter. (1, 0, 0, 0) while no carry plays, worked
+     * out inside a test of `on`, so a field with no carry pays for one
+     * comparison a vertex. carry.ts carryLook.
      */
     look(seed: Node<"vec3">, inDot: Node<"float">) {
       return Fn(() => {

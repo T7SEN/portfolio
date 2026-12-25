@@ -23,11 +23,11 @@ const POINTER_HALF = 6;
 
 /**
  * Keeps the hint inside the screen at its full width and its pointer on the
- * pill's middle [T7SEN, 15 Nov 2026: on phones it "wraps to four lines"].
- * The box hangs from the pill's end; where that crosses a gutter, as from
- * the 44 px square about 120 px from the start at 320 px, it moves along by
- * the overlap, and the pointer moves back by as much. Measured, so it holds
- * in either direction of text.
+ * pill's middle: squeezed into the room beside the pill, it would wrap to four
+ * lines on a phone. The box hangs from the pill's end; where that crosses a
+ * gutter, as from the 44 px square about 120 px from the start at 320 px, it
+ * moves along by the overlap, and the pointer moves back by as much. Measured,
+ * so it holds in either direction of text.
  */
 export function placeHint(
   box: HTMLElement,
@@ -80,17 +80,16 @@ function canShow(kind: SoundNotice): boolean {
 
 /**
  * The box under the bar's sound pill (REQ-SND-02). On a first visit, with
- * neither sound setting saved, the one-time hint in T7SEN's words, "The
- * field has sound. Turn it on here, or any time from Ctrl K." (Command K on
- * Apple devices, search on a touch screen); for a visitor who left the
- * background on, while the page waits for the first click or key, the note "Sound starts on your first
- * click or key." [T7SEN, 15 Nov 2026]; after any other saved choice,
- * nothing, since that visitor has met the pill. A raised box with a small
- * pointer at the pill. Not a dialog: it takes no focus, holds no control
- * and never catches a pointer. Its words land in a polite status region
- * that is in the page from the start, so they are announced once, as they
- * appear. It sits under the bar, never over the bar's other controls, and
- * goes when the pill's panel opens in its place.
+ * neither sound setting saved, the one-time hint, "The field has sound. Turn it
+ * on here, or any time from Ctrl K." (Command K on Apple devices, search on a
+ * touch screen); for a visitor who left the background on, while the page waits
+ * for the first click or key, the note "Sound starts on your first click or
+ * key."; after any other saved choice, nothing, since that visitor has met the
+ * pill. A raised box with a small pointer at the pill. Not a dialog: it takes
+ * no focus, holds no control and never catches a pointer. Its words land in a
+ * polite status region that is in the page from the start, so they are
+ * announced once, as they appear. It sits under the bar, never over the bar's
+ * other controls, and goes when the pill's panel opens in its place.
  */
 export function SoundHint({ afterFirstContent }: SoundHintProps) {
   const [phase, setPhase] = useState<Phase>("pending");

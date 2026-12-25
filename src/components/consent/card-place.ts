@@ -9,10 +9,11 @@ export const KEEP_CLEAR = '[data-chapter="hero"] :is(a, button)';
 
 /**
  * The contact form's last row: the security check and Send. The card never
- * lies over it [T7SEN, 18 Nov 2026], the same rule as the hero's controls.
- * Hiding the card while Send was anywhere on the screen, as first built,
- * left /contact at 1280 by 800 with no notice at all, Send being on the
- * screen at every scroll there (D-204).
+ * lies over it, the same rule as the hero's controls. It hides only there,
+ * not wherever Send is on the screen: at 1280 by 800 that is every scroll of
+ * /contact, which would then show no notice at all (D-204).
+ * Looked for at every measuring: the form takes the row away with a sent
+ * message and draws a new one for the next.
  */
 export const KEEP_CLEAR_OF_SEND = "[data-contact-send-row]";
 
@@ -82,7 +83,6 @@ export function placeCard(card: HTMLElement): () => void {
   const win = view;
 
   const controls = [...doc.querySelectorAll(KEEP_CLEAR)];
-  const sendRows = [...doc.querySelectorAll(KEEP_CLEAR_OF_SEND)];
   let frame: number | null = null;
   let watchesScroll = false;
 
@@ -112,8 +112,11 @@ export function placeCard(card: HTMLElement): () => void {
     frame = null;
     const box = card.getBoundingClientRect();
     const focused = focusedControl();
-    const slide = doc.querySelectorAll(KEEP_CLEAR_OF_SLIDE);
-    const keepClear = [...controls, ...sendRows, ...slide];
+    const keepClear = [
+      ...controls,
+      ...doc.querySelectorAll(KEEP_CLEAR_OF_SEND),
+      ...doc.querySelectorAll(KEEP_CLEAR_OF_SLIDE),
+    ];
     watchScroll(keepClear.length > 0 || focused !== null);
     const givesWay =
       (focused !== null && liesOver(box, focused.getBoundingClientRect())) ||

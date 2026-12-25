@@ -459,5 +459,3 @@ export function createPasses(
     },
   };
 }
-
-export type Passes = ReturnType<typeof createPasses>;

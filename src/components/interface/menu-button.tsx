@@ -13,18 +13,18 @@ import { preloadOverlay } from "./overlays";
 const preload = () => preloadOverlay("menu");
 
 /**
- * The icon alone, a 44 px round control, the phone's rounded square below
- * 640 px like Sound and the palette there [T7SEN, 22 Nov 2026] (D-227). The
- * menu's Close, in the same place, turns its lines into a cross.
+ * The icon alone, a 44 px round control, the phone's rounded square below 640
+ * px like Sound and the palette there (D-227). The menu's Close, in the same
+ * place, turns its lines into a cross.
  */
 export const MENU_CONTROL = cx(
   pillClassName({ variant: "quiet", size: "bar", gap: false }),
   "size-11 px-0 max-sm:rounded-xl",
   // The quiet pill's hover (PILL_MOTION and PILL_GLOW in hover.ts), held
   // while one control hands over to the other: Close as the menu opens on a
-  // raised Menu, Menu as the menu closes on a raised Close, until the
-  // pointer or focus takes over (data-hover-held, menu-sweep.ts). Calm
-  // keeps it still, as PILL_MOTION does.
+  // raised Menu, until the pointer leaves Close, and Menu for a moment as
+  // the menu closes on a raised Close (data-hover-held, menu-sweep.ts).
+  // Calm keeps it still, as PILL_MOTION does.
   "data-[hover-held]:-translate-y-0.5 data-[hover-held]:border-edge data-[hover-held]:text-paper",
   "data-[hover-held]:shadow-[0_10px_24px_-12px_color-mix(in_oklab,var(--color-glow)_70%,transparent)] data-[hover-held]:ring-1 data-[hover-held]:ring-glow/25",
 );

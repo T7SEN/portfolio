@@ -42,7 +42,7 @@ export type SoundSessionOptions = {
 
 /**
  * How long the bed's recording may take to load and decode, in
- * milliseconds, before the start fails and says so (rule A11): about
+ * milliseconds, before the start fails and says so in the panel: about
  * twice what the larger file takes on a slow phone connection, 552 KB at
  * 400 kbit/s. A fetch that stalls part way would otherwise leave the sound
  * starting, and silent, for good (D-180).
@@ -58,13 +58,13 @@ function loadRecording(
 
 /**
  * Two output chains, each the same as voices.ts builds it: one for the bed,
- * whose analyser the strands and bars read, and one for the ticks, so a
- * tick never moves them [T7SEN, 15 Nov 2026: the strands and the /about
- * waveform follow the background only]. The bed's chain has no room, its
- * room being in its recording; the ticks' has a short one (TICK_ROOM_S). The
- * ticks' chain is turned up once, here, and left up: the store plays a tick
- * only while the interface sounds are on, and a chain faded in again at
- * each turn on would swallow the tick of the press that turned it on.
+ * whose analyser the strands and bars read, and one for the ticks, so a tick
+ * never moves them: the strands and the /about waveform follow the background
+ * only. The bed's chain has no room, its room being in its recording; the
+ * ticks' has a short one (TICK_ROOM_S). The ticks' chain is turned up once,
+ * here, and left up: the store plays a tick only while the interface sounds are
+ * on, and a chain faded in again at each turn on would swallow the tick of the
+ * press that turned it on.
  */
 export function createSoundSession(
   ctx: AudioContext,

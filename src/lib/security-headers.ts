@@ -118,7 +118,7 @@ export type Header = { key: string; value: string };
 
 /**
  * No Strict-Transport-Security line: the host sends its own, and a second one
- * with includeSubDomains would bind every subdomain [T7SEN, 17 Nov 2026].
+ * with includeSubDomains would bind every subdomain.
  */
 export function securityHeaders(mode: PolicyMode): Header[] {
   return [

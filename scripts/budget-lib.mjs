@@ -18,20 +18,19 @@ export const ENGINE_ENTRY = "engine entry";
 export const SKY_CATALOGUE = "sky catalogue";
 export const SKY_SIGNATURE = '["And","Ant","Aps","Aql"';
 
-// The site's sound (P5, REQ-SND-01): the code the first switch turned on
+// The site's sound (REQ-SND-01): the code the first switch turned on
 // loads, src/components/sound/voices.ts and the session that plays it. Found
 // by the Web Audio calls only the output chains make (their limiter and the
 // ticks' room), which survive minification as method names; the pill and the
 // store that load with every page call neither. Sound has its own limit,
-// outside the 3D payload [T7SEN, 9 Nov 2026]: 15 KB gzip of that code.
+// outside the 3D payload: 15 KB gzip of that code.
 export const SOUND = "sound";
 export const SOUND_SIGNATURES = ["createDynamicsCompressor", "createConvolver"];
 export const SOUND_LIMIT_BYTES = 15 * 1024;
 
 // The bed's recording (D-179), fetched when the background is first turned
 // on: a visitor downloads one of its files, Opus in WebM or AAC in MP4, so
-// each file has the limit [T7SEN, 16 Nov 2026: "Go with the sound file now",
-// on files of about 0.3 to 0.6 MB].
+// each file has the limit, set for files of about 0.3 to 0.6 MB.
 export const SOUND_FILES_DIR = "public/sound";
 export const SOUND_FILE_LIMIT_BYTES = 600 * 1024;
 

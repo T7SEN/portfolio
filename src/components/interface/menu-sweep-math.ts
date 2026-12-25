@@ -22,8 +22,7 @@ export const SWEEP_CLOSE_MS = 560;
 /**
  * The most the open's clock moves on from one drawn frame to the next, a
  * frame at 30 per second: a page kept busy by the menu's mount slows the
- * open rather than skipping it, so it is always seen leaving the control
- * [T7SEN, 22 Nov 2026: it "opens from the right top corner"].
+ * open rather than skipping it, so it is always seen leaving the control.
  */
 export const SWEEP_MAX_STEP_MS = 34;
 
@@ -45,7 +44,7 @@ export const SWEEP_CLOSE_EASE: Bezier = [0.55, 0, 0.35, 1];
 /**
  * The open's pace: the close's played backwards, cubic-bezier(1 - x2,
  * 1 - y2, 1 - x1, 1 - y1), so the dots leave the control as slowly as they
- * come back to it [T7SEN, 22 Nov 2026].
+ * come back to it.
  */
 export const SWEEP_OPEN_EASE: Bezier = [
   1 - SWEEP_CLOSE_EASE[2],
@@ -152,8 +151,8 @@ export function farCorner(box: Box, origin: Point) {
 
 /**
  * Where the front is on open, in px from the origin, at eased progress e:
- * from the control's rim, which stays on top of the dots [T7SEN, 22 Nov
- * 2026], out past the far corner.
+ * from the control's rim, which stays on top of the dots, out past the far
+ * corner.
  */
 export function openFront(e: number, reach: number, rim = 0) {
   return rim + e * (reach + SWEEP_BAND - rim);
@@ -223,13 +222,13 @@ export function dotColour(fill: number, glow: Rgb, black: Rgb): Rgb {
 type Segment = readonly [number, number, number, number];
 
 /** The Menu icon's two lines (menu-icons.tsx), as two segments. */
-export const ICON_LINES: readonly [Segment, Segment] = [
+const ICON_LINES: readonly [Segment, Segment] = [
   [4, 9, 20, 9],
   [4, 15, 14, 15],
 ];
 
 /** The Close icon's cross, in the same order: the long line, the short. */
-export const ICON_CROSS: readonly [Segment, Segment] = [
+const ICON_CROSS: readonly [Segment, Segment] = [
   [6, 6, 18, 18],
   [18, 6, 6, 18],
 ];

@@ -219,7 +219,7 @@ describe("SiteHeader", () => {
       "Open the command palette",
       "Menu",
     ]);
-    // Work, About, Contact and the Calm switch left the bar at P5.
+    // Work, About, Contact and the Calm switch are not in the bar.
     expect(nav?.querySelector('[role="switch"]')).toBeNull();
     expect(
       [...header.querySelectorAll("a")].map((link) =>
@@ -1108,7 +1108,8 @@ describe("Pill motion", () => {
           "min-w-11",
         ]),
       );
-      // The colours keep today's 150 ms; only the movement and the glow are new.
+      // The colours change over 150 ms; the movement and the glow have their
+      // own times.
       expect(pill.className).toContain("color_150ms");
       expect(classesOf(pill)).not.toContain("transition-colors");
     }
@@ -1404,8 +1405,9 @@ describe("Chips, badges, panels and boxes", () => {
 });
 
 describe("Colour and direction", () => {
-  // Every text and background pairing the chrome and the shared pieces draw,
-  // with the ratio WCAG 2.2 asks of it.
+  // The text and background pairings the chrome and the shared pieces draw,
+  // with the ratio WCAG 2.2 asks of each; pairsInUse in src/tokens/contrast.ts
+  // is the whole site's list.
   const PAIRS: ReadonlyArray<[ColorName, ColorName, number, string]> = [
     ["text", "void", 4.5, "links, pills and the wordmark"],
     ["muted", "void", 4.5, "labels, the tagline, the copyright"],
@@ -1419,7 +1421,8 @@ describe("Colour and direction", () => {
     ["violet", "surface", 4.5, "In progress on a card"],
     ["paper", "surface", 4.5, "link hover in panels"],
     ["text", "raised", 4.5, "a raised panel"],
-    ["muted", "raised", 3, "the Calm knob when off"],
+    ["muted", "raised", 4.5, "the sound panel's lines, the Calm knob when off"],
+    ["danger", "raised", 4.5, "a sound setting's failure line"],
     ["glow", "raised", 3, "the Calm knob and track ring when on"],
   ];
 
@@ -1497,20 +1500,24 @@ describe("Colour and direction", () => {
 });
 
 describe("Logo", () => {
-  it("REQ-NAV-02 a titled mark is an image with that name", () => {
-    const svg = render(<Logo variant="purple" title="T7SEN" />).querySelector(
-      "svg",
+  it("REQ-NAV-02 REQ-A11Y-02 the mark is hidden from screen readers in both its variants", () => {
+    const host = render(
+      <>
+        <Logo variant="light" />
+        <Logo variant="purple" />
+      </>,
     );
-    expect(svg?.getAttribute("role")).toBe("img");
-    expect(svg?.getAttribute("aria-label")).toBe("T7SEN");
-    expect(svg?.hasAttribute("aria-hidden")).toBe(false);
+    const marks = [...host.querySelectorAll("svg")];
+    expect(marks).toHaveLength(2);
+    for (const mark of marks) {
+      expect(mark.getAttribute("aria-hidden")).toBe("true");
+    }
   });
 
   it("REQ-NAV-02 every variant fills by attribute, never by class or style", () => {
     const host = render(
       <>
         <Logo variant="light" />
-        <Logo variant="dark" />
         <Logo variant="purple" />
       </>,
     );
@@ -1518,8 +1525,7 @@ describe("Logo", () => {
       polygon.getAttribute("fill"),
     );
     expect(fills[0]).toBe("currentColor");
-    expect(fills[1]).toBe("#111114");
-    expect(fills[2]).toMatch(/^url\(#.+\)$/);
+    expect(fills[1]).toMatch(/^url\(#.+\)$/);
     expect(host.querySelector("style, [class], [style]")).toBeNull();
   });
 

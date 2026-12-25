@@ -10,6 +10,7 @@ import type {
   EngineListener,
   EngineOptions,
 } from "@/engine/types";
+import { VEIL_FADE_MS } from "@/components/story/story-veil";
 import { calmStore, createCalmStore } from "@/lib/calm-store";
 import {
   CARRY_FADE_MS,
@@ -527,7 +528,7 @@ describe("engine session", () => {
     }
   });
 
-  it("REQ-TIER-04 A14 a choice takes the field out of view at once: the store is not ready, and the old flow's last reports are ignored until the new tier is asked for", async () => {
+  it("REQ-TIER-04 a choice takes the field out of view at once: the store is not ready, and the old flow's last reports are ignored until the new tier is asked for", async () => {
     const choice = fakeChoice();
     const { wrapper, session } = setUp({ choice });
     session.request();
@@ -1215,6 +1216,15 @@ describe("EngineHost", () => {
     const classes = html.firstElementChild?.className.split(" ") ?? [];
     expect(classes).toContain("transition-opacity");
     expect(classes).toContain(`duration-${FIELD_FADE_MS}`);
+  });
+
+  it("REQ-A11Y-06 the veil fades for as long as the story waits before it changes the plates", () => {
+    const html = document.createElement("div");
+    html.innerHTML = renderToStaticMarkup(<EngineHost />);
+    const veil = html.querySelector('[data-part="veil"]');
+    const classes = veil?.className.split(" ") ?? [];
+    expect(classes).toContain("transition-opacity");
+    expect(classes).toContain(`duration-${VEIL_FADE_MS}`);
   });
 
   it("REQ-A11Y-01 the veil takes its strength from the one custom property set on the wrapper", () => {

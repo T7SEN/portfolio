@@ -1,8 +1,8 @@
 // The engine's contract. React sends the commands on Engine and hears back
-// only the events below (REQ-ENG-03): ready, tier chosen and frame rate, and
-// from P4.5 the two loading signals the home page's loader moves on. This
-// file imports only types, which compile away, so app code can read it
-// without pulling three.js into the first load.
+// only the events below (REQ-ENG-03): ready, tier chosen, frame rate and the
+// two loading signals the home page's loader moves on. This file imports only
+// types, which compile away, so app code can read it without pulling three.js
+// into the first load.
 
 import type { AudioLevels, EggId, PassId } from "./story";
 
@@ -39,9 +39,8 @@ export type TierReason =
 
 /**
  * How the live field is drawn. halftone: particles splat into a coarse
- * density target and one dot is drawn per cell (phase P3.5). soft: each
- * particle drawn as a soft sprite, the look before P3.5, kept as the fallback
- * where a half-float target cannot be rendered.
+ * density target and one dot is drawn per cell. soft: each particle drawn as
+ * a soft sprite, the fallback where a half-float target cannot be rendered.
  */
 export type FieldLook = "halftone" | "soft";
 
@@ -202,7 +201,7 @@ export interface Engine {
   /**
    * Forces a tier for the rest of the visit (REQ-TIER-04), or with null
    * hands the choice back to the decision table and the probe, as on a
-   * first load (the palette's Auto, P5).
+   * first load (the palette's Auto).
    */
   setTier(tier: Tier | null): void;
   /** Scroll position: the chapter in view and how far through it, 0 to 1. */
@@ -293,7 +292,7 @@ export interface Environment {
   coarsePointer: boolean;
   /** navigator.gpu exists. */
   hasWebGpu: boolean;
-  /** Null when requestAdapter returned null or was never asked. */
+  /** Null when requestAdapter returned null, failed or was never asked. */
   adapter: AdapterFacts | null;
 }
 
@@ -315,7 +314,10 @@ export type ProbeVerdict = "pass" | "slow" | "failed";
 export interface EngineOptions {
   /** Starts frozen when the visitor asked for reduced motion. */
   calm?: boolean;
-  /** Skips the decision table. The development page uses it. */
+  /**
+   * Skips the decision table: the tier the visitor chose in the palette, or
+   * the development page's own.
+   */
   forcedTier?: Tier;
   /** Replaces a tier's particle count. The development page uses it. */
   particleCount?: number;

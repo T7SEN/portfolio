@@ -58,31 +58,31 @@ export type PrivacyCopy = {
 /** One summary card: a short label, the answer's first words, then the rest. */
 export type SummaryCard = { label: Text; lead: Text; text: Text };
 
-// The privacy page (phase P6, REQ-PRIV-07). Each line says what the site
-// does and nothing more: no retention period, no legal claim. The words are
-// a draft for T7SEN's review. From 19 Nov 2026 [T7SEN: "Combine B and C. Add
-// a pill for common questions asked."] the page opens with three summary
-// cards, then a contents list beside the parts, ending in common questions. A key added to the site is added to keys in the
-// same change; the test reads the source for every key and fails otherwise.
+// The privacy page (REQ-PRIV-07). Each line says what the site does and
+// nothing more: no retention period, no legal claim. The page opens with
+// three summary cards, then a contents list beside the parts, ending in
+// common questions and a way to ask. A key added to the site is added to keys
+// in the same change; the test reads the source for every key and fails
+// otherwise.
 export const privacy = {
   updated: {
     label: "Last updated",
-    date: "24 December 2026",
-    iso: "2026-12-24",
+    date: "25 December 2026",
+    iso: "2026-12-25",
   },
-  note: "This page says in plain words what the site does with data. It is not legal advice.",
+  note: "This page is not legal advice.",
   summary: {
     name: "In short",
     cards: [
       {
         label: "Counted",
-        lead: "Visits and session replays",
+        lead: "Visits, clicks and session replays",
         text: ", through PostHog in the EU. Anything you type is hidden.",
       },
       {
         label: "Turn it off",
         lead: "Any time",
-        text: ": the pill on a first visit, the footer, or Analytics in search (Ctrl K). Do Not Track or Global Privacy Control turns it off by itself.",
+        text: ": the pill on a first visit, the footer, or Analytics in search (Ctrl K, or Command K on a Mac). Do Not Track or Global Privacy Control turns it off by itself.",
       },
       {
         label: "Messages",
@@ -106,7 +106,7 @@ export const privacy = {
   analytics: {
     title: "Analytics",
     paragraphs: [
-      "This site uses PostHog, on its EU cloud, to count visits and to record session replays. A replay shows how a visit moved through the pages. Both start on your first load, soon after the page's first content, without asking first.",
+      "This site uses PostHog, on its EU cloud, to count visits and to record session replays. A replay shows how a visit moved through the pages. PostHog also gets an event each time you press a link or a button, change a form field or send a form. The event names the control, never what you typed. All of this starts on your first visit without asking first, soon after the page's first content, or on the home page once its loading screen has gone.",
       "In a replay, everything typed into a field is hidden. The lines that repeat what you typed, such as the thanks after a message is sent, are left out of the recording.",
       "PostHog also receives a short report about the particle field: which rendering tier your device got and why, and whether the renderer failed, with the browser family. It never holds the name of a graphics card.",
       "To tell one visit from the next, PostHog keeps two cookies of its own and its own entries in your browser's local and session storage. Turning analytics off adds one more entry, which records that choice.",
@@ -117,7 +117,7 @@ export const privacy = {
       ways: [
         `The pill shown on a first visit: ${consentCopy.card.turnOff}.`,
         "The analytics control in the footer of every page.",
-        `The site's search (Ctrl K): ${consentCopy.palette.label}, under Settings.`,
+        `The site's search (Ctrl K, or Command K on a Mac): ${consentCopy.palette.label}, under Settings.`,
         "Do Not Track or Global Privacy Control: while your browser sends either, analytics never starts and no pill shows.",
       ],
     },
@@ -173,7 +173,7 @@ export const privacy = {
       {
         key: "portfolio:analytics-card",
         kind: "local",
-        remembers: "That you saw the analytics card, so it stays closed.",
+        remembers: "That you saw the analytics pill, so it stays closed.",
       },
     ],
   },

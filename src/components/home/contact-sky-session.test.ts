@@ -50,6 +50,8 @@ function mount(
       bottom: number;
     }>;
     story?: { chapter: ChapterId; progress: number } | null;
+    turns?: boolean;
+    moment?: (calm: boolean) => number;
   } = {},
 ) {
   const listeners = new Map<string, Set<Listener>>();
@@ -89,6 +91,7 @@ function mount(
   const label = document.createElement("div");
   const name = document.createElement("span");
   const views: Array<SkyView | null> = [];
+  const stopNear = vi.fn();
   const state = {
     calm: options.calm ?? false,
     message: options.message ?? { words: 0, letters: 0, sentAt: null },
@@ -113,8 +116,10 @@ function mount(
     send: (view) => views.push(view),
     near: (_, onChange) => {
       onNear = onChange;
-      return () => undefined;
+      return stopNear;
     },
+    turns: () => options.turns ?? true,
+    moment: options.moment,
     target,
     now: () => clock.perf,
     clock: () => clock.wall,
@@ -145,6 +150,9 @@ function mount(
     clock,
     near: (value: boolean) => onNear(value),
     frames,
+    listeners,
+    stopNear,
+    removeDocumentListener: target.document.removeEventListener,
   };
 }
 
@@ -303,6 +311,122 @@ describe("the contact sky on the page (D-146, D-147)", () => {
     expect(Math.abs(top() - (orion.bottom + 14))).toBeLessThan(3);
   });
 
+  it("REQ-SCR-08 REQ-A11Y-05 a name with no free place, text above its constellation and below it, is not shown until one of them is free", () => {
+    const orion = orionCentre();
+    const sky = mount();
+    sky.near(true);
+    sky.run();
+    sky.dispatch("pointermove", {
+      pointerType: "mouse",
+      clientX: orion.x,
+      clientY: orion.y,
+    });
+    sky.run(150);
+    expect(Number(sky.label.style.opacity)).toBeGreaterThan(0.9);
+
+    const across = { left: orion.x - 40, right: orion.x + 40 };
+    const above = { ...across, top: orion.top - 40, bottom: orion.top - 20 };
+    const below = {
+      ...across,
+      top: orion.bottom + 5,
+      bottom: orion.bottom + 40,
+    };
+    sky.state.covers = [above, below];
+    sky.run();
+    expect(sky.label.style.opacity).toBe("0");
+    // Its lines stay: only the words would lie over words.
+    expect(sky.last()?.reveal[ORION]).toBeGreaterThan(0.9);
+
+    sky.state.covers = [below];
+    sky.run();
+    expect(Number(sky.label.style.opacity)).toBeGreaterThan(0.9);
+    expect(
+      Math.abs(parseFloat(sky.label.style.top) - (orion.top - 34)),
+    ).toBeLessThan(3);
+  });
+
+  it("REQ-SCR-08 on tier 3, whose still never turns, the pointer turns nothing either, so the names stay on its stars", () => {
+    const sky = mount({ turns: false });
+    const orion = orionCentre();
+    sky.near(true);
+    sky.run();
+    sky.dispatch("pointermove", {
+      pointerType: "mouse",
+      clientX: orion.x,
+      clientY: orion.y,
+    });
+    sky.run(150);
+    expect(sky.last()?.turn).toBe(0);
+    expect(sky.last()?.tilt).toBe(0);
+    expect(sky.name.textContent).toBe("Orion");
+    expect(parseFloat(sky.label.style.left)).toBeCloseTo(orion.x, 0);
+  });
+
+  it("REQ-SCR-08 REQ-A11Y-03 the sky's moment is the page's one moment, which the tier 3 still is drawn for", () => {
+    const asked: boolean[] = [];
+    const sky = mount({
+      calm: true,
+      moment: (calm) => {
+        asked.push(calm);
+        return JAN_15 - 5_000;
+      },
+    });
+    sky.near(true);
+    sky.run(2);
+    expect(sky.last()?.at).toBe(JAN_15 - 5_000);
+    expect(asked).toContain(true);
+  });
+
+  /** A finger on the sky: down, any moves, then up or taken over. */
+  function touch(
+    sky: ReturnType<typeof mount>,
+    target: Element,
+    path: ReadonlyArray<{ x: number; y: number }>,
+    end: "pointerup" | "pointercancel" = "pointerup",
+  ) {
+    const event = (point: { x: number; y: number } | undefined) => ({
+      pointerType: "touch",
+      pointerId: 7,
+      target,
+      clientX: point?.x,
+      clientY: point?.y,
+    });
+    sky.dispatch("pointerdown", event(path[0]));
+    for (const point of path.slice(1))
+      sky.dispatch("pointermove", event(point));
+    sky.dispatch(end, event(path.at(-1)));
+  }
+
+  it("REQ-SCR-06 REQ-SCR-08 a finger that scrolls, drags or is still down turns no sky and names nothing", () => {
+    const sky = mount();
+    const orion = orionCentre();
+    sky.near(true);
+    sky.run();
+    const isStill = () => {
+      sky.run(150);
+      expect(sky.last()?.turn).toBe(0);
+      expect(sky.label.style.opacity).toBe("0");
+    };
+    // The browser takes a scroll over: a cancel, never an up.
+    touch(sky, document.body, [orion], "pointercancel");
+    isStill();
+    // A drag the page keeps for itself ends with an up, far from its start.
+    touch(sky, document.body, [
+      orion,
+      { x: orion.x, y: orion.y - 60 },
+      { x: orion.x, y: orion.y - 2 },
+    ]);
+    isStill();
+    sky.dispatch("pointerdown", {
+      pointerType: "touch",
+      pointerId: 7,
+      target: document.body,
+      clientX: orion.x,
+      clientY: orion.y,
+    });
+    isStill();
+  });
+
   it("REQ-SCR-08 D-146 a tap on the sky names the constellation there for a while; a tap on the form or a link does not", () => {
     const sky = mount();
     const orion = orionCentre();
@@ -311,21 +435,17 @@ describe("the contact sky on the page (D-146, D-147)", () => {
 
     const form = document.createElement("div");
     form.dataset.stage = "contact";
-    sky.dispatch("pointerdown", {
-      pointerType: "touch",
-      target: form,
-      clientX: orion.x,
-      clientY: orion.y,
-    });
-    sky.run(150);
-    expect(sky.label.style.opacity).toBe("0");
+    const link = document.createElement("a");
+    const words = document.createElement("span");
+    link.append(words);
+    for (const other of [form, link, words]) {
+      touch(sky, other, [orion]);
+      sky.run(150);
+      expect(sky.label.style.opacity).toBe("0");
+    }
 
-    sky.dispatch("pointerdown", {
-      pointerType: "touch",
-      target: document.body,
-      clientX: orion.x,
-      clientY: orion.y,
-    });
+    // A finger is never quite still.
+    touch(sky, document.body, [orion, { x: orion.x + 3, y: orion.y + 2 }]);
     sky.run(150);
     expect(sky.name.textContent).toBe("Orion");
     expect(Number(sky.label.style.opacity)).toBeGreaterThan(0.9);
@@ -390,9 +510,16 @@ describe("the contact sky on the page (D-146, D-147)", () => {
     const sky = mount();
     sky.near(true);
     sky.run(2);
+    expect([...sky.listeners.values()].some((set) => set.size > 0)).toBe(true);
     sky.stop();
     expect(sky.last()).toBeNull();
     expect(sky.frames.size).toBe(0);
+    for (const [type, set] of sky.listeners) expect(set.size, type).toBe(0);
+    expect(sky.removeDocumentListener).toHaveBeenCalledExactlyOnceWith(
+      "visibilitychange",
+      expect.any(Function),
+    );
+    expect(sky.stopNear).toHaveBeenCalledTimes(1);
     const count = sky.views.length;
     sky.dispatch("pointermove", {
       pointerType: "mouse",

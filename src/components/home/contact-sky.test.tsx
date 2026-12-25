@@ -45,7 +45,7 @@ describe("ContactSky", () => {
     expect(findPhysicalClasses(label?.className ?? "")).toEqual([]);
   });
 
-  it("REQ-SCR-08 rule A11: a chunk that fails to load leaves the label hidden and rejects nothing unhandled", async () => {
+  it("REQ-SCR-08 a chunk that fails to load leaves the label hidden and rejects nothing unhandled", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const host = document.createElement("section");
     document.body.append(host);
@@ -58,5 +58,7 @@ describe("ContactSky", () => {
     const label = host.querySelector<HTMLElement>('[data-part="sky-label"]');
     expect(label?.style.left).toBe("");
     expect(label?.textContent).toBe("");
+    expect(label?.className.split(" ")).toContain("opacity-0");
+    expect(label?.style.opacity).toBe("");
   });
 });

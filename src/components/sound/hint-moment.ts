@@ -1,5 +1,6 @@
 import { afterFirstContent } from "@/components/engine/after-first-content";
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
+import { overlayStore } from "@/lib/overlay-store";
 
 /** Where the hint is remembered as seen, for this visitor (REQ-SND-02). */
 export const HINT_KEY = "portfolio:sound-hint";
@@ -41,7 +42,7 @@ export function hasSeenHint(win: Window): boolean {
   }
 }
 
-export function markHintSeen(win: Window) {
+function markHintSeen(win: Window) {
   seenInTab = true;
   try {
     localStorageOf(win)?.setItem(HINT_KEY, "seen");
@@ -72,14 +73,16 @@ export type HintMomentOptions = {
 };
 
 /**
- * When the one-time sound hint, or the returning visitor's note, shows and
- * goes (REQ-SND-02). It waits for the hero to settle: first content, then no
- * loader cover up (the home page's cover lifts after first content), then
- * HINT_DELAY_MS. A cover that comes up while it waits (a move to "/" from
- * inside the site) starts the wait again. It shows only while canShow says
- * so; the hint is remembered at once for the visitor, the note for this page
- * load. It goes on the first scroll, after HINT_SHOW_MS, or when a cover
- * comes up. Returns the cancel, which ends it without onHide.
+ * When the one-time sound hint, or the returning visitor's note, shows and goes
+ * (REQ-SND-02). It waits for the hero to settle: first content, then no loader
+ * cover up (the home page's cover lifts after first content), then
+ * HINT_DELAY_MS. The menu and the palette lie over the page as the cover does,
+ * so all three count as one: whatever comes up while it waits (a move to "/"
+ * from inside the site, Menu pressed early) starts the wait again once it goes,
+ * and the one hint is not spent where nobody sees it. It shows only while
+ * canShow says so; the hint is remembered at once for the visitor, the note for
+ * this page load. It goes on the first scroll, after HINT_SHOW_MS, or when the
+ * page is covered. Returns the cancel, which ends it without onHide.
  */
 export function watchHintMoment(options: HintMomentOptions): () => void {
   const win = options.win ?? window;
@@ -93,34 +96,39 @@ export function watchHintMoment(options: HintMomentOptions): () => void {
   let isShown = false;
   let timer: number | null = null;
   let observer: MutationObserver | null = null;
+  let stopOverlay: (() => void) | null = null;
   let cancelFirstContent: (() => void) | null = null;
 
-  const isCoverUp = () =>
-    doc.documentElement.getAttribute(LOADER_ATTRIBUTE) === "up";
+  const isCovered = () =>
+    doc.documentElement.getAttribute(LOADER_ATTRIBUTE) === "up" ||
+    overlayStore.getSnapshot() !== null;
 
   function clearTimer() {
     if (timer !== null) win.clearTimeout(timer);
     timer = null;
   }
 
-  function watchCover(onChange: () => void) {
-    observer?.disconnect();
+  function watchCovers(onChange: () => void) {
+    stopWatchingCovers();
     observer = new MutationObserver(onChange);
     observer.observe(doc.documentElement, {
       attributes: true,
       attributeFilter: [LOADER_ATTRIBUTE],
     });
+    stopOverlay = overlayStore.subscribe(onChange);
   }
 
-  function stopWatchingCover() {
+  function stopWatchingCovers() {
     observer?.disconnect();
     observer = null;
+    stopOverlay?.();
+    stopOverlay = null;
   }
 
   function cleanUp() {
     isOver = true;
     clearTimer();
-    stopWatchingCover();
+    stopWatchingCovers();
     cancelFirstContent?.();
     win.removeEventListener("scroll", hide);
   }
@@ -133,7 +141,7 @@ export function watchHintMoment(options: HintMomentOptions): () => void {
   }
 
   function show() {
-    stopWatchingCover();
+    stopWatchingCovers();
     if (isOver || isDone() || !options.canShow()) {
       cleanUp();
       return;
@@ -144,16 +152,16 @@ export function watchHintMoment(options: HintMomentOptions): () => void {
     options.onShow();
     win.addEventListener("scroll", hide, { passive: true });
     timer = win.setTimeout(hide, HINT_SHOW_MS);
-    watchCover(() => {
-      if (isCoverUp()) hide();
+    watchCovers(() => {
+      if (isCovered()) hide();
     });
   }
 
   function wait() {
     if (isOver) return;
-    if (isCoverUp()) {
-      watchCover(() => {
-        if (!isCoverUp()) wait();
+    if (isCovered()) {
+      watchCovers(() => {
+        if (!isCovered()) wait();
       });
       return;
     }
@@ -162,8 +170,8 @@ export function watchHintMoment(options: HintMomentOptions): () => void {
       timer = null;
       show();
     }, HINT_DELAY_MS);
-    watchCover(() => {
-      if (!isCoverUp()) return;
+    watchCovers(() => {
+      if (!isCovered()) return;
       clearTimer();
       wait();
     });

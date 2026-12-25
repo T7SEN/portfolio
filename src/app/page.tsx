@@ -29,8 +29,8 @@ export const metadata: Metadata = pageMetadata({ path: "/", ...seo["/"] });
 // screen stays put (position sticky) with its label, tier readout and note
 // while the T7 mark and then the T7SEN wordmark form behind it. Its room,
 // 260svh on phones and 220svh from lg (BLOOM_ROOMS in
-// src/engine/runtime/story.ts), gives the field's timeline the pace it had
-// before P4, so the mark forms well after the chapter arrives (D-118). In
+// src/engine/runtime/story.ts), gives the field's timeline a slow
+// pace, so the mark forms well after the chapter arrives (D-118). In
 // the making-of the pass cards slide sideways through a held screen of
 // their own once the page's script runs, on a screen with room for a card
 // and with calm off (home/pass-viewer.tsx, D-119); otherwise they lie still

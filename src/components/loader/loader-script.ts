@@ -11,8 +11,8 @@ import {
 // runs it from app-bootstrap.js once Next.js's own script has loaded
 // (next/dist/client/script.js and app-bootstrap.js in next 16.4.5; the
 // version-matched guide preventing-flash-before-hydration.md uses a plain
-// element). P6's content security policy must allow it by its hash or a
-// nonce.
+// element). The content security policy allows inline scripts for the
+// whole site, with no hash or nonce of its own here (D-181).
 //
 // It marks the html element on every full load: data-loader="up" when the
 // cover shows, else data-loader-off with the reason, in the order route

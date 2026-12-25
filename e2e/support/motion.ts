@@ -60,7 +60,7 @@ type MotionLog = {
 export type MotionWindow = Window & { __motion?: MotionLog };
 
 /** The longest a move may take to start and end, under the gate's load. */
-export const MOVE_MS = 15_000;
+const MOVE_MS = 15_000;
 
 /**
  * Records every view transition the page starts, from before any page
@@ -330,7 +330,7 @@ export async function moveBy(
 }
 
 /** How long a press waits for the router to fetch the page a link leads to. */
-export const FETCH_WAIT_MS = 5_000;
+const FETCH_WAIT_MS = 5_000;
 
 /**
  * Waits until the router has the page at path in hand (its prefetch, made

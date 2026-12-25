@@ -80,7 +80,7 @@ function views(id: V1Shot["id"], alt: { desktop: Text; phone: Text }) {
 // pages as pictures. Facts only: what v1 held is read from its code, and
 // nothing here says why it was replaced. What was taken out of a picture is
 // said under it, since v1 drew a likeness of T7SEN and this site is faceless
-// (REQ-SEO-05), and since one line made a claim with no evidence (A15).
+// (REQ-SEO-05), and since one line made a claim with no evidence.
 export const v1 = {
   label: ["Archive", "First version"],
   compare: {
@@ -166,7 +166,7 @@ export const v1 = {
         title: "Achievements",
         ...views("achievements", {
           desktop:
-            "The v1 achievements page on a desktop: the rank GUEST_USER with 10 of 3611 experience points, over twelve achievement cards, one earned and six still secret.",
+            "The v1 achievements page on a desktop: the rank GUEST_USER with 10 of 3,611 experience points, over twelve achievement cards, one earned and six still secret.",
           phone:
             "The v1 achievements page on a phone: the rank and its progress bar, then the first achievement cards in one column.",
         }),

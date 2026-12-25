@@ -33,8 +33,8 @@ import { pixelStats, type Box } from "./pixels";
 // replaces the files the cards read.
 //
 // The checks read the frame as the browser took it. Then its dots are drawn
-// again in space, so every card has depth (frame-depth.ts) [T7SEN,
-// 24 Dec 2026], and that picture is what the card reads, as a PNG.
+// again in space, so every card has depth (frame-depth.ts, D-244), and that
+// picture is what the card reads, as a PNG.
 
 const VIEW = '[data-testid="engine-view"]';
 const HOST = `${VIEW} [data-part="host"]`;
@@ -42,14 +42,14 @@ const CANVAS = `${HOST} > canvas`;
 const OUT_DIR = process.env.SHARE_DIR ?? "assets/og";
 
 const PICTURE = { width: 690, height: 630 } as const;
-// The pictures in depth came out at 155 to 326 KB on 24 Dec 2026.
+// The pictures in depth came out at 155 to 326 KB.
 const TARGET_BYTES = 380 * 1024;
 
 // Any channel above this is a shape's own dot, not the dim grid behind the
 // study shapes or the dot's halo.
 const BRIGHT = 130;
 // The wordmark's picture has a limit of its own, since the lines round it run
-// out of the frame: they reach 175 at the edges, the letters 250 (24 Dec 2026).
+// out of the frame: they reach 175 at the edges, the letters 250.
 const BRIGHT_LETTERS = 200;
 // A shape keeps its bright dots off the first 120 px, where the fade is
 // strongest, and this far off the other three edges.
@@ -58,7 +58,7 @@ const CLEAR_EDGE = 12;
 // About ten pixels of the band round the picture; one bead covers about fifty.
 const EDGE_SPECK = 0.0001;
 // The start edge stays close to the card's plain background: the mean
-// relative luminance of the first 60 px. Read on 24 Dec 2026: 0.0022 to
+// relative luminance of the first 60 px. Read from it: 0.0022 to
 // 0.0054 over the eleven pictures; the void token itself is 0.0022.
 const START_WIDTH = 60;
 const START_LUMINANCE = 0.012;
@@ -85,7 +85,7 @@ interface Frame {
   calm: boolean;
   /**
    * The least share of the picture's pixels that are lit: about half what
-   * the capture of 24 Dec 2026 read.
+   * the capture read.
    */
   lit: number;
   /**

@@ -16,7 +16,8 @@ export type PillVariant = "primary" | "outline" | "quiet";
 /**
  * lg: 52 px, the hero's actions. md: 44 px, Geist 14 px. sm: 44 px, Geist
  * Mono 12 px (Skip intro, the corner and footer pills). bar: 44 px, Geist
- * 14 px medium, the bar's and the menu's controls (Menu, Close).
+ * 14 px medium, the bar's controls (Sound, the palette's button and Menu, an
+ * icon alone) and the menu's Close.
  */
 export type PillSize = "lg" | "md" | "sm" | "bar";
 

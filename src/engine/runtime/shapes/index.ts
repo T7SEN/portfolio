@@ -179,8 +179,6 @@ export interface ShapeSample {
 export interface LayerBudget {
   /** The layer's filled area. */
   area: number;
-  /** The length of its rings. */
-  perimeter: number;
   /** The share of its area no layer with a greater weight covers. */
   visible: number;
   /**
@@ -266,7 +264,6 @@ function planFor(id: MarkId): Plan {
     const perimeter = perimeterOf(layer.rings);
     return {
       area,
-      perimeter,
       visible,
       fillUnits: weight * Math.max(layer.fill ?? 1, 0) * area * visible,
       edgeUnits: weight * Math.max(layer.edge ?? 0, 0) * perimeter * EDGE_BAND,

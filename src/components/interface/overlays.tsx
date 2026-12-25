@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { site } from "@/content/site";
-import { overlayStore } from "@/lib/overlay-store";
+import { CLOSING_DIALOG, overlayStore } from "@/lib/overlay-store";
 
 type OverlayKind = "menu" | "palette";
 
@@ -39,7 +39,8 @@ export const LOADING_ATTRIBUTE = "data-overlay-loading";
 
 // With a dialog's code out of reach (offline, a failed chunk), the control
 // still leads somewhere: to the footer's site links, as the menu does with
-// scripts off, and the palette's commands are those links too (rule A11).
+// scripts off, and the palette's commands are those links too, so no press
+// fails in silence.
 function showSiteLinks() {
   const links = document.getElementById(site.siteLinksId);
   links?.scrollIntoView({ block: "center" });
@@ -51,7 +52,7 @@ function showSiteLinks() {
  * keeps it mounted after, so a second open is instant; each dialog reads the
  * overlay store itself to know when it is open. While a dialog's code is
  * on its way the page says it is busy, Esc closes the dialog asked for (as
- * it would close it open), and its control's second press closes it too.
+ * it would close it open), and a second press on Menu closes the menu too.
  */
 export function Overlays() {
   const overlay = useSyncExternalStore(
@@ -112,8 +113,15 @@ export function Overlays() {
       if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       overlayStore.close();
-      // Focus never left the page, so there is nothing to give back.
-      overlayStore.takeReturnFocus();
+      // Asked for from the page, focus never left it, so the place recorded
+      // is dropped. Asked for from the open menu, that place is still owed:
+      // the menu gives it back itself while it is on its way out, and once
+      // it has gone, and focus with it to the body, it is given back here.
+      const active = document.activeElement;
+      if (active?.closest(CLOSING_DIALOG)) return;
+      const opener = overlayStore.takeReturnFocus();
+      if (active !== null && active !== document.body) return;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
     window.addEventListener("keydown", onKey);
     return () => {

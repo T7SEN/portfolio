@@ -113,6 +113,7 @@ describe("the carry's lengths and moments", () => {
       peak = Math.max(peak, light);
     }
     expect(peak).toBeLessThanOrEqual(1 + SCATTER_LIFT);
+    expect(peak).toBeGreaterThan(1.8);
 
     const seconds = carryLength("scatter");
     const start = carryMoment("scatter", 0, CARRY_REST);

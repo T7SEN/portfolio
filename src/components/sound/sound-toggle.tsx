@@ -30,7 +30,7 @@ import { bandOrder, useSpectrumBars } from "./spectrum-bars";
  * below, with the one-time hint under it. menu: the same control for the
  * menu's own bar, without the hint. footer: the footer's pill, the same at
  * every width, its panel opening in place under it, in the page's flow, so it
- * covers no footer link on a narrow screen [T7SEN, 15 Nov 2026].
+ * covers no footer link on a narrow screen.
  */
 export type SoundToggleVariant = "bar" | "menu" | "footer";
 
@@ -89,8 +89,9 @@ function SpeakerIcon({
 }
 
 // Keeps a floating panel inside the screen: it hangs from the pill's end
-// (the bar's, the menu's), and where that would cross a gutter, as from the 44 px square about 120 px from the start at 320 px,
-// it moves along by the overlap. Measured, so it holds in either direction.
+// (the bar's, the menu's), and where that would cross a gutter, as from the
+// 44 px square about 120 px from the start at 320 px, it moves along by the
+// overlap. Measured, so it holds in either direction.
 function keepOnScreen(panel: HTMLElement) {
   panel.style.removeProperty("translate");
   const box = panel.getBoundingClientRect();
@@ -104,19 +105,18 @@ function keepOnScreen(panel: HTMLElement) {
 }
 
 /**
- * The site's sound control [T7SEN, 15 Nov 2026]: a pill that opens a small
- * panel with two switches, Background and Interface sounds, each on or off
- * on its own (REQ-SND-01, REQ-SND-03). The pill holds a speaker, five small
- * level bars and the state in words ("Sound off", "Sound on", "Background
- * only", "Interface only"); the bars move only while the background plays,
- * and rest as drawn in calm mode or under reduced motion. It is a
- * disclosure button (aria-expanded, aria-controls) whose name starts with
- * its words, then "Sound settings". The panel is not a dialog: it takes no
- * page away, opening moves focus to its first switch, Tab moves through it,
- * Esc closes it and gives focus back to the pill, and a press outside or
- * focus leaving closes it. The pill and the switches are sound controls, so
- * while a returning visitor's background waits, pressing them never also
- * starts it (sound-store.ts).
+ * The site's sound control: a pill that opens a small panel with two switches,
+ * Background and Interface sounds, each on or off on its own (REQ-SND-01,
+ * REQ-SND-03). The pill holds a speaker, five small level bars and the state in
+ * words ("Sound off", "Sound on", "Background only", "Interface only"); the
+ * bars move only while the background plays, and rest as drawn in calm mode or
+ * under reduced motion. It is a disclosure button (aria-expanded,
+ * aria-controls) whose name starts with its words, then "Sound settings". The
+ * panel is not a dialog: it takes no page away, opening moves focus to its
+ * first switch, Tab moves through it, Esc closes it and gives focus back to the
+ * pill, and a press outside or focus leaving closes it. The pill and the
+ * switches are sound controls, so while a returning visitor's background waits,
+ * pressing them never also starts it (sound-store.ts).
  */
 export function SoundToggle({ variant }: { variant: SoundToggleVariant }) {
   const { status, ticks } = useSyncExternalStore(

@@ -159,7 +159,7 @@ async function giveToken(token: string | null = "token-from-the-check") {
 }
 
 describe("ContactForm, the static HTML", () => {
-  it("REQ-FORM-01 REQ-A11Y-02 S13 is a form named Contact form, with a visible label on every field and the pills a named radio group", () => {
+  it("REQ-FORM-01 REQ-A11Y-02 is a form named Contact form, with a visible label on every field and the pills a named radio group", () => {
     const form = staticForm().querySelector("form");
     expect(form?.getAttribute("aria-label")).toBe(copy.name);
     expect(form?.hasAttribute("novalidate")).toBe(true);
@@ -195,7 +195,7 @@ describe("ContactForm, the static HTML", () => {
     expect(radios.some((input) => input.hasAttribute("checked"))).toBe(false);
   });
 
-  it("REQ-A11Y-02 S13 name and email carry their autocomplete, every input is 16 px, and every target is at least 44 px tall", () => {
+  it("REQ-A11Y-02 name and email carry their autocomplete, every input is 16 px, and every target is at least 44 px tall", () => {
     const form = staticForm().querySelector("form");
     const name = form?.querySelector('[name="name"]');
     const email = form?.querySelector('[name="email"]');
@@ -224,7 +224,7 @@ describe("ContactForm, the static HTML", () => {
     );
   });
 
-  it("REQ-FORM-01 S2 with scripts off the address line takes the fields' place, and Send cannot be pressed before the island runs", () => {
+  it("REQ-FORM-01 with scripts off the address line takes the fields' place, and Send cannot be pressed before the island runs", () => {
     const form = staticForm().querySelector("form");
     const noscript = form?.querySelector("noscript");
     // jsdom runs no script here, so it parses the noscript's children.
@@ -235,7 +235,8 @@ describe("ContactForm, the static HTML", () => {
     }
 
     expect(fallback.querySelector("style")?.textContent).toBe(NOSCRIPT_STYLE);
-    expect(NOSCRIPT_STYLE).toBe("[data-contact-fields]{display:none}");
+    const [hidden = "", rule] = NOSCRIPT_STYLE.split(/(?=\{)/);
+    expect(rule).toBe("{display:none}");
     expect(fallback.querySelector("p")?.textContent).toBe(copy.noScript);
     expect(fallback.querySelector("p a")?.getAttribute("href")).toBe(
       `mailto:${site.email}`,
@@ -243,6 +244,7 @@ describe("ContactForm, the static HTML", () => {
 
     // Everything a visitor could fill in or press is inside the hidden part.
     const fields = form?.querySelector("[data-contact-fields]");
+    expect(fields?.matches(hidden)).toBe(true);
     const controls = "input, textarea, button";
     expect(fields?.querySelectorAll(controls)).toHaveLength(7);
     expect(form?.querySelectorAll(controls)).toHaveLength(7);
@@ -253,6 +255,13 @@ describe("ContactForm, the static HTML", () => {
     for (const status of form?.querySelectorAll('[role="status"]') ?? []) {
       expect(status.textContent).toBe("");
     }
+
+    // The heading /contact puts over the fields goes with them.
+    const headed = document.createElement("div");
+    headed.innerHTML = renderToStaticMarkup(
+      <ContactForm siteKey={SITE_KEY} withHeading />,
+    );
+    expect(headed.querySelector("h2")?.matches(hidden)).toBe(true);
   });
 
   it("REQ-I18N-01 uses logical classes only, and the small lines and the Send pill are the preview's", () => {
@@ -303,12 +312,14 @@ describe("ContactForm with no site key", () => {
     vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", ` ${SITE_KEY} `);
     expect(readTurnstileSiteKey()).toBe(SITE_KEY);
 
-    mount(undefined);
+    // With no key handed to it, the form reads the build's own.
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key-of-the-build");
+    act(() => root.render(<ContactForm />));
     expect(
       host
         .querySelector('[data-testid="check"]')
         ?.getAttribute("data-site-key"),
-    ).toBe(SITE_KEY);
+    ).toBe("site-key-of-the-build");
   });
 });
 
@@ -331,18 +342,18 @@ describe("ContactForm, once the island runs", () => {
     expect(host.querySelector("h2")).toBeNull();
   });
 
-  it("REQ-FORM-02 S3 the form's panel is 4 px thinner each side below 400 px, so the check's wide strip fits from 375 px", () => {
+  it("REQ-FORM-02 the form's panel is 4 px thinner each side below 400 px, so the check's wide strip fits from 375 px", () => {
     expect(FORM_PANEL_PADDING.split(" ")).toEqual([
       "p-5",
       "min-[25rem]:p-6",
       "sm:p-8",
     ]);
-    // 375 less the page's 16 px gutters, 20 px of padding and 1 px borders.
-    // The flexible widget needs 300 px (FLEXIBLE_MIN_PX, mocked here).
-    expect(375 - 2 * 16 - 2 * 20 - 2).toBeGreaterThanOrEqual(300);
+    // At 375 px the page's 16 px gutters, 20 px of padding and 1 px borders
+    // leave 301 px, and the flexible widget needs 300; contact.spec.ts
+    // measures the strip itself.
   });
 
-  it("REQ-A11Y-02 S13 errors are text in the danger token, joined to their fields, with focus on the first invalid field", async () => {
+  it("REQ-A11Y-02 errors are text in the danger token, joined to their fields, with focus on the first invalid field", async () => {
     mount();
     type(field("email"), "sam@example");
     await giveToken();
@@ -377,7 +388,7 @@ describe("ContactForm, once the island runs", () => {
     expect(document.activeElement).toBe(field("email"));
   });
 
-  it("REQ-FORM-04 M3 a press of Send shows nothing as sent until the server's ok, and a failed send never does", async () => {
+  it("REQ-FORM-04 a press of Send shows nothing as sent until the server's ok, and a failed send never does", async () => {
     let respond: (response: Response) => void = () => undefined;
     fetchMock.mockImplementation(
       () =>
@@ -427,7 +438,7 @@ describe("ContactForm, once the island runs", () => {
     expect(sendButton().textContent).toBe(copy.send.label);
   });
 
-  it("REQ-FORM-02 M7 the check starts again after every server answer", async () => {
+  it("REQ-FORM-02 the check starts again after every server answer", async () => {
     fetchMock.mockImplementation(async () =>
       answer({ ok: false, code: "check-failed" }, 403),
     );
@@ -445,7 +456,7 @@ describe("ContactForm, once the island runs", () => {
     ).not.toBeNull();
   });
 
-  it("REQ-PRIV-03 M4 the sent state replaces the fields, takes focus, is in a status region and is kept out of replays", async () => {
+  it("REQ-PRIV-03 the sent state replaces the fields, takes focus, is in a status region and is kept out of replays", async () => {
     mount();
     fill();
     await giveToken();
@@ -472,7 +483,7 @@ describe("ContactForm, once the island runs", () => {
     expect(outside.textContent).not.toMatch(/Sam|sam@example\.com|launch/);
   });
 
-  it("REQ-FORM-05 S14 A14 the ripple line shows only when the ripple ran", async () => {
+  it("REQ-FORM-05 the ripple line shows only when the ripple ran", async () => {
     mount();
     fill();
     await giveToken();
@@ -492,7 +503,7 @@ describe("ContactForm, once the island runs", () => {
     );
   });
 
-  it("REQ-FORM-04 M3 on the server's ok the sky is told of the send, then the ripple is asked for", async () => {
+  it("REQ-FORM-04 on the server's ok the sky is told of the send, then the ripple is asked for", async () => {
     const send = vi.spyOn(skyMessage, "send");
     mount();
     fill();
@@ -533,7 +544,7 @@ describe("ContactForm, once the island runs", () => {
     expect(widget.mounted).toBe(1);
   });
 
-  it("REQ-FORM-04 S1 a dropped connection is the unknown state, with the address and the text kept", async () => {
+  it("REQ-FORM-04 a dropped connection is the unknown state, with the address and the text kept", async () => {
     fetchMock.mockImplementation(async () => {
       throw new TypeError("Failed to fetch");
     });
@@ -552,7 +563,7 @@ describe("ContactForm, once the island runs", () => {
     expect(host.querySelector("[data-contact-sent]")).toBeNull();
   });
 
-  it("REQ-FORM-04 M7 a check that did not load is the widget-blocked state with the address, before any press", async () => {
+  it("REQ-FORM-04 a check that did not load is the widget-blocked state with the address, before any press", async () => {
     mount();
     // The region is there before the words, so they are said (4.1.3).
     const region = host.querySelector('[data-contact-status="check"]');
@@ -624,7 +635,7 @@ describe("ContactForm, once the island runs", () => {
     expect(skyMessage.getSnapshot().words).toBe(6);
   });
 
-  it("REQ-FORM-04 S1 leaving the page ends the request under way", async () => {
+  it("REQ-FORM-04 leaving the page ends the request under way", async () => {
     let signal: AbortSignal | null | undefined;
     fetchMock.mockImplementation(
       (_input, init) =>

@@ -31,9 +31,9 @@ export type PassViewerCopy = {
   previous: Text;
   next: Text;
   /**
-   * The line under the sliding row's ticks [T7SEN, 16 Nov 2026] (D-175),
-   * after the card's place ("1 of 5"): how to reach the next card, by touch
-   * or with a mouse and keys, and on the last card that the page goes on.
+   * The line under the sliding row's ticks (D-175), after the card's place ("1
+   * of 5"): how to reach the next card, by touch or with a mouse and keys, and
+   * on the last card that the page goes on.
    */
   hint: { touch: Text; pointer: Text; last: Text };
   /** The sliding row's link past it, to the next chapter (D-175). */
@@ -61,14 +61,12 @@ export const passViewer = {
   },
   skip: "Skip to About",
   tiersName: "Frame time on each tier",
-  // Measured on the production build on one PC with an RTX 4060 Ti, with
-  // the P4 viewer in view, whose five cards were all live
-  // (docs/results/2026-11-12-making-of.md); the sliding row draws one live
-  // card, and the headed making-of run at the next gate measures it again
-  // before these figures stand for it (A15). The row names that GPU, so no
-  // visitor reads it as their own device's figure, and it says nothing of
-  // phones. Both medians sit on the 240 Hz display's refresh, so the cap
-  // is named, not shown as the cost.
+  // Measured on the production build on one PC with an RTX 4060 Ti, first with
+  // five live cards (docs/results/2026-11-12-making-of.md), then with the
+  // sliding row, which draws one: the same median, at rest and while it slides
+  // (docs/test-log.md). The row names that GPU, so no visitor reads it as their
+  // own device's figure, and it says nothing of phones. Both medians sit on the
+  // 240 Hz display's refresh, so the cap is named, not shown as the cost.
   tiers: [
     {
       tier: ["Tier 1", "WebGPU"],
@@ -105,7 +103,7 @@ export const passViewer = {
         "The T7 mark summed into cells, each lit by how much of the mark it holds.",
       body: [
         "The points summed into cells 8 CSS pixels across, 6 on screens under 480 pixels wide. A tent-shaped weight shares each point between the cells it sits near, so nothing jumps as a particle crosses a cell's edge.",
-        "The summed weight sets the size of each cell's dot. The speed, rim and layer sums set its colour.",
+        "The summed weight sets the size of each cell's dot and most of its colour. The speed, rim and layer sums do the rest.",
       ],
     },
     glow: {

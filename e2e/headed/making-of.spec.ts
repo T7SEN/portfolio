@@ -78,8 +78,8 @@ const SETTLE_MS = 3_000;
 // frames the tier's pass line promises in the window.
 const PASS_LINE_SHARE = 0.95;
 // While the frames are timed, the page scrolls from the first card's rest to
-// the last card's and back, one way in this time: about 520 px a second at
-// 1280 x 800, a quick reader's pace.
+// the last card's and back, one way in this time: about 168 px a second at
+// 1280 x 800, a slow scroll that shows each card.
 const SWEEP_MS = 4_000;
 // The page's text is hidden and the veil is off while the field is
 // measured, so only the field's own light is in the frame; the veil's plates
@@ -88,15 +88,16 @@ const SWEEP_MS = 4_000;
 const HIDE_TEXT =
   "header, main, footer, [data-part='veil-plates'] { visibility: hidden !important; }";
 // Inside the middle card's face, at least this share of pixels is lit: the
-// mark, or its pass when the face is live. Unmeasured on this page: on the
-// development page's 320 by 400 face, the size of the home page's at
-// 1280 x 800, the mark lit 0.162 to 0.202 of the face and every live pass
-// 0.186 to 0.326 on 12 Nov 2026 (e2e/gpu/passes.spec.ts, MARK_LIT 0.08).
+// mark, or its pass when the face is live. The line comes from the development
+// page, whose 320 by 400 face is the size of the home page's at 1280 x 800:
+// there the mark lit 0.162 to 0.202 of the face and every live pass 0.186 to
+// 0.326 (e2e/gpu/passes.spec.ts, MARK_LIT 0.08). Each run here prints this
+// page's own share.
 const FACE_LIT = 0.08;
 // At least this share of all the frame's lit pixels is inside the middle
 // card's face: every particle joins the mark, and no other card is drawn.
 // As e2e/gpu/passes.spec.ts sets MARK_SHARE, where every lit pixel of the
-// frame was inside the face; unmeasured on this page.
+// frame was inside the face; on this page too, on both tiers.
 const FACE_SHARE = 0.9;
 const CAPTURE_DIR = process.env.CAPTURE_STUDY_SHOT;
 

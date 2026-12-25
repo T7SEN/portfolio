@@ -50,13 +50,12 @@ export const ENGINE_CANVASES = 'canvas:not([data-part="tier-sky"])';
 // (test.setTimeout(ENGINE_TIMEOUT_MS + 30_000)), or the bound is never reached.
 export const ENGINE_TIMEOUT_MS = 60_000;
 
-// For the page to show a change the field makes: its fade in, and the
-// chapter it reports after a jump. Under the gate's parallel workers,
-// headless Chromium's software WebGL has painted nothing for about 5 s at a
-// time, the field at 0 fps (story.spec.ts in the runs of 16 Nov 2026), above
-// all on a first jump into a chapter, so the default 5 s wait failed with
-// nothing wrong. What is checked stays the same; only the patience grows, as
-// DIALOG_CODE_MS does for the overlays' code (D-173).
+// For the page to show a change the field makes: its fade in, and the chapter
+// it reports after a jump. Under the gate's parallel workers, headless
+// Chromium's software WebGL can paint nothing for about 5 s at a time, the
+// field at 0 fps, above all on a first jump into a chapter, so the default 5 s
+// wait failed with nothing wrong. What is checked stays the same; only the
+// patience grows, as DIALOG_CODE_MS does for the overlays' code (D-173).
 export const FIELD_FOLLOW_MS = 15_000;
 
 export type TierReport = { tier: number; reason: string | null };
@@ -111,7 +110,7 @@ export async function withoutAnyGpu(page: Page): Promise<void> {
   });
 }
 
-export async function readTier(page: Page): Promise<TierReport> {
+async function readTier(page: Page): Promise<TierReport> {
   const field = page.locator(FIELD);
   return {
     tier: Number(await field.getAttribute("data-tier")),
@@ -241,7 +240,7 @@ export async function scriptsHolding(
   const urls: string[] = [];
   for (const response of scripts) {
     // A redirect has no body to read: the security check's script answers
-    // with one (P6), and the script it leads to is collected by itself.
+    // with one, and the script it leads to is collected by itself.
     if (response.status() >= 300 && response.status() < 400) continue;
     const source = await response.text();
     if (findDeferredLibraries(source).includes(library)) {

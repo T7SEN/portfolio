@@ -2,13 +2,14 @@
 // literal property read, because the bundler replaces only that form with
 // the value at build time; a read by a computed name would be empty in the
 // browser. Both names exist only in Production (REQ-PRIV-05), so everywhere
-// else the key is null and analytics does nothing.
+// else the key is null and analytics does nothing, apart from the browser
+// tests' build, which carries a placeholder key.
 
 /** PostHog's EU ingestion host, the project's region (REQ-PRIV-05). */
 export const ANALYTICS_EU_HOST = "https://eu.i.posthog.com";
 
 export type AnalyticsEnv = {
-  /** Null where no key is set: development, previews and tests. */
+  /** Null where no key is set: development, previews and unit tests. */
   key: string | null;
   host: string;
 };

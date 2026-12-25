@@ -51,11 +51,11 @@ test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
 
-// The scroll story on the production home page, headed, on this machine's
-// GPU (pnpm e2e:gpu, after pnpm build): the frame rate in every chapter, the
-// T7 mark then the T7SEN wordmark forming and dissolving, each study's shape
-// staying inside its row's frame while the page scrolls, and the cursor and
-// a finger stirring the field. The window is on a real screen, so each
+// The scroll story on the production home page, headed, on this machine's GPU
+// (pnpm e2e:gpu, after pnpm build:e2e): the frame rate in every chapter, the T7
+// mark then the T7SEN wordmark forming and dissolving, each study's shape
+// staying inside its row's frame while the page scrolls, and the cursor and a
+// finger stirring the field. The window is on a real screen, so each
 // measurement also checks that the page is still where the test put it.
 
 const TIERS = [
@@ -438,7 +438,7 @@ for (const setup of TIERS) {
 const MARK_FORMED_AT = BLOOM_MARK_AT;
 // The landscape frame's limit for the share of the light in the wordmark's
 // box, as e2e/gpu/story.spec.ts sets it: measured there at 0.959 on tiers 1
-// and 2 on 12 Nov 2026 (the line was 0.5 then); a little under it.
+// and 2 (the line was 0.5 then); a little under it.
 const WORDMARK_SHARE_LANDSCAPE = 0.9;
 const WORDMARK_FORMED_AT = calmProgress("bloom", 0);
 // Between the wordmark gone and the end of the chapter.
@@ -488,9 +488,9 @@ async function shapeFrame(page: Page, box: Box, host: Box, path: string) {
   };
 }
 
-// Once the wordmark has gone, the flow lines run beside its box again. They
-// lit 0.0150 to 0.0163 of the columns beside it on 12 Nov 2026 on tiers 1
-// and 2, where the wordmark itself left 0.0044; the line is half the lowest.
+// Once the wordmark has gone, the flow lines run beside its box again. They lit
+// 0.0150 to 0.0163 of the columns beside it on tiers 1 and 2, where the
+// wordmark itself left 0.0044; the line is half the lowest.
 const DISSOLVED_SIDES = 0.0075;
 
 for (const setup of TIERS) {
@@ -575,28 +575,27 @@ for (const setup of TIERS) {
   });
 }
 
-// Each study's shape forms inside its row's frame, and stays there while
-// the page scrolls: the story sends the frame of the row in view on every
-// scroll frame, and the engine takes a move of at most STAGE_STEP at once
-// and draws the formed particles ahead by the gap (runtime/index.ts, the
-// stage follow); a longer move glides. Measured with the page's text
-// hidden: the share of the lit pixels that fall inside the row's
-// [data-stage="frame"] box at that moment. On 12 Nov 2026, with the shapes
-// drawn as outlines, it was 100% at rest, after the wheel and mid scroll in
-// small steps, and 95.4% to 99.7% just after a 100 px jump, the least for
-// Coup Online's wide fan of cards, on both tiers (97.4% to 99.9% with the
-// filled shapes before). Coup Online's jump reading moves with changes that
-// leave the work chapter and the stage follow alone: later that day it read
-// 94.98% to 95.2% on tiers 1 and 2 across the committed build, the taller
+// Each study's shape forms inside its row's frame, and stays there while the
+// page scrolls: the story sends the frame of the row in view on every scroll
+// frame, and the engine takes a move of at most STAGE_STEP at once and draws
+// the formed particles ahead by the gap (runtime/index.ts, the stage follow); a
+// longer move glides. Measured with the page's text hidden: the share of the
+// lit pixels that fall inside the row's [data-stage="frame"] box at that
+// moment. With the shapes drawn as outlines, it was 100% at rest, after the
+// wheel and mid scroll in small steps, and 95.4% to 99.7% just after a 100 px
+// jump, the least for Coup Online's wide fan of cards, on both tiers (97.4% to
+// 99.9% with the filled shapes before). Coup Online's jump reading moves with
+// changes that leave the work chapter and the stage follow alone: a later run
+// read 94.98% to 95.2% on tiers 1 and 2 across the committed build, the taller
 // field chapter (D-118) and the new making-of, each built alone and together.
-// So the line sits a point under that spread, not on it. From P6.5 the page
-// lays out at this window's full 1,280 px: on a fine pointer the site's own
-// scrollbar (D-228) replaces the native one, 15 px wide here, so the row's
-// frame is 649 px wide, not 640. The width alone moves the reading: on 22 Nov
-// 2026 it read 94.0% to 94.7% at 1,280 px on both tiers (95.7% once on tier
-// 1) and 94.9% to 95.4% at 1,265 px, with the rail or with the native bar
-// given back; every other reading 98.2% to 99.9%. So the line sits a point
-// under the new spread (D-229).
+// So the line sits a point under that spread, not on it. The page lays out at
+// this window's full 1,280 px: on a fine pointer the site's own scrollbar
+// (D-228) replaces the native one, 15 px wide here, so the row's frame is 649
+// px wide, not 640. The width alone moves the reading: on 22 Nov 2026 it read
+// 94.0% to 94.7% at 1,280 px on both tiers (95.7% once on tier 1) and 94.9% to
+// 95.4% at 1,265 px, with the rail or with the native bar given back; every
+// other reading 98.2% to 99.9%. So the line sits a point under the new spread
+// (D-229).
 const FRAME_SHARE = 0.93;
 const FRAME_SCROLL_PX = 100;
 // STAGE_STEP is 0.2 of the half screen, 80 px on this 800 px window, so a
@@ -966,11 +965,11 @@ function sharesText(shares: readonly number[]): string {
 const STIR_HALF = 25;
 const CONTROL_HALF = 20;
 // What the box at the pointer keeps of its light, against the field around
-// it, at most. Measured on the ambient field on 10 Nov 2026: 0.64 to 0.69
-// for the cursor and 0.52 for a finger. On the halftone sheet on 12 Nov
-// 2026: 0.287 and 0.291 for the cursor on tiers 1 and 2 and 0.088 for a
-// finger, while the control boxes kept 1.004 to 1.030 of theirs. Not yet
-// measured on the mark; the lines are kept.
+// it, at most. Measured on the ambient field: 0.64 to 0.69 for the cursor and
+// 0.52 for a finger. On the halftone sheet: 0.287 and 0.291 for the cursor on
+// tiers 1 and 2 and 0.088 for a finger, while the control boxes kept 1.004 to
+// 1.030 of theirs. On the mark: 0.07 to 0.11 for the cursor on both tiers and
+// 0.028 for a finger (docs/test-log.md).
 const HOLE_LIGHT = 0.8;
 // What the control keeps of its own light, at least: the field away from
 // the pointer is still there. For the cursor the control is three boxes on
@@ -1042,10 +1041,10 @@ for (const setup of TIERS) {
 
     // Calm: one still frame, which the cursor no longer moves.
     await restore();
-    // The bar is not sticky, so the click scrolls it into view at the top of
-    // the page and the field goes back to the hero's dot. The still is taken
-    // in the field chapter again, where the cursor stirred it; calm shows the
-    // chapter's wordmark there.
+    // The switch is the hero's corner pill, so the click scrolls back to the
+    // top of the page and the field goes back to the hero's dot. The still is
+    // taken in the field chapter again, where the cursor stirred it; calm shows
+    // the chapter's wordmark there.
     await calmToggle(page).click();
     await expect(calmToggle(page)).toHaveAttribute("aria-checked", "true");
     await settleAt(page, STIR_PLACE, STIR_PLACE.chapter, 1_500);
@@ -1107,7 +1106,7 @@ test("REQ-SCR-06 REQ-SCR-02 on a touch screen a finger stirs the field while the
     deviceScaleFactor: 1,
     viewport: { width: 375, height: 812 },
   });
-  // This test's own context gets the stand-ins too (P6).
+  // This test's own context gets the stand-ins too.
   await quietServices(context);
   const page = await context.newPage();
   await withoutLoader(page);

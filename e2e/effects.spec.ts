@@ -12,11 +12,12 @@ import {
 import { withoutLoader } from "./support/loader";
 import { readShifts, watchShifts } from "./support/motion";
 import { quietServices } from "./support/quiet";
+import { asTier3 } from "./support/tiers";
 
-// What P6.5 draws, read as the browser computes it: hover, focus and press
+// The site's effects, read as the browser computes them: hover, focus and press
 // (REQ-MOT-04), a page printed before it was scrolled (REQ-CNT-01), a figure
-// jumped past (REQ-MOT-06), the menu shut, calmed or left part way
-// (REQ-MOT-07) and the scroll rail (REQ-MOT-08).
+// jumped past (REQ-MOT-06), the menu shut, calmed or left part way (REQ-MOT-07)
+// and the scroll rail (REQ-MOT-08).
 
 const RAIL = '[data-part="scroll-rail"]';
 const THUMB = '[data-rail-piece="thumb"]';
@@ -38,7 +39,7 @@ async function revealsReady(page: Page): Promise<void> {
   });
 }
 
-/** One computed property of an element, read again until it holds still. */
+/** One computed property of an element, as it is now. */
 function css(target: Locator, name: string): Promise<string> {
   return target.evaluate(
     (element, property) => getComputedStyle(element).getPropertyValue(property),
@@ -175,32 +176,35 @@ test.describe("hover, focus and press", () => {
 
 test("REQ-CNT-01 REQ-MOT-05 REQ-MOT-06 a page printed before it was scrolled shows every title, block and figure", async ({
   page,
+  isMobile,
 }) => {
   test.setTimeout(60_000);
   for (const path of ["/work/coup-online", "/about", "/privacy", "/"]) {
     await page.emulateMedia({ media: "screen" });
     await open(page, path);
     if (path !== "/") await revealsReady(page);
-    else {
-      // The story's own waiting titles and lines.
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () =>
-                [
-                  ...document.querySelectorAll("main h2, [data-story-intro]"),
-                ].filter((element) =>
-                  [element, ...element.querySelectorAll("*")].some(
-                    (each) => getComputedStyle(each).opacity === "0",
-                  ),
-                ).length,
-            ),
-          { message: "titles wait below the hero", timeout: 30_000 },
-        )
-        .toBeGreaterThan(0);
+    // A waiting title is held back by its words, each at opacity 0, never by
+    // the title's own box: some must wait here, or the check below looks at
+    // a page with nothing to hold.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              [...document.querySelectorAll("main h2 *")].filter(
+                (word) => getComputedStyle(word).opacity === "0",
+              ).length,
+          ),
+        { message: `${path}: words wait below the screen`, timeout: 30_000 },
+      )
+      .toBeGreaterThan(0);
+    // With a fine pointer the rail stands on every page here, so its absence
+    // in print is the print rule's doing.
+    if (!isMobile) {
+      await expect(page.locator(RAIL), `${path}: the rail`).toBeVisible();
     }
     await page.emulateMedia({ media: "print" });
+    await expect(page.locator(RAIL), `${path}: the rail`).toBeHidden();
     const printed = await page.evaluate(() => {
       const faint = (element: Element) => {
         for (
@@ -212,6 +216,9 @@ test("REQ-CNT-01 REQ-MOT-05 REQ-MOT-06 a page printed before it was scrolled sho
         }
         return false;
       };
+      // The words of a split title are aria-hidden, since the title carries
+      // its name, yet they are what prints: only the unseen copies are left
+      // out.
       const shown = [
         ...document.querySelectorAll(
           "main h2, main h2 *, [data-reveal], [data-story-intro]",
@@ -219,7 +226,7 @@ test("REQ-CNT-01 REQ-MOT-05 REQ-MOT-06 a page printed before it was scrolled sho
       ].filter(
         (element) =>
           element.getClientRects().length > 0 &&
-          element.closest('.sr-only, [aria-hidden="true"]') === null,
+          element.closest(".sr-only") === null,
       );
       return {
         looked: shown.length,
@@ -557,6 +564,42 @@ test.describe("the scroll rail", () => {
         message: `${name} comes up`,
       })
       .toBeLessThan(200);
+  });
+
+  test("REQ-MOT-08 over the held field chapter the hidden rail's names take no press: the page stays where it is", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The rail is a fine pointer's");
+    await asTier3(page);
+    await open(page, "/");
+    const rail = page.locator(RAIL);
+    await expect(rail).toBeVisible({ timeout: 15_000 });
+    await page.mouse.move(400, 400);
+    // The middle of the chapter, where its screen is held.
+    await page.locator("#field").evaluate((field) => {
+      const { top, height } = field.getBoundingClientRect();
+      window.scrollTo({
+        top: top + window.scrollY + (height - window.innerHeight) / 2,
+        behavior: "instant",
+      });
+    });
+    await expect(rail).toHaveAttribute("data-held", "");
+    await expect(rail).toHaveCSS("opacity", "0", { timeout: 10_000 });
+    const label = rail.locator('[data-rail-piece="label"]').last();
+    const box = await label.boundingBox();
+    if (box === null) throw new Error("The name has no box");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const held = await page.evaluate(() => window.scrollY);
+    // In from the edge, the way a pointer brings the names up elsewhere.
+    await page.mouse.move(1_270, y, { steps: 5 });
+    await page.mouse.move(x, y, { steps: 6 });
+    await expect(label).toHaveCSS("pointer-events", "none");
+    await page.mouse.click(x, y);
+    // A press on a name glides away within this.
+    await page.waitForTimeout(1_000);
+    expect(await page.evaluate(() => window.scrollY)).toBe(held);
   });
 
   test("REQ-MOT-08 REQ-LOAD-01 the rail is out of sight under the loader's cover and while a page moves", async ({

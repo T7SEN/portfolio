@@ -18,7 +18,7 @@ const STATES: readonly ConsentState[] = ["on", "chosen", "dnt", "storage"];
 describe("analytics consent words", () => {
   it("REQ-PRIV-01 the card says analytics are already on and offers the way out, never a question it has answered", () => {
     const { card } = consentCopy;
-    // The small pill [T7SEN, 19 Nov 2026]: the state, then the way out.
+    // The small pill: the state, then the way out.
     expect(card.label).toBe("Analytics on");
     expect(card.keep).toBe("Close");
     expect(card.turnOff).toBe("Turn off");
@@ -38,7 +38,7 @@ describe("analytics consent words", () => {
     expect(consentCopy.footer.on.action).toBe("Turn analytics off");
     expect(consentCopy.footer.chosen.status).toMatch(/off$/);
     expect(consentCopy.footer.chosen.action).toBe("Turn analytics on");
-    // Either signal turns analytics off, so the words name both (A14).
+    // Either signal turns analytics off, so the words name both.
     expect(consentCopy.footer.dnt.status).toContain("Do Not Track");
     expect(consentCopy.footer.dnt.status).toContain("Global Privacy Control");
     expect(consentCopy.footer.dnt.action).toBeNull();

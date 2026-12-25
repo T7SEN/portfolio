@@ -88,14 +88,14 @@ function whenRevealed(block: Element, run: () => void): () => void {
  * Counts the digits once from 0 up to the value as the whole number comes on
  * screen, and returns its teardown, which leaves the exact value (REQ-MOT-06).
  *
- * A number in view or above it when this starts, a calm visitor and a
- * browser with no IntersectionObserver keep it as it is. Within a screen
- * below the view, unseen, it waits at 0, so the real figure never drops to 0
- * on screen; it counts once it is wholly on screen and, inside a block a
- * reveal still holds hidden, when that reveal plays, so the two start
- * together. Passing it unseen, by a scroll or by a jump from any distance,
- * leaves it as it is for good. Calm mode turning on writes
- * the exact value at once (REQ-A11Y-03, REQ-A11Y-04).
+ * A number in view or above it when this starts, a calm visitor and a browser
+ * with no IntersectionObserver keep it as it is. Within a screen below the
+ * view, unseen, it waits at 0, so a scroll meets it there; a jump from further
+ * down may show the exact figure for a moment before the count begins. It
+ * counts once it is wholly on screen and, inside a block a reveal still holds
+ * hidden, when that reveal plays, so the two start together. Passing it unseen,
+ * by a scroll or by a jump from any distance, leaves it as it is for good. Calm
+ * mode turning on writes the exact value at once (REQ-A11Y-03, REQ-A11Y-04).
  */
 export function startCountUp(
   digits: HTMLElement,

@@ -15,9 +15,10 @@ export const metadata: Metadata = pageMetadata({
   ...seo["/privacy"],
 });
 
-// The bar is 68 px tall below 1024 px and 100 px from it: a part reached
-// from the contents lands below it.
-const LANDS_BELOW_BAR = "scroll-mt-24 lg:scroll-mt-32";
+// Room over a part reached from the contents, so its title never sits
+// against the screen's top edge. The bar needs none: it scrolls away with
+// the page.
+const PART_ROOM = "scroll-mt-24 lg:scroll-mt-32";
 
 type PartProps = { id: PrivacyPartId; title: string; children: ReactNode };
 
@@ -32,7 +33,7 @@ function Part({ id, title, children }: PartProps) {
       id={id}
       aria-labelledby={headingId}
       data-rail-part={title}
-      className={cx("flex flex-col gap-4", LANDS_BELOW_BAR)}
+      className={cx("flex flex-col gap-4", PART_ROOM)}
     >
       <h2 id={headingId} className="text-heading">
         {title}
@@ -50,14 +51,13 @@ function Paragraphs({ texts }: { texts: readonly string[] }) {
   ));
 }
 
-// Static words only (REQ-PRIV-07): what the site counts, what it keeps in
-// the browser and what happens to a message. The words are in privacy.ts.
-// Three summary cards open the page, then the contents beside the parts: a
-// list held in place from 1024 px, chips above the parts below it, marking
-// the part being read (privacy-contents.tsx) [T7SEN, 19 Nov 2026]. Below the
-// first screen the cards, the turning-off panel and each stored key and
-// question rise into view once; the part titles rise word by word on their
-// own (REQ-MOT-05).
+// Static words only (REQ-PRIV-07): what the site counts, what it keeps in the
+// browser and what happens to a message. The words are in privacy.ts. Three
+// summary cards open the page, then the contents beside the parts: a list held
+// in place from 1024 px, chips above the parts below it, marking the part being
+// read (privacy-contents.tsx, D-201). Below the first screen the cards, the
+// turning-off panel and each stored key and question rise into view once; the
+// part titles rise word by word on their own (REQ-MOT-05).
 export default function PrivacyPage() {
   const {
     updated,
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
             <section
               id="turning-off"
               aria-labelledby="turning-off-heading"
-              className={LANDS_BELOW_BAR}
+              className={PART_ROOM}
             >
               <Panel
                 padding="md"

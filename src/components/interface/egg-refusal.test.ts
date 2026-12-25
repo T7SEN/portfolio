@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("egg refusals", () => {
-  it("REQ-NAV-05 A14 each reason has its words: no field on the page or not drawn yet, calm or the OS setting, a still frame of the device or of the visitor's own choice", () => {
+  it("REQ-NAV-05 each reason has its words: no field on the page or not drawn yet, calm or the OS setting, a still frame of the device or of the visitor's own choice", () => {
     const no = (reason: "no-field" | "still" | "calm") =>
       ({ played: false, reason }) as const;
     expect(refusalFor(no("no-field"), "/work", calmOff, "auto")).toBe(
@@ -47,8 +47,10 @@ describe("egg refusals", () => {
 
   it("REQ-NAV-05 an egg asked for outside the palette says why in the page's status when it cannot play, and nothing when it plays", () => {
     const heard: string[] = [];
+    const ids = new Set<number | undefined>();
     const stop = eggNotice.subscribe(() => {
       heard.push(eggNotice.getSnapshot()?.text ?? "");
+      ids.add(eggNotice.getSnapshot()?.id);
     });
     mocks.requestEgg.mockReturnValue({ played: true });
     expect(requestEggAloud("gg")).toEqual({ played: true });
@@ -63,6 +65,7 @@ describe("egg refusals", () => {
       paletteCopy.eggRefusals["still-chosen"],
       paletteCopy.eggRefusals["still-chosen"],
     ]);
+    expect(ids.size).toBe(2);
     stop();
   });
 });

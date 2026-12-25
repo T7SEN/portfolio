@@ -20,23 +20,22 @@ const SMALL_BUTTON =
   "inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:text-paper";
 
 /**
- * The analytics notice (REQ-PRIV-01): analytics are on from the first load,
- * and this card says so and offers the way out. A small pill [T7SEN, 19 Nov
- * 2026, "C · Small pill"]: a dot and "Analytics on", Privacy, Turn off and a
- * close; what is counted is said on the privacy page. Larger text or wider
- * spacing wraps it onto a second line instead of off the screen (WCAG
- * 1.4.4, 1.4.12), its corners as round as the one line's. A labelled region
- * fixed at the bottom end of the screen, so it shifts nothing; never a dialog: it
- * takes no focus and holds none, and the page under it stays in use. It
- * shows once the browser's state is read (never in the static HTML), while
- * analytics are on and the card has not been answered, so not under a do
- * not track signal and not where storage is blocked; never while the
- * loader's cover is up; and never over the hero's controls, the making-of
- * slide's, the form's Send or the control that holds focus (card-place.ts).
- * The close leaves analytics on; Turn off opts out and closes it, and a polite status says
- * so. After that the footer's control and the palette's action keep the
- * choice in reach (REQ-PRIV-06). It fades in and moves nowhere, in calm
- * mode as well.
+ * The analytics notice (REQ-PRIV-01): analytics are on from the first load, and
+ * this card says so and offers the way out. A small pill (D-201): a dot and
+ * "Analytics on", Privacy, Turn off and a close; what is counted is said on the
+ * privacy page. Larger text or wider spacing wraps it onto a second line
+ * instead of off the screen (WCAG 1.4.4, 1.4.12), its corners as round as the
+ * one line's. A labelled region fixed at the bottom end of the screen, so it
+ * shifts nothing; never a dialog: it takes no focus and holds none, and the
+ * page under it stays in use. It shows once the browser's state is read (never
+ * in the static HTML), while analytics are on and the card has not been
+ * answered, so not under a do not track signal and not where storage is
+ * blocked; never while the loader's cover is up; and never over the hero's
+ * controls, the making-of slide's, the form's Send or the control that holds
+ * focus (card-place.ts). The close leaves analytics on; Turn off opts out and
+ * closes it, and a polite status says so. After that the footer's control and
+ * the palette's action keep the choice in reach (REQ-PRIV-06). It fades in and
+ * moves nowhere, in calm mode as well.
  */
 export function ConsentCard() {
   const consent = useSyncExternalStore(

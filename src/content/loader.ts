@@ -6,10 +6,10 @@ export type LoaderStepNumber = 1 | 2 | 3 | 4;
 
 const STEP_COUNT = 4;
 
-// The home page's loader (phase P4.5). Mono label words, stored in sentence
-// case: the style sets the capitals. Each line is true on every tier: a step
-// is named only while it runs, "Field ready" only once a tier 1 or 2 field
-// has drawn, and tier 3 says it is a still (A14).
+// The home page's loader. Mono label words, stored in sentence case: the
+// style sets the capitals. Each line is true on every tier: a step is named
+// only while it runs, "Field ready" only once a tier 1 or 2 field has drawn,
+// and tier 3 says it is a still.
 export const loaderCopy = {
   /** The cover's accessible name: what it waits for. */
   name: "Loading the particle field",
@@ -64,7 +64,7 @@ export function loaderLabel({
 }: LoaderLabelInput): LoaderLabel {
   if (outcome === "field") {
     const detail = tierReadout(tier, particles);
-    // Only a tier 1 or 2 field that reported its count is ready (A14).
+    // Only a tier 1 or 2 field that reported its count is ready.
     if (detail !== null) {
       return {
         number: loaderStepNumber(STEP_COUNT),

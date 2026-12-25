@@ -36,7 +36,7 @@ export type ContactFormCopy = {
   /** The form's accessible name. */
   name: Text;
   role: {
-    /** The radio group's label, shown over the pills. */
+    /** The radio group's label, shown over the segments. */
     label: Text;
     options: readonly { id: ContactRoleId; label: Text }[];
   };
@@ -45,9 +45,9 @@ export type ContactFormCopy = {
     email: { label: Text; placeholder: Text };
     message: { label: Text; placeholder: Text };
   };
-  /** Under the fields: what the details are used for. */
+  /** The first half of the small line under the check and Send. */
   promise: Text;
-  /** Beside the security check's box. */
+  /** The second half of that line. */
   check: Text;
   /** The panel's heading on /contact; the home chapter's title says it there. */
   heading: Text;
@@ -57,7 +57,7 @@ export type ContactFormCopy = {
   sent: {
     title: Text;
     thanks: (name: Text, email: Text) => Text;
-    /** Shown only when a ripple ran on this device (A14). */
+    /** Shown only when a ripple ran on this device. */
     ripple: Text;
     again: Text;
   };
@@ -67,10 +67,8 @@ export type ContactFormCopy = {
 
 const writeInstead = `write to ${site.email}`;
 
-// The form's words (phase P6). The labels, the placeholders, the message's
-// required line and the sent state are the preview's; every failure line is a
-// draft for T7SEN's review. A failure never reads as a send: each says the
-// message was not sent, or that it may not have arrived (REQ-FORM-04).
+// The form's words. A failure never reads as a send: each says the message
+// was not sent, or that it may not have arrived (REQ-FORM-04).
 export const contactFormCopy = {
   name: "Contact form",
   role: {
@@ -97,8 +95,8 @@ export const contactFormCopy = {
   // email 254, message 4,000 characters); the test holds them to the list.
   errors: {
     role: {
-      // Not shown: a send with no choice goes as Something else [T7SEN,
-      // 18 Nov 2026]. The record keeps every field code.
+      // Not shown: a send with no choice goes as Something else. The record
+      // keeps every field code.
       required: "Choose one of the three options.",
       "too-long": "Choose one of the three options.",
       invalid: "Choose one of the three options.",
@@ -130,10 +128,12 @@ export const contactFormCopy = {
       next: `Shorten it and send again, or ${writeInstead}.`,
       address: true,
     },
+    // Shown only when the refusal names no field the visitor can see: a field
+    // at fault carries its own line instead.
     invalid: {
-      text: "The message was not sent. One or more fields need a change.",
-      next: "Check the marked fields and send again.",
-      address: false,
+      text: "The message was not sent. It was refused, though no field needs a change.",
+      next: `Send again, or ${writeInstead}.`,
+      address: true,
     },
     "check-failed": {
       text: "The message was not sent. The security check did not pass.",
@@ -191,7 +191,7 @@ export const contactFormCopy = {
       address: false,
     },
     "check-pending": {
-      text: "The message was not sent. Finish the security check above, then send.",
+      text: "The message was not sent. Finish the security check below, then send.",
       next: "Your text is still in the form.",
       address: false,
     },
@@ -203,9 +203,8 @@ export const contactFormCopy = {
   },
   sent: {
     title: "Message sent.",
-    thanks: (name, email) =>
-      `Thank you, ${name}. I will reply to ${email} by email.`,
-    ripple: "Behind this page, the field sent one ripple across itself.",
+    thanks: (name, email) => `Thank you, ${name}. I will reply to ${email}.`,
+    ripple: "The field behind this page just rippled once.",
     again: "Send another message",
   },
   noScript: `The form needs JavaScript for its security check. Without it, ${writeInstead}.`,

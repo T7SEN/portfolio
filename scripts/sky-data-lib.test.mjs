@@ -16,6 +16,8 @@ const HYG = [
   HEAD,
   row("", "Sol", 0, 0, -26.7, ""),
   row(1, "", 1.23456, 10.12345, 3.1, "Aaa"),
+  // The same star listed again, a little brighter: the first row stands.
+  row(1, "", 1.23457, 10.12346, 3, "Aaa"),
   row(2, "Bright", 2, -5, 0.5, "Aaa"),
   row(3, "", 3, 20, 5.8, "Bbb"),
   row(4, "", 4, 30, 6.2, "Bbb"),

@@ -34,11 +34,11 @@ import { ROUTES } from "./support/routes";
 import { ENGINE_TIMEOUT_MS, waitForField } from "./support/tiers";
 
 // The headers and the content security policy on the production build
-// (phase P6, REQ-SEC-02), at 1280 and 375 px, and the handler's own answers
-// on a server with no settings. Every page is static, so the policy is the
-// static one: inline scripts allowed, every other directive tight
-// (src/lib/security-headers.ts). The headed twin, on the real GPU's two
-// tiers, is e2e/headed/security.spec.ts.
+// (REQ-SEC-02), at 1280 and 375 px, and the handler's own answers on a server
+// with no settings. Every page is static, so the policy is the static one:
+// inline scripts allowed, every other directive tight
+// (src/lib/security-headers.ts). The headed twin, on the real GPU's two tiers,
+// is e2e/headed/security.spec.ts.
 
 // Each sweep below is a whole visit: Cloudflare's own widget, the sound's
 // recording, the recorder, and on the home page the loader and the live
@@ -53,7 +53,7 @@ function expectHeaders(headers: Record<string, string>, where: string) {
     expect(headers[key.toLowerCase()], `${where}: ${key}`).toBe(value);
   }
   // The host sends its own; a second one from the app could bind every
-  // subdomain [T7SEN, 17 Nov 2026].
+  // subdomain.
   expect(
     headers["strict-transport-security"],
     `${where}: Strict-Transport-Security`,
@@ -134,7 +134,7 @@ for (const route of ROUTES) {
     await tryMenu(page);
     await tryPalette(page);
     const sound = await trySound(page);
-    // The card first: on /contact it lies over Send until it is answered.
+    // The card first, so the sweep covers it before the form's sent state.
     await answerCard(page);
     const widget = hasForm ? await sendForm(page, mock) : "no form";
     await page.waitForTimeout(500);
@@ -248,7 +248,7 @@ test("REQ-FORM-06 REQ-FORM-04 the handler fails closed and names each refusal: w
   });
   const unknown = await post(JSON.stringify({ ...message, bcc: "x@y.zz" }));
   expectRefusal(unknown, "invalid", "a message with an unknown field");
-  expect(unknown.answer).toMatchObject({ fields: {} });
+  expect(unknown.answer).toEqual({ ok: false, code: "invalid", fields: {} });
   expectRefusal(await post("not json"), "invalid", "a body that is not JSON");
   const injected = await post(
     JSON.stringify({ ...message, name: "Robin\r\nBcc: x@y.zz" }),

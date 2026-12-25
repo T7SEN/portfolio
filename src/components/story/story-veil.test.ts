@@ -140,7 +140,7 @@ describe("the study frames stay open", () => {
   const frame = { top: 3000, bottom: 3440, left: 88, right: 700, radius: 16 };
   const details = { top: 3100, bottom: 3340, left: 756, right: 1192 };
 
-  it("REQ-A11Y-06 a frame holds no text, so it gets no plate of its own", () => {
+  it("REQ-A11Y-06 the plate behind a study's details stops short of the frame beside them", () => {
     const blocks = plates([details], 1280);
     expect(blocks).toHaveLength(1);
     for (const block of blocks) expect(block.left).toBeGreaterThan(frame.right);

@@ -7,8 +7,8 @@ type DashedBoxProps = {
   className?: string;
 };
 
-// A dashed hairline box that holds the place of something a later phase
-// brings (the form's spam check). Its words say what will be there.
+// A dashed hairline box that holds the place of a study's diagram, excerpt or
+// screenshot that is not supplied yet, with its marker (REQ-CNT-05).
 export function DashedBox({ children, className }: DashedBoxProps) {
   return (
     <div

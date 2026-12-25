@@ -82,7 +82,7 @@ function library() {
 }
 
 describe("engine events", () => {
-  it("REQ-ENG-10 S6 an engine event carries only tier, reason and browser family", () => {
+  it("REQ-ENG-10 an engine event carries only tier, reason and browser family", () => {
     const { store, capture, events } = setup();
     events.start();
 
@@ -102,7 +102,7 @@ describe("engine events", () => {
     ]);
   });
 
-  it("REQ-ENG-10 S6 captureEngineEvent drops anything else it is handed", () => {
+  it("REQ-ENG-10 captureEngineEvent drops anything else it is handed", () => {
     const capture = vi.fn();
     const snapshot = {
       tier: 2 as const,
@@ -126,7 +126,7 @@ describe("engine events", () => {
     });
   });
 
-  it("REQ-ENG-10 S6 the browser family comes from the user agent alone, as one of four words", () => {
+  it("REQ-ENG-10 the browser family comes from the user agent alone, as one of four words", () => {
     const store = createTierStore();
     const capture = vi.fn();
     // The default reader, on the test environment's own navigator.
@@ -222,9 +222,13 @@ describe("engine events", () => {
 
     store.apply({ type: "frameRate", fps: 60 });
     store.apply({ type: "rendererStarted", backend: "webgpu" });
-    store.reset();
-
     expect(capture).not.toHaveBeenCalled();
+
+    store.apply({ type: "tierChosen", tier: 1, reason: "probe-pass" });
+    expect(capture).toHaveBeenCalledTimes(1);
+    store.reset();
+    expect(store.getSnapshot().tier).toBeNull();
+    expect(capture).toHaveBeenCalledTimes(1);
   });
 
   it("REQ-ENG-10 the teardown stops the events", () => {
@@ -254,7 +258,7 @@ describe("engine events", () => {
   });
 
   describe("with the analytics module", () => {
-    it("REQ-ENG-10 S6 nothing is sent while analytics are off", async () => {
+    it("REQ-ENG-10 nothing is sent while analytics are off", async () => {
       const posthog = library();
       const analytics = createAnalytics({
         consent: consentOf("off"),
@@ -274,7 +278,7 @@ describe("engine events", () => {
       expect(posthog.init).not.toHaveBeenCalled();
     });
 
-    it("REQ-ENG-10 S6 an event queued before the client exists is not sent after an opt-out", async () => {
+    it("REQ-ENG-10 an event queued before the client exists is not sent after an opt-out", async () => {
       const posthog = library();
       const consent = consentOf("on");
       const analytics = createAnalytics({
@@ -298,7 +302,7 @@ describe("engine events", () => {
       expect(posthog.capture).not.toHaveBeenCalled();
     });
 
-    it("REQ-ENG-10 S6 an event queued before the client exists is sent once it does, when analytics stay on", async () => {
+    it("REQ-ENG-10 an event queued before the client exists is sent once it does, when analytics stay on", async () => {
       const posthog = library();
       const analytics = createAnalytics({
         consent: consentOf("on"),

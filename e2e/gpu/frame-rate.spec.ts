@@ -14,8 +14,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -104,10 +104,9 @@ for (const { title, query, count, forced } of CASES) {
       path: testInfo.outputPath("field.png"),
     });
 
-    // The count is the one asked for: the engine publishes no count of its
-    // own, so a tier's default is read from the engine's config.
-    const particles =
-      count ?? (tier === 1 ? PARTICLES.tier1 : PARTICLES.tier2Desktop);
+    // The ready event's own count, held below to the one asked for, or to
+    // the tier's default.
+    const particles = Number(await view.getAttribute("data-particles"));
     const line =
       `frame-rate tier ${tier} ${surface.backend} particles ${particles} ` +
       `frames ${summary.frames} median ${summary.medianMs.toFixed(2)} ms ` +
@@ -129,6 +128,9 @@ for (const { title, query, count, forced } of CASES) {
 
     expect(errors, "no page or console errors").toEqual([]);
     await expect(view).toHaveAttribute("data-status", "running");
+    expect(particles, "the engine runs the count in the title").toBe(
+      count ?? (tier === 1 ? PARTICLES.tier1 : PARTICLES.tier2Desktop),
+    );
     expect(surface.backend).toBe(tier === 1 ? "webgpu" : "webgl2");
     expect(surface.isSoftware, `a real GPU, not ${surface.gpu}`).toBe(false);
     expect(summary.readouts).toBeGreaterThan(5);

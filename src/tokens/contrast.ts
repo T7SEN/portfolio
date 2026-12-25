@@ -33,8 +33,8 @@ export type ContrastPair = {
   readonly use: string;
 };
 
-// Every pair the site uses. A pair missing
-// here is not checked, so a new pairing of tokens is added here first.
+// Every pair the site uses. A pair missing here is not checked, so a new
+// pairing of tokens is added here first.
 export const pairsInUse: readonly ContrastPair[] = [
   { foreground: "text", background: "void", needs: 4.5, use: "Body text" },
   {
@@ -161,7 +161,7 @@ export const pairsInUse: readonly ContrastPair[] = [
     foreground: "void",
     background: "paper",
     needs: 4.5,
-    use: "Dark logo and text on light surfaces; primary pill on hover",
+    use: "The primary pill's label in hover and focus",
   },
   {
     foreground: "paper",

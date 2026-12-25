@@ -506,7 +506,7 @@ describe("/about", () => {
     expect(spokenText(figure)).toBe(caption?.textContent);
   });
 
-  it("REQ-SND-03 the bars are thin and rounded, some violet and some muted, in the artboard's heights", () => {
+  it("REQ-SND-03 the bars are thin and rounded, some violet and the rest in two strengths of glow, in the artboard's heights", () => {
     const bars = [
       ...page().querySelectorAll('[data-part="waveform-bars"] > span'),
     ];
@@ -770,8 +770,9 @@ describe("CopyAddress", () => {
 });
 
 describe("Colour and direction", () => {
-  // Every text and background pairing these pages draw, with the ratio
-  // WCAG 2.2 asks of it.
+  // The main text and background pairings of these pages, with the ratio
+  // WCAG 2.2 asks of each. Every pair in use is in src/tokens/contrast.ts,
+  // held by the tokens' own tests.
   const PAIRS: ReadonlyArray<[ColorName, ColorName, number, string]> = [
     ["text", "void", 4.5, "titles, table cells, the address"],
     ["muted", "void", 4.5, "labels, intros, the table's second columns"],

@@ -113,6 +113,7 @@ describe("the contact sky over AlUla (D-146)", () => {
       createPlaced(sky.count),
     );
     const lst = siderealDegrees(JAN_15, SKY_PLACE.longitude);
+    const scale = skyScale(FRAME);
     for (let star = 0; star < sky.count; star += 1) {
       if (placed.up[star] !== 1) continue;
       // Rising (east, hour angle below 0) is left of the middle.
@@ -121,8 +122,30 @@ describe("the contact sky over AlUla (D-146)", () => {
       if (Math.abs(hour) > 20 && Math.abs(hour) < 160) {
         expect((placed.x[star] ?? 0) < FRAME.width / 2).toBe(hour < 0);
       }
-      expect(placed.y[star]).toBeLessThan(FRAME.horizon);
+      // Its height above the line is its altitude, at the frame's scale.
+      expect(placed.y[star]).toBeCloseTo(
+        FRAME.horizon - (placed.altitude[star] ?? 0) * scale,
+        2,
+      );
     }
+    // Sirius stands south east this evening; its azimuth from its altitude
+    // and its declination, by the spherical law of cosines.
+    const sine = (degrees: number) => Math.sin((degrees * Math.PI) / 180);
+    const cosine = (degrees: number) => Math.cos((degrees * Math.PI) / 180);
+    const altitude = placed.altitude[SIRIUS] ?? 0;
+    const azimuth =
+      (Math.acos(
+        (sine(sky.dec[SIRIUS] ?? 0) -
+          sine(altitude) * sine(SKY_PLACE.latitude)) /
+          (cosine(altitude) * cosine(SKY_PLACE.latitude)),
+      ) *
+        180) /
+      Math.PI;
+    expect(placed.up[SIRIUS]).toBe(1);
+    expect(placed.x[SIRIUS]).toBeCloseTo(
+      FRAME.width / 2 + (azimuth - SKY_VIEW.facing) * scale,
+      1,
+    );
   });
 
   it("REQ-SCR-08 D-146 the band's horizon sits at 0.6 of the height on any screen, the screen's top never past 80 degrees up", () => {

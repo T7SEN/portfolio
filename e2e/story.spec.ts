@@ -6,12 +6,16 @@ import {
   STRETCH_SCREENS,
 } from "../src/components/home/pass-slide";
 import { fullStudies, shortStudies, studyNumber } from "../src/content";
+import { contactFormCopy } from "../src/content/contact-form";
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
 import { isMarker } from "../src/content/markers";
 import { pages } from "../src/content/pages";
 import { site } from "../src/content/site";
+import { sky as skyCopy } from "../src/content/sky";
 import { story } from "../src/content/story";
 import { BLOOM_ROOMS } from "../src/engine/runtime/story";
+import * as catalogue from "../src/engine/sky/catalogue";
+import * as maths from "../src/engine/sky/sky";
 import { PASSES } from "../src/engine/story";
 import { expectNoAxeViolations } from "./support/axe";
 import {
@@ -82,6 +86,8 @@ test.beforeEach(async ({ context }) => {
 });
 
 const HERO = heroCopy(STATIC_TIER);
+const constellationNames: Readonly<Record<string, string>> =
+  skyCopy.constellations;
 
 // Longer than two frameRate intervals, so a running field always reports
 // inside it.
@@ -93,6 +99,12 @@ const ROOM_TOLERANCE_PX = 2;
 const LEAST_HELD = 0.25;
 // Time for the field to glide to a chapter before its screenshot.
 const GLIDE_MS = 1_500;
+// A January evening over AlUla, and where the contact chapter's title stands
+// on the screen as its sky is read.
+const SKY_TIME = new Date("2026-01-15T18:00:00Z");
+const SKY_PLACES = [300, -400] as const;
+// The traced one too, and where a phone has room for its name.
+const TRACE_PLACES = [300, 200, -400] as const;
 
 /** The progress at which a chapter is shown: the hero at the top. */
 function showAt(chapter: string): number {
@@ -113,7 +125,7 @@ test("REQ-SCR-01 the six chapters run in order, each but the field chapter as ta
   await page.goto("/");
 
   // Every section of the page is a chapter, in story order: the services
-  // left the top of the page for the contact chapter (P3.5).
+  // are in the contact chapter.
   const sections = await page
     .locator("main > section")
     .evaluateAll((elements) =>
@@ -607,7 +619,7 @@ test("REQ-A11Y-03 with reduced motion the field reports no frames, Lenis never s
   // The toggle shows the OS setting and says why it stays on. Checked last:
   // below 640 px the only Calm switch is the footer's, and a click there
   // before the story starts leaves the page at its end, where the story
-  // marks no title to reveal (the full run of 14 Nov 2026).
+  // marks no title to reveal.
   const toggle = calmToggle(page);
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(toggle).toHaveAccessibleDescription(/reduced motion/);
@@ -806,9 +818,8 @@ test("REQ-NAV-01 REQ-NAV-02 at 320 by 568, with the bar on one row, See the work
   testInfo.annotations.push({ type: "first-screen", description: line });
 
   expect(await page.evaluate(() => window.scrollY), line).toBe(0);
-  // Until P5 the bar wrapped to two rows here (D-063). From P5 Sound and the
-  // palette are 44 px squares and the bar keeps one row of 44 px inside
-  // py-3, 68 px in all (site-header.tsx).
+  // Sound and the palette are 44 px squares here, so the bar keeps one row of
+  // 44 px inside py-3, 68 px in all (site-header.tsx).
   const bar = await page.getByRole("banner").boundingBox();
   expect(bar?.height ?? 0, `${line}: the bar keeps one row`).toBeLessThan(80);
   await expect(seeTheWork, line).toBeInViewport({ ratio: 1 });
@@ -950,10 +961,9 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-A11Y-04 REQ-NAV-01 REQ-NAV-02 REQ-ENG-09 with L
   const field = page.locator(FIELD);
   const lines: string[] = [`field tier ${report.tier}, ${report.reason}`];
 
-  // The bar in Tab order, from the skip link to Menu, the last stop in the
-  // nav named Site controls (REQ-NAV-02), then
-  // on through the hero's links to its own Calm switch, which since P5 is
-  // the first one on the page.
+  // The bar in Tab order, from the skip link to Menu, the last stop in the nav
+  // named Site controls (REQ-NAV-02), then on through the hero's links to its
+  // own Calm switch, the first one on the page.
   const banner = page.getByRole("banner");
   const hero = page.locator('main section[data-chapter="hero"]');
   const toggle = hero.getByRole("switch", { name: "Calm mode", exact: true });
@@ -1217,7 +1227,7 @@ test("REQ-SCR-04 after / to /work and back, one story drives the field and nothi
   expect(
     await page.locator("main [data-story-title], main [data-chapter]").count(),
   ).toBe(0);
-  // A story leaves a style that holds something. From P6.5 React clears the
+  // A story leaves a style that holds something. React clears the
   // view transition name it gave the page's content during the move and
   // leaves its style attribute empty (REQ-MOT-01), which is no mark.
   expect(
@@ -1234,6 +1244,190 @@ test("REQ-SCR-04 after / to /work and back, one story drives the field and nothi
     firstParts,
   );
   expect(await runThroughChapters(page)).toEqual(later);
+});
+
+/** The constellation's name on the screen, and the page's words under it. */
+type SkyName = { name: string; over: string[] };
+
+/** The sky's name label once its fade has ended, or null while it is hidden. */
+async function skyName(page: Page): Promise<SkyName | null> {
+  // The names' ease and the label's fade.
+  await page.waitForTimeout(1_200);
+  return page.evaluate(() => {
+    const label = document.querySelector<HTMLElement>(
+      '[data-part="sky-label"]',
+    );
+    if (label === null) throw new Error("The contact chapter has no sky label");
+    if (Number(getComputedStyle(label).opacity) < 0.1) return null;
+    const box = label.getBoundingClientRect();
+    const over: string[] = [];
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    const range = document.createRange();
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      const parent = text.parentElement;
+      if (
+        parent === null ||
+        !text.textContent?.trim() ||
+        label.contains(parent) ||
+        parent.closest("[data-scene], .sr-only, script, style") !== null ||
+        !parent.checkVisibility({ opacityProperty: true })
+      ) {
+        continue;
+      }
+      range.selectNodeContents(text);
+      for (const line of range.getClientRects()) {
+        const across =
+          Math.min(box.right, line.right) - Math.max(box.left, line.left);
+        const down =
+          Math.min(box.bottom, line.bottom) - Math.max(box.top, line.top);
+        // A line's box reaches a few px past its letters.
+        if (across > 4 && down > 4) {
+          over.push(text.textContent.trim().slice(0, 40));
+          break;
+        }
+      }
+    }
+    return { name: label.firstElementChild?.textContent ?? "", over };
+  });
+}
+
+// The sky on tier 3, where the page alone draws the names, with the clock
+// held so the same constellations are up in every run.
+test("REQ-SCR-08 on the contact chapter a constellation the pointer settles on, or a finger taps, shows its name on its own stars, a message long enough shows the one it traces, and no name lies over the page's words", async ({
+  page,
+}, testInfo) => {
+  const isPhone = testInfo.project.name === "phone";
+  const at = SKY_TIME;
+  await page.clock.setFixedTime(at);
+  await asTier3(page);
+  await page.goto("/");
+  await waitForStory(page);
+  const heading = page.locator("#contact-heading");
+  const message = page
+    .locator("#contact")
+    .getByRole("textbox", { name: contactFormCopy.fields.message.label });
+  const sky = maths.prepareSky(
+    {
+      stars: catalogue.SKY_STARS,
+      segments: catalogue.SKY_SEGMENTS,
+      constellations: catalogue.SKY_CONSTELLATIONS,
+    },
+    at.getTime(),
+  );
+  const seen: string[] = [];
+  const covered: string[] = [];
+  const traced: string[] = [];
+  const note = (what: string, found: SkyName | null) => {
+    if (found === null) return;
+    seen.push(`${what}: ${found.name}`);
+    if (found.over.length > 0) {
+      covered.push(`${what}: ${found.name} over ${found.over.join(" / ")}`);
+    }
+  };
+
+  for (const words of [0, 40]) {
+    await message.fill(Array.from({ length: words }, () => "word").join(" "));
+    await message.blur();
+    for (const down of words > 0 ? TRACE_PLACES : SKY_PLACES) {
+      await heading.evaluate(
+        (element, down) =>
+          window.scrollTo({
+            top: element.getBoundingClientRect().top + window.scrollY - down,
+            behavior: "instant",
+          }),
+        down,
+      );
+      await expect(page.locator(FIELD)).toHaveAttribute(
+        "data-chapter",
+        "contact",
+        { timeout: FIELD_FOLLOW_MS },
+      );
+      if (words > 0) {
+        const found = await skyName(page);
+        note(`${words} words, the title ${down} px down`, found);
+        if (found !== null) traced.push(found.name);
+        continue;
+      }
+      const size = await page.evaluate(() => ({
+        width: document.documentElement.clientWidth,
+        height: window.innerHeight,
+      }));
+      const placed = maths.placeSky(
+        sky,
+        at.getTime(),
+        maths.skyFrame(size.width, size.height),
+        { turn: 0, tilt: 0 },
+        maths.createPlaced(sky.count),
+      );
+      for (const { index, x, y } of maths.constellationsInView(sky, placed)) {
+        const isSky = await page.evaluate(
+          ([x, y]) =>
+            document
+              .elementFromPoint(x, y)
+              ?.closest(
+                "a, button, input, textarea, select, label, [data-stage]",
+              ) === null,
+          [x, y] as const,
+        );
+        if (!isSky) continue;
+        if (isPhone) await page.touchscreen.tap(x, y);
+        else await page.mouse.move(x, y);
+        const found = await skyName(page);
+        const name =
+          constellationNames[catalogue.SKY_CONSTELLATIONS[index] ?? ""];
+        note(`${name}, the title ${down} px down`, found);
+        if (found !== null) expect(found.name).toBe(name);
+      }
+      if (!isPhone) await page.mouse.move(1, 1);
+    }
+  }
+  const log = seen.join("\n");
+  await testInfo.attach("sky names", { body: log, contentType: "text/plain" });
+  expect(covered, log).toEqual([]);
+  expect(
+    seen.length - traced.length,
+    "names the pointer finds",
+  ).toBeGreaterThan(0);
+  expect(traced.length, `traced: ${log}`).toBeGreaterThan(0);
+});
+
+test("REQ-NAV-06 Back to the home page from a study or the privacy page goes to the place it was left at, with the chapter in the address", async ({
+  page,
+}) => {
+  await asTier3(page);
+  await page.goto("/");
+  await waitForStory(page);
+  const place = () => page.evaluate(() => Math.round(window.scrollY));
+  for (const [link, chapter] of [
+    [page.locator('main a[href="/work/coup-online"]').first(), "work"],
+    [page.locator('footer a[href="/privacy"]'), "contact"],
+  ] as const) {
+    await link.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    // The chapter in the address is what a browser may go to instead.
+    const address = new RegExp(`/#${chapter}$`);
+    await expect(page).toHaveURL(address);
+    const left = (await scrollAtRest(page)).at(-1) ?? 0;
+    await link.click();
+    await expect(page).not.toHaveURL(address);
+    await expect(page.locator("main [data-chapter]")).toHaveCount(0);
+    // A visitor reads before going back, and the browser settles on where
+    // that takes them meanwhile.
+    await page.waitForTimeout(1_500);
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(page.locator("main [data-chapter]").first()).toBeAttached();
+    await expect
+      .poll(place, { message: `back at ${left} px, where it was left` })
+      .toBe(Math.round(left));
+    await page.waitForTimeout(QUIET_MS);
+    expect(await place(), "and it stays there").toBe(Math.round(left));
+  }
 });
 
 test("REQ-A11Y-01 / has zero axe violations with the story running, at the top and after every chapter has been visited", async ({

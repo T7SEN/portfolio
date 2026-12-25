@@ -35,16 +35,15 @@ function takeFocus(target: HTMLElement) {
 }
 
 /**
- * A click on a link to a part of this page: the page scrolls there rather
- * than jumping [T7SEN, 16 Nov 2026] (D-176), the way the palette's move to a
- * chapter does (scroll-to-section.ts): through Lenis on a desktop, the
- * browser's own smooth scroll on touch, and a jump only under calm mode or
- * reduced motion (REQ-A11Y-03, REQ-A11Y-04). Focus goes to the part first,
- * as the jump would take it, so the next Tab goes on from there; it scrolls
- * nothing, so the glide is never cut short. A click with a modifier, or one
- * the page already took, is the browser's, and so is a link whose part is
- * not on this page. Before the page's script runs the link jumps, as any
- * link to a part of the page does.
+ * A click on a link to a part of this page: the page scrolls there rather than
+ * jumping (D-176), the way the palette's move to a chapter does
+ * (scroll-to-section.ts): through Lenis on a desktop, the browser's own smooth
+ * scroll on touch, and a jump only under calm mode or reduced motion
+ * (REQ-A11Y-03, REQ-A11Y-04). Focus goes to the part first, as the jump would
+ * take it, so the next Tab goes on from there; it scrolls nothing, so the glide
+ * is never cut short. A click with a modifier, or one the page already took, is
+ * the browser's, and so is a link whose part is not on this page. Before the
+ * page's script runs the link jumps, as any link to a part of the page does.
  */
 export function glideToPart(event: ReactMouseEvent<HTMLAnchorElement>) {
   if (
@@ -70,7 +69,7 @@ export function glideToPart(event: ReactMouseEvent<HTMLAnchorElement>) {
 /**
  * A link to a part of this page that scrolls there (glideToPart): every
  * skip link on the site, Skip to content, the hero's Skip intro and the
- * making-of's Skip to About [T7SEN, 16 Nov 2026].
+ * making-of's Skip to About (D-176).
  */
 export function SectionLink({ href, children, ...rest }: SectionLinkProps) {
   return (

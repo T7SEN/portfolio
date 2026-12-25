@@ -16,11 +16,11 @@ type HeroHeadlineProps = {
 
 /**
  * The second line in calm mode and under reduced motion, where no cover
- * hides the swap [T7SEN, 14 Nov 2026, "Hold the line"]. pending: the static
- * HTML and hydration, where only CSS can hold it. held: hidden, its room
- * kept, until the tier is known. shown: from then on, whatever calm does.
+ * hides the swap. pending: the static HTML and hydration, where only CSS can
+ * hold it. held: hidden, its room kept, until the tier is known. shown: from
+ * then on, whatever calm does.
  */
-export type SecondLine = "pending" | "held" | "shown";
+type SecondLine = "pending" | "held" | "shown";
 
 /**
  * Before hydration the inline first paint script has marked the html
@@ -44,7 +44,7 @@ const onServer = () => false;
 // 2 field is on screen: the tier is chosen and it has drawn. A chosen tier
 // that never draws would otherwise leave the claim over an empty page. The
 // tier 3 line returns while a tier changes and if it drops to 3 (D-027,
-// REQ-CNT-10, A14).
+// REQ-CNT-10).
 //
 // Two lines on every tier, the second muted; only the second changes. The
 // other headline is drawn by a hidden ::before in the h1's grid cell, broken
@@ -57,7 +57,7 @@ const onServer = () => false;
 // reduced motion no cover shows, so the second line waits, hidden with its
 // room kept, until the tier store is ready, then shows once with that
 // tier's words. While it waits it is out of the h1's name, which reads
-// "Real-time worlds," and claims nothing (A14). It waits at most
+// "Real-time worlds," and claims nothing. It waits at most
 // LIFT_LIMIT_MS from mount; then the tier 3 words show, which are true
 // anyway. Calm turned off meanwhile does not end the wait, so the words
 // still do not shift, and nothing hides a line once it has shown.

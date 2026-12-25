@@ -1,8 +1,8 @@
-// How far each wave of matter has flown, from the steps the cover reports.
-// A finished step launches its wave; the GPU test, the one step with a known
-// length, streams its wave in as its share grows; nothing else moves (pillar
-// 6, rule A14). The level, 0 to 4, is the sum of the flights: it feeds the
-// disk and sets the well's depth.
+// How far each wave of matter has flown, from the steps the cover reports. A
+// finished step launches its wave; the GPU test, the one step with a known
+// length, streams its wave in as its share grows; nothing else moves, so the
+// scene never shows progress it does not know. The level, 0 to 4, is the sum of
+// the flights: it feeds the disk and sets the well's depth.
 
 import type { SceneProgress } from "./types";
 import { clamp01, easeOut } from "./math";

@@ -11,7 +11,7 @@ import { gunzipSync } from "node:zlib";
 import * as prettier from "prettier";
 import { buildCatalogue, catalogueSource } from "./sky-data-lib.mjs";
 
-export const CATALOGUE_PATH = fileURLToPath(
+const CATALOGUE_PATH = fileURLToPath(
   new URL("../src/engine/sky/catalogue.ts", import.meta.url),
 );
 

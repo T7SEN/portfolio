@@ -21,8 +21,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -39,15 +39,14 @@ test.beforeEach(async ({ context }) => {
 // replaces the shipped files. Build again afterwards, so the production
 // build is made with the new files in place.
 //
-// Each format chosen by size on 12 Nov 2026 (P3.5), measured against the
-// lossless frame. The field stills are WebP: lossless at 87,582 and 82,448
-// bytes, where JPEG at quality 80 was 97,932 and 94,903 bytes with losses
-// (PSNR 35.0 and 34.8 dB). The study stills are WebP at 0.8, 89,908 to
-// 96,176 bytes (PSNR 34.7 to 35.9 dB), where JPEG needed quality 40 to 48
-// to fit 100 KB (PSNR 29.7 to 30.5 dB). The wordmark's stills are JPEG (see
-// WORDMARK_TARGET_BYTES). Playwright writes no WebP, so the browser encodes
-// every still from the lossless frame; Chromium encodes WebP without loss
-// at quality 1.
+// Each format chosen by size, measured against the lossless frame. The field
+// stills are WebP: lossless at 87,582 and 82,448 bytes, where JPEG at quality
+// 80 was 97,932 and 94,903 bytes with losses (PSNR 35.0 and 34.8 dB). The study
+// stills are WebP at 0.8, 89,908 to 96,176 bytes (PSNR 34.7 to 35.9 dB), where
+// JPEG needed quality 40 to 48 to fit 100 KB (PSNR 29.7 to 30.5 dB). The
+// wordmark's stills are JPEG (see WORDMARK_TARGET_BYTES). Playwright writes no
+// WebP, so the browser encodes every still from the lossless frame; Chromium
+// encodes WebP without loss at quality 1.
 
 const VIEW = '[data-testid="engine-view"]';
 const HOST = `${VIEW} [data-part="host"]`;
@@ -68,9 +67,8 @@ const STILLS = [
 ] as const;
 const FIELD_TARGET_BYTES = 250 * 1024;
 // The halftone field between formations is the flow lines and a sprinkle of
-// dots, far sparser than the field of P3, which lit over 0.05 of each
-// quarter. A capture on 12 Nov 2026 lit 0.0177 to 0.0239 of each quarter at
-// 1920 by 1080 and 1080 by 1920; the line is half the lowest.
+// dots, so little of each quarter is lit. A capture lit 0.0177 to 0.0239 of
+// each quarter at 1920 by 1080 and 1080 by 1920; the line is half the lowest.
 const QUARTER_LIT = 0.008;
 
 // The frame a full study's row draws on the home page at 1280 px, about 649
@@ -250,23 +248,24 @@ for (const { file, width, height } of STILLS) {
   });
 }
 
-// The field chapter's tier 3 picture: its calm frame, the T7SEN wordmark
-// whole with the lines round it, at the sizes of the field stills, so it
-// fills the screen the chapter holds. A narrow frame forms the wordmark
-// across the whole width (runtime/story.ts, bloomStage), so the tall one is
-// its own capture. JPEG, chosen by size on 12 Nov 2026: the wordmark's dense
-// dots made WebP the larger at the same loss, 143,028 against 105,190 bytes
-// at quality 0.8 (PSNR 36.91 against 37.11 dB) wide, and 93,036 against
-// 74,116 bytes (37.98 against 38.12 dB) tall; lossless WebP was 506,728
-// and 394,508 bytes. The first quality under the target is kept.
+// The field chapter's tier 3 picture: its calm frame, the T7SEN wordmark whole
+// with the lines round it, at the sizes of the field stills, so it fills the
+// screen the chapter holds. A narrow frame forms the wordmark across the whole
+// width (runtime/story.ts, bloomStage), so the tall one is its own capture.
+// JPEG, chosen by size: the wordmark's dense dots made WebP the larger at the
+// same loss, 143,028 against 105,190 bytes at quality 0.8 (PSNR 36.91 against
+// 37.11 dB) wide, and 93,036 against 74,116 bytes (37.98 against 38.12 dB)
+// tall; lossless WebP was 506,728 and 394,508 bytes. The first quality under
+// the target is kept.
 const WORDMARK_TARGET_BYTES = 128 * 1024;
 const WORDMARK_STILLS = [
   { file: FIELD_STILLS.wide, width: 1920, height: 1080 },
   { file: FIELD_STILLS.tall, width: 1080, height: 1920 },
 ] as const;
 // Most of the light is the wordmark; the lines that keep running round it
-// add the rest (e2e/gpu/story.spec.ts measures the same share).
-const WORDMARK_SHARE = 0.5;
+// add the rest. The captures held 96.1% of it on the wide still and 92.2% on
+// the tall one, so the limits sit a little under each.
+const WORDMARK_SHARE = { wide: 0.92, tall: 0.88 } as const;
 const atlas = packAtlas();
 
 for (const { file, width, height } of WORDMARK_STILLS) {
@@ -339,7 +338,7 @@ for (const { file, width, height } of WORDMARK_STILLS) {
     );
     expect(inBox.litShare, "the wordmark is drawn").toBeGreaterThan(0.05);
     expect(share, "most of the light is the wordmark").toBeGreaterThan(
-      WORDMARK_SHARE,
+      width > height ? WORDMARK_SHARE.wide : WORDMARK_SHARE.tall,
     );
     expect(webp.bytes.length).toBeLessThanOrEqual(WORDMARK_TARGET_BYTES);
     expect(errors).toEqual([]);
@@ -444,19 +443,18 @@ test.describe("the study stills", () => {
 const PASS_FRAME = { width: 1280, height: 800 } as const;
 const PASS_SCALE = 2;
 const PASS_FACE = { width: 320, height: 400 } as const;
-// WebP at the first quality from 0.9 down that fits the target, kept on 12
-// Nov 2026 when the stills became the mark in each pass: at 0.9 points was
-// 11,350 bytes, velocity 6,558, density 18,994, glow 5,438 and the final
+// WebP at the first quality from 0.9 down that fits the target: at 0.9 points
+// was 11,350 bytes, velocity 6,558, density 18,994, glow 5,438 and the final
 // frame 49,956 (PSNR 40.1 to 49.8 dB). JPEG at the same quality was larger
 // for every pass (14,094 to 86,437 bytes), and so was Chromium's lossless
 // WebP (58,064 to 134,556 bytes).
 const PASS_QUALITIES = [0.9, 0.85, 0.8, 0.72];
 const PASS_TARGET_BYTES = 80 * 1024;
 // Every pass lights part of its still, and every pass but the final frame
-// differs from the face without the card (the final pass is the frame
-// itself). Measured in this capture on 12 Nov 2026: each pass lit 0.182 to
-// 0.319 of the face and changed 0.349 to 0.389 of it, the final pass no
-// pixel by more than 1 of 255. The lines are about half the lowest.
+// differs from the face without the card (the final pass is the frame itself).
+// Measured in this capture: each pass lit 0.182 to 0.319 of the face and
+// changed 0.349 to 0.389 of it, the final pass no pixel by more than 1 of 255.
+// The lines are about half the lowest.
 const PASS_LIT = 0.09;
 const PASS_CHANGED = 0.18;
 

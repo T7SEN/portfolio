@@ -7,7 +7,7 @@ import { tierStore, type TierStore } from "./tier-store";
 
 /**
  * What became of a ripple asked for (REQ-FORM-05), so whoever asked says
- * only what happened (A14): played, or why not. no-field: this route has no
+ * only what happened: played, or why not. no-field: this route has no
  * field behind it. still: the field is tier 3's picture. not-drawn: a live
  * tier is not on screen now (none chosen or drawn yet, the loader's cover
  * up, or the tab hidden, where the engine holds the field paused). calm:

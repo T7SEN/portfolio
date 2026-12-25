@@ -27,8 +27,7 @@ export const CARRY_FADE_MS = 300;
 /**
  * When the study page's real title and picture start to fade in under a
  * re-form, from the moment it was sent, and over how long: the particles
- * have landed by 0.7 of CARRY_REFORM_MS and fade from 1,000 ms, as the
- * mockup of 21 Nov 2026 times it.
+ * have landed by 0.7 of CARRY_REFORM_MS and fade from 1,000 ms.
  */
 export const CARRY_REVEAL_FROM_MS = 950;
 export const CARRY_REVEAL_MS = 300;
@@ -48,14 +47,14 @@ export const CARRY_VEIL = 0.72;
  * The veil reaches CARRY_VEIL in step with the new page's fade in (the view
  * transition's 0.21 s after 0.15 s, globals.css), so the burst leaves the
  * dot under the page's own veil and each word is over the full veil once it
- * shows (T7SEN's answer 61).
+ * shows (D-226).
  */
 export const CARRY_VEIL_DELAY_MS = 150;
 export const CARRY_VEIL_IN_MS = 210;
 
 /**
  * What became of a carry asked for, so the caller acts only on what
- * happened (A14). still: the field is tier 3's picture. calm: calm mode or
+ * happened. still: the field is tier 3's picture. calm: calm mode or
  * reduced motion holds it still. not-drawn: no live tier is on screen (none
  * chosen or drawn yet, the loader's cover up, or the tab hidden).
  */
@@ -125,7 +124,7 @@ export function createCarryRequest({
  * reform: a study opened from home on a live tier re-forms into its title
  * and picture. scatter: any other page on a live tier. fade: tier 3's still,
  * or calm, fades out. null: the move does not leave home, or nothing is
- * drawn there yet, so the wrapper hides at once as before P6.5.
+ * drawn there yet, so the wrapper hides at once.
  */
 export type LeavePlan = "reform" | "scatter" | "fade";
 

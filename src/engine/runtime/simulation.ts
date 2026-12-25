@@ -30,6 +30,7 @@ import type { ShapeId } from "../story";
 import { ATLAS_WIDTH, POINTS_PER_SHAPE, ROWS_PER_SHAPE } from "./atlas";
 import { createCarryNodes } from "./carry-nodes";
 import {
+  CHUNK_HASH,
   CHUNK_SCATTER,
   CHUNK_SOFT,
   EGG_DRAG,
@@ -59,6 +60,7 @@ import {
   type EggFrame,
   type Levels,
 } from "./eggs";
+import { FIELD_MARGIN } from "./halftone-rules";
 import {
   FLOW_DEPTH,
   FLOW_FROM,
@@ -94,15 +96,18 @@ import {
   RIPPLE_SECONDS,
   RIPPLE_WIDTH,
 } from "./ripple";
-import { SKY_PICKS, SKY_TEXTURE_WIDTH, type SkyField } from "./sky-field";
+import {
+  SKY_HOVER_LIGHT,
+  SKY_PICKS,
+  SKY_TEXTURE_WIDTH,
+  type SkyField,
+} from "./sky-field";
 
 // The ambient field: every particle has a home inside the camera's view and
 // wanders around it on a slow noise flow. Most particles (story.ts,
 // FLOW_SHARE) leave their noise homes for the flow lines once the bloom's
 // release is complete; the rest stay as the sparse backdrop.
 const FIELD_DEPTH = 1.5;
-// Homes reach a little past the frame, so the flow never bares an edge.
-export const FIELD_MARGIN = 1.1;
 const HOME_PULL = 0.35;
 const NOISE_FREQUENCY = 0.9;
 const NOISE_SPEED = 0.12;
@@ -242,10 +247,7 @@ export function releasedFor(
  * thousand points serve every particle; the compute node and the material
  * read the same texel.
  */
-export function shapeTexel(
-  atlas: DataTexture,
-  shape: Node<"float"> | Node<"int">,
-) {
+function shapeTexel(atlas: DataTexture, shape: Node<"float"> | Node<"int">) {
   const point = int(instanceIndex).mod(int(POINTS_PER_SHAPE));
   const column = point.mod(int(ATLAS_WIDTH));
   const row = point.div(int(ATLAS_WIDTH));
@@ -450,10 +452,10 @@ export function createSimulation(
     );
 
   /**
-   * A star particle's star: seeded picks from the pick table, the first in
-   * view kept (story.ts, SKY_STAR_TRIES). x and y its place at the focus
-   * plane, z its light (0 when none was in view), w its boost. It runs only
-   * while the sky shows and only for a star particle, so the loop costs
+   * A star particle's star: seeded picks from the pick table, the first in view
+   * kept on every step (story.ts, SKY_STAR_TRIES). x and y its place at the
+   * focus plane, z its light (0 when none was in view), w its boost. It runs
+   * only while the sky shows and only for a star particle, so the loop costs
    * nothing elsewhere.
    */
   const starFor = (traits: ReturnType<typeof traitsFor>) =>
@@ -478,8 +480,9 @@ export function createSimulation(
 
   /**
    * A line particle's place on a constellation line in view (SKY_LINE_TRIES
-   * picks), and its light: the line's light where along is inside the share
-   * of the line that shows. w is 1 when a line was in view.
+   * picks), and its light: the traced light where along is inside the part
+   * the letters have drawn, the pointer's inside the part it shows, the
+   * brighter where both are. w is 1 when a line was in view.
    */
   const lineFor = (traits: ReturnType<typeof traitsFor>) =>
     Fn(() => {
@@ -501,7 +504,11 @@ export function createSimulation(
       const ends = texelAt(sky.segments, int(chosenLine.max(0)).mul(2));
       const along = traits.along.mul(1 - 2 * SKY_LINE_GAP).add(SKY_LINE_GAP);
       const place = mix(ends.xy, ends.zw, along);
-      const light = info.y.mul(step(traits.along, info.z));
+      const hovered = traits.along
+        .lessThan(info.z)
+        .select(float(SKY_HOVER_LIGHT), 0);
+      const tracing = traits.along.lessThan(info.w).select(info.y, 0);
+      const light = hovered.max(tracing);
       return vec4(place, light, step(0, chosenLine));
     })();
 
@@ -552,7 +559,9 @@ export function createSimulation(
     const size = eggChunk.max(0.01);
     const cell = floor(texel.xy.div(size));
     const pieceTrait = fract(
-      sin(cell.x.mul(127.1).add(cell.y.mul(311.7))).mul(43758.5453),
+      sin(cell.x.mul(CHUNK_HASH.column).add(cell.y.mul(CHUNK_HASH.row))).mul(
+        CHUNK_HASH.scale,
+      ),
     );
     const inPieces = step(1e-6, eggChunk);
     const trait = mix(own, mix(pieceTrait, own, CHUNK_SCATTER), inPieces);
@@ -881,7 +890,7 @@ export function createSimulation(
     // particles near it and leaves the rest of the field alone.
     const reach = away.dot(away).add(POINTER_SOFTENING);
     // The sky does not run from the pointer, which turns the head and draws
-    // a constellation's lines there instead [T7SEN, 14 Nov 2026] (D-146).
+    // a constellation's lines there instead (D-146).
     const push = away.mul(
       pointerStrength.mul(skyWeight.oneMinus()).div(reach.mul(reach)),
     );
@@ -957,7 +966,6 @@ export function createSimulation(
     eggRain,
     rippleSeconds,
     carry,
-    atlas,
     update,
 
     /**

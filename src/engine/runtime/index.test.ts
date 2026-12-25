@@ -18,6 +18,7 @@ import {
   eggLight,
   eggPlacement,
   heldShare,
+  litShare,
 } from "./eggs";
 import {
   CARRY_KIND,
@@ -172,6 +173,8 @@ const fakes = vi.hoisted(() => {
     computeThrows: false,
     throwingPart: "",
     loop: null as ((time: number) => void) | null,
+    /** How often the runtime asked its timer to leave the time passed out. */
+    timerResets: 0,
     lose: (message: string): void => {
       void message;
     },
@@ -268,7 +271,9 @@ const fakes = vi.hoisted(() => {
       state.log.push("timer connect");
     }
     update() {}
-    reset() {}
+    reset() {
+      state.timerResets += 1;
+    }
     getDelta() {
       return state.delta;
     }
@@ -506,7 +511,6 @@ vi.mock("./sky-field", () => ({
 }));
 
 vi.mock("./simulation", () => ({
-  FIELD_MARGIN: 1.1,
   FORM_PULL: 9,
   FORM_DRAG: 5.5,
   createSimulation: (count: number, view: unknown, atlas: unknown) => {
@@ -760,6 +764,7 @@ afterEach(() => {
   state.computeThrows = false;
   state.throwingPart = "";
   state.loop = null;
+  state.timerResets = 0;
 });
 
 describe("the backend that is live", () => {
@@ -904,11 +909,14 @@ describe("the story", () => {
     expect(story.noiseLevel.value).toBeLessThan(1);
   });
 
-  test("REQ-SCR-07 every chapter's targets reach the simulation through applyTargets, with the atlas's own rows", async () => {
+  test("REQ-SCR-07 a chapter's targets reach the simulation through applyTargets, with the atlas's own rows", async () => {
     const { options } = mount();
     const runtime = await createRuntime(options);
 
     runtime.setStory("bloom", 0.6);
+    // The logo's band is the atlas's first, the wordmark's the second.
+    expect(story.shapeFrom.value).toBe(0);
+    expect(story.shapeTo.value).toBe(1);
     runtime.setStory("about", 0.5);
 
     expect(state.applied).toHaveLength(2);
@@ -1025,7 +1033,7 @@ describe("the story", () => {
     },
   );
 
-  test("REQ-A11Y-06 the halftone's formed light brings a formation's fill to the glow token's tone, not the soft look's", async () => {
+  test("REQ-A11Y-06 a formation's light comes from the look's own rule, the halftone's and the soft look's two values", async () => {
     const lights: number[] = [];
     for (const look of ["soft", "halftone"] satisfies FieldLook[]) {
       const { options } = mount("webgpu", 1000, 500, look);
@@ -1197,6 +1205,8 @@ describe("the calm story", () => {
     runtime.run();
     // The very edge of the chapter: the formation lets go.
     expect(story.shapeWeight.value).toBeLessThan(0.5);
+    // The one reseat is the still's own; the frames that follow glide.
+    for (let frame = 0; frame < 5; frame += 1) state.loop?.(16 * frame);
     expect(state.computes.filter((value) => value === 1)).toHaveLength(1);
   });
 
@@ -1704,9 +1714,10 @@ describe("the making-of's middle card", () => {
     expect(state.stream[0]).toBe(0);
     expect(state.stream[2]).toBeCloseTo(PASS_STREAM_SECONDS, 6);
 
-    // The next card in the middle, most of a screen away: the mark forms
-    // there at once, drawn ahead while its particles catch up, and is drawn
-    // back at the card it left as the stream begins: 1.3 to the right.
+    // The next card in the middle, about a third of the screen away: the
+    // mark forms there at once, drawn ahead while its particles catch up,
+    // and is drawn back at the card it left as the stream begins: 1.3 to the
+    // right.
     runtime.setStage({ "making-of": { ...card, x: -0.4 } });
     state.loop?.(4832);
     expect(story.shapeCentre.value.x).toBeCloseTo(-0.8, 6);
@@ -1737,7 +1748,7 @@ describe("the making-of's middle card", () => {
 
     runtime.setStage({ "making-of": { ...card, x: -0.4 } });
     state.loop?.(4800);
-    // Half way through, on average: the next card comes, 1.3 further.
+    // Half way through, on average: the next card comes, 1.2 further.
     const half = PASS_STREAM_SECONDS / 2;
     for (let at = 16; at <= half * 1000; at += 16) state.loop?.(4800 + at);
     const before = state.stream[0];
@@ -1906,7 +1917,7 @@ describe("the hero dot and the work frame in the halftone", () => {
     runtime.setStory("hero", 0);
     await runtime.drawStill();
 
-    // Halves of 250 and 125 CSS px: a round halo takes 125.
+    // Halves of 125 and 125 CSS px: a round halo takes 125.
     expect(state.halftones[0]?.hero).toEqual({
       x: 750,
       y: 375,
@@ -2154,7 +2165,7 @@ describe("the stage follow", () => {
     expect(last?.view).not.toBe(view);
   });
 
-  test("REQ-SCR-08 D-146 rule A11: a sky catalogue that fails to load gives an empty sky, never a lost field", async () => {
+  test("REQ-SCR-08 D-146 a sky catalogue that fails to load gives an empty sky, never a lost field", async () => {
     await expect(
       loadSkyCatalogue(() => Promise.reject(new Error("chunk failed"))),
     ).resolves.toEqual({ stars: [], segments: [], constellations: [] });
@@ -2691,6 +2702,10 @@ describe("the easter eggs", () => {
     runtime.setStory("about", 0.6);
     await settled();
     expect(state.eggs).toHaveLength(0);
+    // Nor once the field runs again.
+    runtime.run();
+    runFor(0.5, clock);
+    expect(state.eggs).toHaveLength(0);
   });
 
   test("REQ-NAV-05 the formation's share of the light leans in as it gathers and out again once it has let go", async () => {
@@ -2706,7 +2721,14 @@ describe("the easter eggs", () => {
     const held = heldShare(eggFrame("mark", state.eggs.length / 60));
     expect(held).toBeGreaterThan(0);
     expect(held).toBeLessThan(1);
-    expect(state.light.value).not.toBe(before);
+    const placed = eggPlacement(
+      { halfWidth: 1, halfHeight: 1, area: 2 },
+      { halfWidth: 2, halfHeight: 1 },
+    );
+    const own = eggLight(placed.area, "halftone");
+    const lit = litShare(eggFrame("mark", state.eggs.length / 60));
+    expect(state.light.value).toBeCloseTo(before + (own - before) * lit, 6);
+    expect(Math.abs(state.light.value - before)).toBeGreaterThan(0.001);
 
     runFor(EGG_SECONDS.mark, clock);
     expect(state.light.value).toBeCloseTo(before, 6);
@@ -2826,9 +2848,12 @@ describe("the ripple", () => {
     const { options } = mount();
     const runtime = await createRuntime(options);
     runtime.run();
-    state.loop?.(16);
+    const loop = state.loop;
+    loop?.(16);
     await runtime.dispose();
     expect(() => runtime.ripple()).not.toThrow();
+    // A frame the browser had already queued draws no ring.
+    loop?.(32);
     expect(story.rippleSeconds.value).toBe(0);
   });
 });
@@ -3207,8 +3232,11 @@ describe("the carry", () => {
     runtime.carry({ type: "scatter" });
     runFor(0.4, clock);
     const at = fakes.carry.clock.value;
+    const resets = state.timerResets;
     runtime.pause();
     runtime.run();
+    // three's Timer then gives the next frame its own length alone.
+    expect(state.timerResets).toBe(resets + 1);
     runFor(1 / 60, clock);
     expect(fakes.carry.kind.value).toBe(CARRY_KIND.scatter);
     expect(fakes.carry.clock.value).toBeCloseTo(at + state.delta, 6);
@@ -3329,5 +3357,8 @@ describe("the carry", () => {
     await runtime.dispose();
     expect(() => runtime.carry({ type: "scatter" })).not.toThrow();
     expect(fakes.carry.kind.value).toBe(CARRY_KIND.none);
+    // A re-form writes its targets at the call itself: none here.
+    expect(() => runtime.carry(reform(true))).not.toThrow();
+    expect(state.carryTargets).toEqual([]);
   });
 });

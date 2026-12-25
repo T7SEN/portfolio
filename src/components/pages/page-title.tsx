@@ -11,8 +11,8 @@ type PageTitleProps = {
   className?: string;
 };
 
-// The opening of /work, /about and /contact: a mono label, then the page's one
-// h1 in Unbounded at the weight both previews set it.
+// The opening of /work, /about, /contact, /privacy and /v1: a mono label, then
+// the page's one h1 in Unbounded at the weight both previews set it.
 export function PageTitle({ label, id, children, className }: PageTitleProps) {
   return (
     <div className={cx("flex flex-col gap-3.5", className)}>

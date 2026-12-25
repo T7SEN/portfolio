@@ -11,12 +11,10 @@ export type SoundWordsKey =
 /** One of the panel's two switches: its words and the muted line under them. */
 type SwitchWords = { label: Text; line: Text };
 
-// The site's sound (phase P5, REQ-SND-01 to 03), from 15 Nov 2026 in two
-// settings [T7SEN, 15 Nov 2026]. Each line says only what the sound does on
-// this device: the pill names the state and opens the panel, the hint says
-// nothing the pill does not, and the
-// waveform's caption changes in calm mode, where the bars rest whatever
-// plays (A14).
+// The site's sound (REQ-SND-01 to 03), in two settings. Each line says only
+// what the sound does on this device: the pill names the state and opens the
+// panel, and the waveform's caption changes in calm mode, where the bars rest
+// whatever plays.
 export const soundCopy = {
   toggle: {
     /** The words on the pill. */
@@ -49,18 +47,16 @@ export const soundCopy = {
     failed: "Could not start. Press to try again",
   },
   /**
-   * The one-time hint under the bar's pill (REQ-SND-02) [T7SEN, 15 Nov 2026]:
-   * "The field has sound. Turn it on here, or any time from Ctrl K." keys is
-   * the palette's keys as this keyboard names them (Ctrl K, or Command K on
-   * Apple devices), or null on a touch screen, where the palette is the
-   * search button.
+   * The one-time hint under the bar's pill (REQ-SND-02): "The field has sound.
+   * Turn it on here, or any time from Ctrl K." keys is the palette's keys as
+   * this keyboard names them (Ctrl K, or Command K on Apple devices), or null
+   * on a touch screen, where the palette is the search button.
    */
   hint: (keys: string | null): Text =>
     `The field has sound. Turn it on here, or any time from ${keys ?? "search"}.`,
   /**
    * In the hint's place, for a visitor who left the background on at an
-   * earlier visit, while the page waits for the first click or key [T7SEN,
-   * 15 Nov 2026].
+   * earlier visit, while the page waits for the first click or key.
    */
   note: "Sound starts on your first click or key.",
   waveform: {

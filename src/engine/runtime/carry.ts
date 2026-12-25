@@ -11,6 +11,7 @@ import { CARRY_GATHER_MS, CARRY_REFORM_MS, CARRY_SCATTER_MS } from "../story";
 import type { CarryLine, CarryMove, Point, Stage } from "../types";
 import {
   AMBIENT_TONE,
+  DENSE_WHITE_TO,
   FILL_TONE,
   ON_SCREEN,
   smoothstep,
@@ -62,31 +63,27 @@ export const CARRY_TRAITS = {
   jitterY: [5.93, 87.61, 13.27],
 } as const;
 
-// The scatter, timed as the mockup of 21 Nov 2026 has it: each particle
-// flies outward from where it is along the line from the centre through it,
-// at a start speed and an even acceleration, so it goes SCATTER_START of its
-// way at the start speed and the rest by speeding up.
-/**
- * How far a particle flies, as a share of the frame's longer side: from 21
- * Nov 2026 a wider burst than first built (1.15; T7SEN's answer 61).
- */
+// The scatter: each particle flies outward from where it is along the line from
+// the centre through it, at a start speed and an even acceleration, so it goes
+// SCATTER_START of its way at the start speed and the rest by speeding up.
+/** How far a particle flies, as a share of the frame's longer side. */
 export const SCATTER_FAR = 1.35;
 /**
  * Each particle flies its own multiple of that, from one to the other, more
  * of them far than near (scatterSpread), so the burst is a filled disc that
- * grows, not a ring: with a million particles the mockup's even 0.6 to 1.4
- * drew a ring with a hard inner edge (headed, 21 Nov 2026).
+ * grows: with a million particles an even spread of 0.6 to 1.4 draws a ring
+ * with a hard inner edge.
  */
 export const SCATTER_SPREAD_MIN = 0.2;
 export const SCATTER_SPREAD_MAX = 1.4;
 export const SCATTER_START = 0.12;
 /** The most a particle's line leans off the straight one, in radians. */
 export const SCATTER_TURN = 0.25;
-/** Moving particles brighten by this share over the first quarter (first built 0.3). */
+/** Moving particles brighten by this share over the first quarter. */
 export const SCATTER_LIFT = 0.9;
-export const SCATTER_LIFT_TO = 0.25;
-/** Then they fade, from this share of the length to its end (first built 0.3). */
-export const SCATTER_FADE_FROM = 0.5;
+const SCATTER_LIFT_TO = 0.25;
+/** Then they fade, from this share of the length to its end. */
+const SCATTER_FADE_FROM = 0.5;
 /**
  * The hero's dot, drawn by the halftone's screen pass, gives its light up to
  * the particles leaving it by this share of the length (120 ms of 900); the
@@ -97,7 +94,7 @@ export const SCATTER_FADE_FROM = 0.5;
 export const DOT_GONE = 0.13;
 export const FRAME_GONE = 0.3;
 
-// The re-form, as the mockup of 21 Nov 2026 times it: a short burst, then
+// The re-form: a short burst, then
 // each particle's flight into its point, starting after its own delay;
 // landed by REFORM_LAND, faded by the end.
 /** The burst, as a share of the length (240 ms of 1.3 s). */
@@ -123,13 +120,13 @@ export const REFORM_BURST_MAX_PX = 40;
 export const REFORM_BURST_SLOW = 0.06;
 /**
  * A particle with no point keeps drifting the way its burst sent it, slowing
- * over this share, and fades over REFORM_DRIFT_FADE after the burst.
+ * over this share, and fades over REFORM_DRIFT_FADE from its own start.
  */
 export const REFORM_DRIFT_SLOW = 0.2;
 export const REFORM_DRIFT_FADE = 0.46;
 /** The burst leans upward by this share of its speed. */
 export const REFORM_UP = 0.2;
-/** A landing particle takes its point's light over this share of its flight. */
+/** A landing particle takes its point's light over this share of the length. */
 export const REFORM_LIGHT_LAND = 0.3;
 /**
  * The most a flight bows to one side, as a share of the way left, over the
@@ -146,18 +143,17 @@ export const TITLE_SHARE = 0.3;
 export const PICTURE_SHARE = 0.5;
 /**
  * The tone the title's and the picture's cells reach (halftone-rules.ts):
- * the title's strokes past DENSE_WHITE_TO, so they turn the near white text
+ * the title's strokes at DENSE_WHITE_TO, so they turn the near white text
  * token, as the page's title is; the picture at a formation's fill.
  */
-export const TITLE_TONE = 1.6;
+export const TITLE_TONE = DENSE_WHITE_TO;
 export const PICTURE_TONE = FILL_TONE;
 /** The densest cells turn white as the title lands, and back as it fades. */
-export const REFORM_WHITE_FROM = 0.45;
-export const REFORM_WHITE_TO = REFORM_LAND;
+const REFORM_WHITE_FROM = 0.45;
+const REFORM_WHITE_TO = REFORM_LAND;
 
-// The gather, as the mockup times it: each particle starts
-// after its own delay, the hero dot's own last, and flies into its place in
-// the story, slowing as it lands.
+// The gather: each particle starts after its own delay, the hero dot's own
+// last, and flies into its place in the story, slowing as it lands.
 /** The most a particle the story shows waits, as a share (250 ms of 1.4 s). */
 export const GATHER_DELAY_SEEN = 0.18;
 /** The hero dot's own particles start between these shares (200 to 450 ms). */
@@ -172,7 +168,7 @@ export const GATHER_RATE = 11;
 export const GATHER_RAMP = 0.15;
 /** Every particle is in its place, to within a few pixels, by this share. */
 export const GATHER_LAND = 0.85;
-/** A particle from beyond the edges is lit over this share of its flight. */
+/** A particle from beyond the edges is lit over this share of the length. */
 export const GATHER_FADE_IN = 0.09;
 /**
  * From beyond the edges: a particle starts on the line from the centre
@@ -383,12 +379,12 @@ export function stepGather(
 }
 
 /**
- * A place nearer the centre than this, in world units at the focus plane,
- * leans to its own way out: the hero's dot holds every parked particle on a
- * disc 0.05 across (simulation.ts DOT_RADIUS), where a particle's angle comes
- * from the same seed as its home, so the way through its place on the disc
- * would send the near homes one way and the far ones another, a lopsided
- * burst. Each particle's own kick angle (CARRY_TRAITS.kick) is even.
+ * A place nearer the centre than this, in world units at the focus plane, leans
+ * to its own way out: the hero's dot holds every parked particle on a disc of
+ * radius 0.05 (simulation.ts DOT_RADIUS), where a particle's angle comes from
+ * the same seed as its home, so the way through its place on the disc would
+ * send the near homes one way and the far ones another, a lopsided burst. Each
+ * particle's own kick angle (CARRY_TRAITS.kick) is even.
  */
 export const CENTRE_NEAR = 0.15;
 
@@ -396,8 +392,7 @@ export const CENTRE_NEAR = 0.15;
  * The hero dot's own particles, drawn only while a carry moves them, are lit
  * at this share of their light: the whole field leaves the dot at once, and
  * at its full light that burst outshone the dot it came from many times
- * over (headed, 21 Nov 2026). From the same evening a stronger burst than
- * first built (0.35; T7SEN's answer 61).
+ * over.
  */
 export const DOT_CARRY_LIGHT = 0.6;
 
@@ -659,8 +654,8 @@ export const PICTURE_STEP_PX = 4;
 export const LETTER_ALPHA = 128;
 /** The most lines, characters a line and characters of font a title may send. */
 export const MAX_LINES = 4;
-export const MAX_TEXT = 200;
-export const MAX_FONT = 200;
+const MAX_TEXT = 200;
+const MAX_FONT = 200;
 /** A lit title or picture is never dimmer than this. */
 const MIN_LIGHT = 0.02;
 

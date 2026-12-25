@@ -184,7 +184,7 @@ describe("the contact form's session", () => {
     }
   });
 
-  it("REQ-FORM-05 A14 the sent state says a ripple ran only when one did", async () => {
+  it("REQ-FORM-05 the sent state says a ripple ran only when one did", async () => {
     const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
     const { session } = setup({
       fetch,
@@ -290,7 +290,7 @@ describe("the contact form's session", () => {
     });
   });
 
-  it("REQ-FORM-04 S1 no answer within the time limit is the unknown state: the request is ended and the text stays", async () => {
+  it("REQ-FORM-04 no answer within the time limit is the unknown state: the request is ended and the text stays", async () => {
     const fetch = hangingFetch();
     const { session, sky, ripple } = setup({ fetch });
     fill(session);
@@ -310,7 +310,7 @@ describe("the contact form's session", () => {
     expect(ripple).not.toHaveBeenCalled();
   });
 
-  it("REQ-FORM-04 S1 a dropped connection after the request left is unknown, even with the device offline by then, and the id is kept", async () => {
+  it("REQ-FORM-04 a dropped connection after the request left is unknown, even with the device offline by then, and the id is kept", async () => {
     const dropped = setup({
       fetch: vi.fn<Fetch>(async () => {
         throw new TypeError("Failed to fetch");
@@ -341,7 +341,7 @@ describe("the contact form's session", () => {
     expect(bodyOf(cut.fetch, 1).id).toBe(bodyOf(cut.fetch, 0).id);
   });
 
-  it("REQ-FORM-04 A11 a press that throws inside the form still ends in the unknown state, never a dead button", async () => {
+  it("REQ-FORM-04 a press that throws inside the form still ends in the unknown state, never a dead button", async () => {
     const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
     const { session } = setup({ fetch });
     fill(session);
@@ -362,21 +362,77 @@ describe("the contact form's session", () => {
     expect(session.getSnapshot().status.kind).toBe("sent");
   });
 
-  it("REQ-FORM-04 A11 a sky or ripple that throws never hides a sent message", async () => {
-    const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
-    const { session } = setup({
-      fetch,
-      ripple: () => {
+  it.each(["sky", "ripple"])(
+    "REQ-FORM-04 a %s that throws never hides a sent message",
+    async (thrower) => {
+      const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
+      const { session, sky, ripple } = setup({ fetch });
+      const fail = () => {
         throw new Error("no field");
-      },
-    });
+      };
+      if (thrower === "sky") sky.send.mockImplementation(fail);
+      else ripple.mockImplementation(fail);
+      fill(session);
+      session.setToken(TOKEN);
+      await session.submit();
+      expect(session.getSnapshot().status).toMatchObject({
+        kind: "sent",
+        rippled: false,
+      });
+    },
+  );
+
+  it.each([
+    ["offline", null],
+    ["check-expired", 403],
+    ["check-unavailable", 503],
+  ])(
+    "REQ-FORM-06 a press that ends as %s, before the mail service is asked, keeps the id of a send whose outcome is unknown",
+    async (code, status) => {
+      let isOnline = true;
+      const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
+      fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const { session } = setup({ fetch, isOnline: () => isOnline });
+      fill(session);
+      session.setToken(TOKEN);
+      await session.submit();
+      expect(session.getSnapshot().status).toEqual({ kind: "unknown" });
+
+      if (status === null) isOnline = false;
+      else fetch.mockResolvedValueOnce(answer({ ok: false, code }, status));
+      session.setToken(TOKEN);
+      await session.submit();
+      expect(session.getSnapshot().status).toEqual({ kind: "failed", code });
+
+      isOnline = true;
+      session.setToken(TOKEN);
+      await session.submit();
+      expect(session.getSnapshot().status.kind).toBe("sent");
+      expect(bodyOf(fetch, fetch.mock.calls.length - 1).id).toBe(
+        bodyOf(fetch, 0).id,
+      );
+    },
+  );
+
+  it("REQ-FORM-06 a message changed while Send waits for the check goes out as a new submission, never under the id kept for the text before", async () => {
+    const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
+    fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { session } = setup({ fetch });
     fill(session);
     session.setToken(TOKEN);
     await session.submit();
-    expect(session.getSnapshot().status).toMatchObject({
-      kind: "sent",
-      rippled: false,
-    });
+    expect(session.getSnapshot().status).toEqual({ kind: "unknown" });
+
+    // The same text at the press, and another by the time the token comes.
+    const sending = session.submit();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.getSnapshot().status).toEqual({ kind: "pending" });
+    session.setValue("message", "A launch site, by April.");
+    session.setToken(TOKEN);
+    await sending;
+
+    expect(bodyOf(fetch, 1).message).toBe("A launch site, by April.");
+    expect(bodyOf(fetch, 1).id).not.toBe(bodyOf(fetch, 0).id);
   });
 
   it("REQ-FORM-04 offline before the press: nothing is sent and the check's token is kept", async () => {
@@ -394,7 +450,7 @@ describe("the contact form's session", () => {
     expect(session.getSnapshot().widgetResets).toBe(0);
   });
 
-  it("REQ-FORM-04 S1 Send cannot be pressed twice: a second press while one is out sends nothing", async () => {
+  it("REQ-FORM-04 Send cannot be pressed twice: a second press while one is out sends nothing", async () => {
     const fetch = hangingFetch();
     const { session } = setup({ fetch });
     fill(session);
@@ -455,7 +511,7 @@ describe("the contact form's session", () => {
     expect(bodyOf(fetch, 4).id).not.toBe(bodyOf(fetch, 3).id);
   });
 
-  it("REQ-FORM-02 M7 a press with no token waits for the check, then sends with the token that arrives", async () => {
+  it("REQ-FORM-02 a press with no token waits for the check, then sends with the token that arrives", async () => {
     const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
     const { session } = setup({ fetch });
     fill(session);
@@ -470,7 +526,7 @@ describe("the contact form's session", () => {
     expect(session.getSnapshot().status.kind).toBe("sent");
   });
 
-  it("REQ-FORM-02 M7 an expired token is cleared before Send, which asks for the check again and sends nothing", async () => {
+  it("REQ-FORM-02 an expired token is cleared before Send, which asks for the check again and sends nothing", async () => {
     const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
     const { session } = setup({ fetch });
     fill(session);
@@ -570,7 +626,7 @@ describe("the contact form's session", () => {
     expect(sky.reset).toHaveBeenCalledTimes(1);
   });
 
-  it("REQ-FORM-04 S1 stop ends the request under way and never reports a send", async () => {
+  it("REQ-FORM-04 stop ends the request under way and never reports a send", async () => {
     const fetch = hangingFetch();
     const { session, sky, ripple } = setup({ fetch });
     fill(session);

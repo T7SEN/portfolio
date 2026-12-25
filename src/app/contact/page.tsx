@@ -16,11 +16,10 @@ export const metadata: Metadata = pageMetadata({
   ...seo["/contact"],
 });
 
-// The address is shown with a Copy button [T7SEN, 11 Nov 2026]. The message
-// form takes the end column, in a panel with its own fill, so the dots
-// behind never sit under its words. The hiring panel and the form's panel
-// rise into view once where they start below the first screen, each with its
-// small heading (REQ-MOT-05).
+// The address is shown with a Copy button. The message form takes the end
+// column, in a panel with its own fill, so the dots behind never sit under its
+// words. The hiring panel and the form's panel rise into view once where they
+// start below the first screen, each with its small heading (REQ-MOT-05).
 export default function ContactPage() {
   const { address, hiring } = pages.contact;
 

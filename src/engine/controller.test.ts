@@ -576,13 +576,19 @@ describe("commands and events", () => {
     engine.setSky(view(3));
     expect(first.log.at(-1)).toBe(`sky ${JSON.stringify(view(3))}`);
 
-    engine.setSky(null);
-    expect(first.log.at(-1)).toBe("sky null");
+    engine.setTier(2);
+    await settle();
+    const second = nth(stubs.built, 1);
+    expect(second.log.filter((line) => line.startsWith("sky"))).toEqual([
+      `sky ${JSON.stringify(view(3))}`,
+    ]);
 
+    engine.setSky(null);
+    expect(second.log.at(-1)).toBe("sky null");
     engine.setTier(2);
     await settle();
     expect(
-      nth(stubs.built, 1).log.filter((line) => line.startsWith("sky")),
+      nth(stubs.built, 2).log.filter((line) => line.startsWith("sky")),
     ).toEqual([]);
   });
 
@@ -688,6 +694,9 @@ describe("commands and events", () => {
     await settle();
     engine.playEgg("gg");
     expect(stubs.built).toHaveLength(1);
+    expect(probing.log.filter((line) => line.startsWith("egg"))).toEqual([
+      "egg flip",
+    ]);
   });
 
   test("REQ-FORM-05 ripple reaches the running field on tier 1 and on tier 2, once a call, and is never sent to a new runtime", async () => {
@@ -1083,7 +1092,7 @@ describe("tier flow", () => {
     ]);
   });
 
-  test("REQ-ENG-03 REQ-ENG-09 A14 ready says which look the live runtime draws, and none on the still", async () => {
+  test("REQ-ENG-03 REQ-ENG-09 ready says which look the live runtime draws, and none on the still", async () => {
     const soft = await startTier2({ look: "soft" });
     soft.runtime.frame();
     await settle();

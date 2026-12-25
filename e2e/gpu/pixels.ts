@@ -68,8 +68,12 @@ export async function pixelStats(
       ).entries()) {
         const x = Math.max(0, Math.floor(region.x));
         const y = Math.max(0, Math.floor(region.y));
-        const width = Math.min(bitmap.width - x, Math.ceil(region.width));
-        const height = Math.min(bitmap.height - y, Math.ceil(region.height));
+        // The box's far edges, so a box that starts before the image is cut
+        // there, never moved into it.
+        const right = Math.ceil(region.x + region.width);
+        const bottom = Math.ceil(region.y + region.height);
+        const width = Math.min(bitmap.width, right) - x;
+        const height = Math.min(bitmap.height, bottom) - y;
         if (width <= 0 || height <= 0) continue;
 
         const image = context.getImageData(x, y, width, height).data;
@@ -120,7 +124,7 @@ export interface Lattice {
 // and white when it passes the second: the glow token is about 0.34 and the
 // near-white text token about 0.85, so only rim and densest dots pass 0.6.
 export const LIT_CELL_LUMINANCE = 0.05;
-export const WHITE_CELL_LUMINANCE = 0.6;
+const WHITE_CELL_LUMINANCE = 0.6;
 
 export interface CellStats {
   cells: number;

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { interceptAnalytics } from "./support/analytics";
+import { cardSettled, interceptAnalytics } from "./support/analytics";
 import { expectNoAxeViolations } from "./support/axe";
 import { stubTurnstile } from "./support/contact";
+import { transitionsDone, withSoundHintSeen } from "./support/interface";
 import { withoutLoader } from "./support/loader";
 import { ENGINE_TIMEOUT_MS, waitForFieldShown } from "./support/tiers";
 
@@ -32,8 +33,13 @@ test.describe("without JavaScript", () => {
 test("REQ-A11Y-01 home page has zero axe violations", async ({ page }) => {
   // Above the wait for the field, so a slow field fails on that bound.
   test.setTimeout(ENGINE_TIMEOUT_MS + 30_000);
+  // A scan that lands in a fade reads the fading words at part strength, so
+  // the hint never shows and the card has settled.
+  await withSoundHintSeen(page);
   await page.goto("/");
   await waitForFieldShown(page);
+  await cardSettled(page);
+  await transitionsDone(page);
   await expectNoAxeViolations(page);
 });
 

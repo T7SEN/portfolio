@@ -1,24 +1,15 @@
-import { cx } from "@/components/site/class-names";
 import { TextLink } from "@/components/site/text-link";
 import { isMarker } from "@/content/markers";
 import type { Link as StudyLink } from "@/content/types";
 
 type StudyLinksProps = {
   links: readonly StudyLink[];
-  /** column: one link a line. row: side by side, wrapping on a phone. */
-  layout?: "column" | "row";
 };
 
 // The list rises into view as one block below the first screen (REQ-MOT-05).
-export function StudyLinks({ links, layout = "column" }: StudyLinksProps) {
+export function StudyLinks({ links }: StudyLinksProps) {
   return (
-    <ul
-      data-reveal=""
-      className={cx(
-        "flex",
-        layout === "row" ? "flex-wrap gap-x-7" : "flex-col",
-      )}
-    >
+    <ul data-reveal="" className="flex flex-wrap gap-x-7">
       {links.map((link) => (
         <li key={link.label}>
           {isMarker(link.href) ? (

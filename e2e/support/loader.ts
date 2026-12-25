@@ -17,14 +17,13 @@ import { LOADER_SCRIPT } from "../../src/components/loader/loader-script";
 import { LIFT_LIMIT_MS } from "../../src/lib/loader-store";
 import { FIELD } from "./tiers";
 
-// Helpers for the home page's loader cover (phase P4.5, REQ-LOAD-01): the
-// way every other spec loads the home page without it, and what the
-// loader's own specs read of it (e2e/loader.spec.ts and
-// e2e/headed/loader.spec.ts).
+// Helpers for the home page's loader cover (REQ-LOAD-01): the way every other
+// spec loads the home page without it, and what the loader's own specs read of
+// it (e2e/loader.spec.ts and e2e/headed/loader.spec.ts).
 
 // A fetch the server's socket drops (ECONNRESET) is asked again. Under the
-// gate's fourteen browsers next start dropped one now and then, and the
-// spec's page never loaded (22 Dec 2026).
+// gate's fourteen browsers next start drops one now and then, and the
+// spec's page never loads.
 const FETCH_RETRIES = 3;
 
 export const COVER = "[data-loader-cover]";
@@ -37,7 +36,7 @@ export const COVER_STATUS = `${COVER} [role="status"]`;
 export const LIFT_TIMEOUT_MS = LIFT_LIMIT_MS + EXIT_LIMIT_MS + 15_000;
 
 /** The loader's inline script as React writes it into the head of every page. */
-export const LOADER_SCRIPT_ELEMENT = `<script>${LOADER_SCRIPT}</script>`;
+const LOADER_SCRIPT_ELEMENT = `<script>${LOADER_SCRIPT}</script>`;
 
 // What takes its place: the same element with nothing to run, as a policy
 // that blocks the script leaves it in the page, so React hydrates the head
@@ -50,8 +49,8 @@ const EMPTY_SCRIPT = "<script></script>";
 const PAGE_URL = /^https?:\/\/[^/]+(?:\/(?!_next\/)[^?#.]*)?(?:[?#].*)?$/;
 
 // A page of the site is the document of a tab, never of a frame inside one:
-// the security check's frame comes from Cloudflare (P6), matches the same
-// pattern and holds no loader script, so it passes through untouched.
+// the security check's frame comes from Cloudflare, matches the same pattern
+// and holds no loader script, so it passes through untouched.
 function isPageDocument(request: Request): boolean {
   if (request.resourceType() !== "document") return false;
   try {

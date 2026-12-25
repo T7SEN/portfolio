@@ -122,6 +122,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   calmStore.setChosen(false);
   overlayStore.close();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -386,7 +387,7 @@ describe("SoundToggle, the panel", () => {
     expect(pill().getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("REQ-SND-01 A11 a setting that could not start says so in its line, unchecked, and a press tries again", async () => {
+  it("REQ-SND-01 a setting that could not start says so in its line, unchecked, and a press tries again", async () => {
     await mount(<SoundToggle variant="bar" />);
     await openPanel();
     const status = panel()?.querySelector('[role="status"]');
@@ -404,6 +405,13 @@ describe("SoundToggle, the panel", () => {
       expect(each.getAttribute("aria-checked")).toBe("false");
       expect(describedBy(each)).toBe(soundCopy.panel.failed);
     }
+    const [background, ticks] = switches();
+    await act(async () => background?.click());
+    expect(sound.store.toggleBackground).toHaveBeenCalledTimes(1);
+    expect(sound.store.toggleTicks).not.toHaveBeenCalled();
+    await act(async () => ticks?.click());
+    expect(sound.store.toggleTicks).toHaveBeenCalledTimes(1);
+    expect(sound.store.toggleBackground).toHaveBeenCalledTimes(1);
   });
 
   it("REQ-A11Y-02 Esc closes the panel and gives focus back to the pill, and goes no further, so the menu around it stays open", async () => {

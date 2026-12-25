@@ -61,7 +61,7 @@ describe("verifyTurnstile", () => {
     });
   });
 
-  test("REQ-FORM-02 M7 one idempotency key for each token of a submission: the same pair the same key, a new token or a new submission its own", async () => {
+  test("REQ-FORM-02 one idempotency key for each token of a submission: the same pair the same key, a new token or a new submission its own", async () => {
     const { fetch, calls } = answering({ success: true });
     await verifyTurnstile({ ...BASE, isProduction: false, fetch });
     await verifyTurnstile({ ...BASE, isProduction: false, fetch });

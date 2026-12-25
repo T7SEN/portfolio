@@ -137,11 +137,30 @@ describe("readContactEnv", () => {
     }
   });
 
+  test.each(["1x00000000000000000000BB", "2x00000000000000000000BB"])(
+    "REQ-SEC-03 the invisible test site key %s is refused in Production",
+    (key) => {
+      expect(
+        readContactEnv({
+          ...SET,
+          VERCEL_ENV: "production",
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: key,
+        }),
+      ).toEqual({
+        ok: false,
+        code: "test-keys",
+        names: ["NEXT_PUBLIC_TURNSTILE_SITE_KEY"],
+      });
+    },
+  );
+
   test("REQ-SEC-03 the list holds the keys Cloudflare publishes", () => {
     expect(TURNSTILE_TEST_KEYS).toEqual({
       siteKeys: [
         "1x00000000000000000000AA",
         "2x00000000000000000000AB",
+        "1x00000000000000000000BB",
+        "2x00000000000000000000BB",
         "3x00000000000000000000FF",
       ],
       secrets: [

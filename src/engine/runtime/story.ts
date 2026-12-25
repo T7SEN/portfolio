@@ -362,9 +362,9 @@ export function shortHalf(frame: Frame): number {
   return Math.min(frame.halfWidth, frame.halfHeight);
 }
 
-// The ambient flow (phase P3.5): most particles stream along a few dotted
-// lines that drift, the rest keep noise homes as a sparse backdrop. One line
-// closes into a loose ellipse round the formation in the field chapter.
+// The ambient flow: most particles stream along a few dotted lines that drift,
+// the rest keep noise homes as a sparse backdrop. One line closes into a loose
+// ellipse round the formation in the field chapter.
 
 /** The share of all particles on the flow lines; the rest is the backdrop. */
 export const FLOW_SHARE = 0.8;
@@ -513,8 +513,8 @@ export const ORBIT_WIDTH = 0.75;
  */
 export const ORBIT_WIDTH_NARROW = 0.92;
 /** Its half height as a share of the half height, and at most this share of its half width. */
-export const ORBIT_HEIGHT = 0.44;
-export const ORBIT_ASPECT = 0.42;
+const ORBIT_HEIGHT = 0.44;
+const ORBIT_ASPECT = 0.42;
 
 /**
  * Width over height under which a frame counts as narrow: a phone held
@@ -557,9 +557,8 @@ function stagedWordmark(frame: Frame, wordmark: ShapeExtent): Frame {
  * where that holds the half width back (a phone, where the wordmark takes
  * the width), the half height grows on alone. The runtime works it out on
  * each resize and hands it to the simulation, so the shader and these
- * numbers are one (the review of 16 Nov 2026: at 1280 by 800 the line
- * crossed the wordmark's corners by about 15 px at the wobble's low point,
- * which the calm still always showed).
+ * numbers are one. The calm still always shows the wobble's low point, so
+ * the corners have to clear the line there too.
  */
 export function orbitAxes(
   frame: Frame,
@@ -595,7 +594,7 @@ export function orbitAxes(
  * the half height: just under what a 16 to 9 frame leaves by itself, so the
  * lines move only on a wider one.
  */
-export const OPEN_LINE_GAP = 0.009;
+const OPEN_LINE_GAP = 0.009;
 
 /**
  * How far from the middle of the frame an open line's core has to stay to
@@ -684,7 +683,7 @@ export function shareStarts(shares: readonly number[]): number[] {
 }
 
 /** Which of the shares one number from 0 to 1 falls in. */
-export function chooseShare(starts: readonly number[], value: number): number {
+function chooseShare(starts: readonly number[], value: number): number {
   let index = 0;
   for (let at = 1; at < starts.length; at += 1) {
     if (value >= (starts[at] ?? 1)) index = at;
@@ -792,12 +791,12 @@ export const KEPT_SHARE =
   FLOW_SHARE *
   FLOW_LINES.reduce((sum, line) => sum + line.share * line.keeps, 0);
 
-// The about strands (phase P3.5): three thin dotted strands across the full
-// width, one bright and two faint, offset in phase. Their waves are the home
-// preview's own about strip (a 1440 by 200 drawing over a 900 px screen),
-// measured in the frame's half height: the strip keeps its size and shows
-// less of its width on a narrow screen, so a phone sees about one wave of
-// the bright strand, not four squeezed together.
+// The about strands: three thin dotted strands across the full width, one
+// bright and two faint, offset in phase. Their waves are the home preview's own
+// about strip (a 1440 by 200 drawing over a 900 px screen), measured in the
+// frame's half height: the strip keeps its size and shows less of its width on
+// a narrow screen, so a phone sees about one wave of the bright strand, not
+// four squeezed together.
 
 export interface Strand {
   /** The share of the particles on this strand. */
@@ -880,7 +879,8 @@ export const SKY_FORMED_SHARE = 0.86;
 /**
  * Seeded picks a particle tries before it keeps the first star or line in
  * view; each pick is the same on every frame, so a particle stays with its
- * star as the sky turns and none jump when a star rises or sets.
+ * star as the sky turns, until that star leaves the view or an earlier pick
+ * comes into it: then it flies to that one.
  */
 export const SKY_STAR_TRIES = 8;
 export const SKY_LINE_TRIES = 12;

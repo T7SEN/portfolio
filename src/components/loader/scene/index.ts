@@ -3,6 +3,8 @@
 // void from its first frame, so the page under the cover never shows until
 // the ripple cuts its opening.
 
+import { ENTRANCE_MS } from "../loader-config";
+
 import { Painter } from "./draw";
 import { clamp01, farthestCorner } from "./math";
 import { ProgressTrack, WAVES } from "./progress";
@@ -12,8 +14,6 @@ import { buildWorld, sceneLayout } from "./world";
 
 export { RIPPLE_MS } from "./ripple";
 export { sceneLayout, type SceneLayout } from "./world";
-
-export const ENTRANCE_MS = 1000;
 
 interface Leaving {
   /** ms on the scene's clock, set by the first frame after the call. */
@@ -131,9 +131,11 @@ export const createLoaderScene: CreateLoaderScene = (canvas, options) => {
       leaving = { start: -1, done, promise };
       return promise;
     },
-    resize(width, height, pixelRatio) {
+    resize(width, height, pixelRatio, phone) {
       if (!painter) return;
-      layout = sceneLayout(width, height, options.phone);
+      // The hole, the label's patch and the spacing follow; the matter and
+      // the grid's points stay as they were built.
+      layout = sceneLayout(width, height, phone);
       ratio = pixelRatio;
       size();
       // Setting the size clears the canvas, so draw again now rather than show the page for a frame.

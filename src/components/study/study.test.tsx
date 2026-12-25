@@ -22,6 +22,7 @@ import { FrameStill } from "./frame-still";
 import { FullStudy, PART_IDS } from "./full-study";
 import { ShortCard } from "./short-card";
 import { ShortStudy } from "./short-study";
+import { CREDITS_ID } from "./study-credits";
 import { StudyNeighbours } from "./study-neighbours";
 import { StudyRow } from "./study-row";
 import { STUDY_STILLS } from "./study-stills";
@@ -152,7 +153,10 @@ describe("FullStudy", () => {
     (_slug, study) => {
       const host = render(<FullStudy study={study} />);
       expect(host.querySelector("h1")?.textContent).toBe(study.title);
-      const headings = [...host.querySelectorAll("h2")];
+      // The credits come after the parts and are not one of them.
+      const headings = [...host.querySelectorAll("h2")].filter(
+        (heading) => heading.closest("section")?.id !== CREDITS_ID,
+      );
       expect(headings.map((heading) => heading.textContent)).toEqual(
         Object.values(PART_TITLES),
       );
@@ -257,7 +261,7 @@ describe("FullStudy", () => {
     ]);
     for (const link of links) {
       expect(link.textContent?.endsWith("↗")).toBe(true);
-      expect(classesOf(link)).toContain("min-h-11");
+      expect(classesOf(link)).toContain("py-3");
     }
     // A long address may break after each slash, before anywhere else.
     const breaks = links.map((link) =>
@@ -385,10 +389,13 @@ describe("FullStudy", () => {
     expect(classesOf(list)).toEqual(
       expect.arrayContaining(["flex-col", "@min-[43rem]:flex-row"]),
     );
-    for (const element of list?.querySelectorAll("*") ?? []) {
-      expect(classesOf(element).filter((name) => /^sm:/.test(name))).toEqual(
-        [],
-      );
+    if (list === null) throw new Error("the diagram has no list");
+    for (const element of [list, ...list.querySelectorAll("*")]) {
+      expect(
+        classesOf(element).filter((name) =>
+          /^(?:sm|md|lg|xl|2xl|max-[^:]+|min-[^:]+):/.test(name),
+        ),
+      ).toEqual([]);
     }
   });
 
@@ -604,48 +611,45 @@ describe("StudyContents", () => {
   );
 
   describe("in a browser", () => {
-    type Entry = { target: Element | undefined; isIntersecting: boolean };
+    const study = fullOf("coup-online");
+    const ids = Object.values(PART_IDS);
     let container: HTMLDivElement;
     let root: Root;
-    let callback: ((entries: Entry[]) => void) | null;
-    let observed: Element[];
-    let disconnected: boolean;
-
-    class FakeObserver {
-      constructor(next: (entries: Entry[]) => void) {
-        callback = next;
-      }
-      observe(element: Element) {
-        observed.push(element);
-      }
-      disconnect() {
-        disconnected = true;
-      }
-    }
-
-    const study = fullOf("coup-online");
+    let frames: FrameRequestCallback[];
 
     function linkTo(id: string) {
       return container.querySelector(`nav a[href="#${id}"]`);
     }
 
-    async function report(entries: readonly (readonly [string, boolean])[]) {
+    function marked() {
+      return [
+        ...container.querySelectorAll('nav a[aria-current="location"]'),
+      ].map((link) => link.getAttribute("href"));
+    }
+
+    /** Lays the parts out, each at its top, then scrolls once. */
+    async function scrolled(tops: (index: number) => number) {
+      ids.forEach((id, index) => {
+        const section = container.querySelector(`#${id}`);
+        if (!section) throw new Error(`no ${id}`);
+        const top = tops(index);
+        section.getBoundingClientRect = () => ({ top }) as DOMRect;
+      });
       await act(async () => {
-        callback?.(
-          entries.map(([id, isIntersecting]) => ({
-            target: container.querySelector(`#${id}`) ?? undefined,
-            isIntersecting,
-          })),
-        );
+        window.dispatchEvent(new Event("scroll"));
+        for (const run of frames.splice(0)) run(0);
       });
     }
 
     beforeEach(async () => {
       vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-      vi.stubGlobal("IntersectionObserver", FakeObserver);
-      callback = null;
-      observed = [];
-      disconnected = false;
+      vi.stubGlobal("innerHeight", 1000);
+      frames = [];
+      vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+        frames.push(run);
+        return frames.length;
+      });
+      vi.stubGlobal("cancelAnimationFrame", vi.fn());
       container = document.createElement("div");
       document.body.append(container);
       root = createRoot(container);
@@ -662,16 +666,10 @@ describe("StudyContents", () => {
       vi.unstubAllGlobals();
     });
 
-    it("REQ-CNT-03 watches the seven parts and marks the one being read in glow", async () => {
-      expect(observed.map((section) => section.id)).toEqual(
-        Object.values(PART_IDS),
-      );
-      await report([
-        [PART_IDS.problem, true],
-        [PART_IDS.approach, true],
-      ]);
+    it("REQ-CNT-03 marks the part being read in glow, one at a time", async () => {
+      await scrolled((index) => (index - 2) * 600);
+      expect(marked()).toEqual([`#${PART_IDS.approach}`]);
       const current = linkTo(PART_IDS.approach);
-      expect(current?.getAttribute("aria-current")).toBe("location");
       // The underline shows in a contrast theme alone, which drops the glow.
       expect(classesOf(current)).toEqual(
         expect.arrayContaining(["text-glow", "forced-colors:underline"]),
@@ -679,42 +677,85 @@ describe("StudyContents", () => {
       expect(classesOf(linkTo(PART_IDS.problem))).not.toContain(
         "forced-colors:underline",
       );
-      expect(linkTo(PART_IDS.problem)?.hasAttribute("aria-current")).toBe(
-        false,
-      );
-      expect(
-        container.querySelectorAll('nav a[aria-current="location"]'),
-      ).toHaveLength(1);
-
-      await report([[PART_IDS.approach, false]]);
-      expect(linkTo(PART_IDS.problem)?.getAttribute("aria-current")).toBe(
-        "location",
-      );
-      // Between two parts, the last one read stays marked.
-      await report([[PART_IDS.problem, false]]);
-      expect(linkTo(PART_IDS.problem)?.getAttribute("aria-current")).toBe(
-        "location",
-      );
+      await scrolled((index) => (index - 1) * 600);
+      expect(marked()).toEqual([`#${PART_IDS.problem}`]);
     });
 
-    it("REQ-CNT-03 above every part, the summary is marked as next", async () => {
-      const summary = container.querySelector(`#${PART_IDS.summary}`);
-      if (!summary) throw new Error("no summary");
-      summary.getBoundingClientRect = () => ({ top: 500 }) as DOMRect;
-      await report([[PART_IDS.problem, false]]);
-      expect(linkTo(PART_IDS.summary)?.getAttribute("aria-current")).toBe(
-        "location",
-      );
+    it("REQ-CNT-03 above every part the summary is marked as next; a jump past them all marks the last, and a jump back the summary", async () => {
+      await scrolled((index) => 500 + index * 600);
+      expect(marked()).toEqual([`#${PART_IDS.summary}`]);
+      await scrolled((index) => -9000 + index * 600);
+      expect(marked()).toEqual([`#${PART_IDS.links}`]);
+      await scrolled((index) => 500 + index * 600);
+      expect(marked()).toEqual([`#${PART_IDS.summary}`]);
     });
 
-    it("REQ-SCR-04 stops watching when the page goes", async () => {
-      expect(disconnected).toBe(false);
+    it("REQ-SCR-04 stops listening when the page goes", async () => {
+      const remove = vi.spyOn(window, "removeEventListener");
       await act(async () => {
         root.unmount();
       });
-      expect(disconnected).toBe(true);
+      const gone = remove.mock.calls.map(([type]) => type);
+      expect(gone).toEqual(expect.arrayContaining(["scroll", "resize"]));
+      remove.mockRestore();
       root = createRoot(container);
     });
+  });
+});
+
+describe("a study's credits", () => {
+  it("REQ-CNT-03 the making-of names the sky's two sources, each with its author and licence, after the seven parts and outside the list of them", () => {
+    const { credits } = fullOf("making-of");
+    if (credits === undefined) throw new Error("the making-of has credits");
+    const host = render(<FullStudy study={fullOf("making-of")} />);
+    const part = host.querySelector("#credits");
+    expect(part?.previousElementSibling?.id).toBe(PART_IDS.links);
+    expect(part?.querySelector("h2")?.textContent).toBe("Credits");
+    expect(
+      [...(part?.querySelectorAll("p") ?? [])].map((line) => spokenText(line)),
+    ).toEqual([
+      "The sky in the contact chapter is drawn from two open sources.",
+      "The stars are an extract of the HYG database v4.4 by David Nash, licensed under CC BY-SA 4.0. The extract is shared under the same licence.",
+      "The constellation lines are ConstellationLines.dat by Marc van der Sluys, licensed under CC BY 4.0, changed into pairs of stars for this site.",
+    ]);
+    expect(
+      [...(part?.querySelectorAll("a") ?? [])].map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual([
+      "https://codeberg.org/astronexus/hyg",
+      "https://creativecommons.org/licenses/by-sa/4.0/",
+      "https://github.com/MarcvdSluys/ConstellationLines",
+      "https://creativecommons.org/licenses/by/4.0/",
+    ]);
+    expect(
+      [...host.querySelectorAll('a[href^="#"]')].map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual(Object.values(PART_IDS).map((id) => `#${id}`));
+    expectHeadingsInOrder(host);
+  });
+
+  it("REQ-CNT-03 a study that draws on no such source has no credits part", () => {
+    for (const slug of ["coup-online", "archelab"] as const) {
+      expect(
+        render(<FullStudy study={fullOf(slug)} />).querySelector("#credits"),
+      ).toBeNull();
+    }
+  });
+});
+
+describe("a study's addresses", () => {
+  it("REQ-A11Y-02 the facts row draws an address as running text, so its arrow follows the last word, in a target 44 px tall", () => {
+    const host = render(<FullStudy study={fullOf("making-of")} />);
+    const links = [...host.querySelectorAll("dl dd a")];
+    expect(links.length).toBeGreaterThan(1);
+    for (const link of links) {
+      expect(classesOf(link)).toEqual(
+        expect.arrayContaining(["inline-block", "py-3", "-my-3"]),
+      );
+      expect(classesOf(link)).not.toContain("inline-flex");
+    }
   });
 });
 
@@ -730,18 +771,15 @@ describe("ShortStudy", () => {
     (_title, study) => {
       const host = render(<ShortStudy study={study} />);
       expect(host.querySelector("h1")?.textContent).toBe(study.title);
-      const { links, ...withoutLinks } = SHORT_PART_TITLES;
+      const { what, why, stack, links } = SHORT_PART_TITLES;
       expect(
         [...host.querySelectorAll("h2")].map((heading) => heading.textContent),
       ).toEqual(
-        Object.values(
-          study.links.length > 0 ? SHORT_PART_TITLES : withoutLinks,
-        ),
+        study.links.length > 0 ? [what, why, stack, links] : [what, why, stack],
       );
       expect(host.querySelector("#links") !== null).toBe(
         study.links.length > 0,
       );
-      expect(links).toBe(studyPage.shortParts.links);
       expect(host.textContent).toContain(study.what);
       expect(host.textContent).toContain(study.why);
       expect(host.textContent).toContain(study.stack.join(" · "));
@@ -792,11 +830,16 @@ describe("ShortStudy", () => {
   });
 
   it("REQ-CNT-04 the previous and next cards sit after the article, outside the one screen it must fit", () => {
-    const more = render(
-      <ShortStudy study={shortOf("t7sen-url")} />,
-    ).querySelector(`nav[aria-label="${studyPage.more.name}"]`);
-    expect(more).not.toBeNull();
-    expect(more?.closest("article")).toBeNull();
+    const host = render(<ShortStudy study={shortOf("t7sen-url")} />);
+    const more = host.querySelector(`nav[aria-label="${studyPage.more.name}"]`);
+    const article = host.querySelector("article");
+    if (more === null || article === null) {
+      throw new Error("the page has no article or no study cards");
+    }
+    expect(more.closest("article")).toBeNull();
+    expect(
+      article.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
   });
 });
 
@@ -1008,7 +1051,7 @@ describe("StudyRow", () => {
     },
   );
 
-  it("REQ-SCR-01 A14 the frame is open, with no picture, in the static HTML, so the field shows inside it", () => {
+  it("REQ-SCR-01 the frame is open, with no picture, in the static HTML, so the field shows inside it", () => {
     const frame = render(
       <StudyRow study={fullOf("making-of")} readLabel={readFull} />,
     ).querySelector('[data-stage="frame"]');
@@ -1127,6 +1170,14 @@ describe("ShortCard", () => {
         node.textContent === "In progress" && node.querySelector("span"),
     );
     expect(classesOf(badge)).toContain("text-violet");
+    // The badge is hidden on a phone, so there this label is the only mark.
+    const phone = inProgress.querySelector(
+      '[data-part="link-line"] .sm\\:hidden',
+    );
+    expect(phone?.textContent).toBe(studyInProgress.listing.studyLabel);
+    expect(phone?.querySelector(".text-violet") ?? phone).toSatisfy(
+      (node: Element) => classesOf(node).includes("text-violet"),
+    );
     const plain = render(
       <ShortCard study={shortOf("t7sen-url")} readLabel={readShort} />,
     );
@@ -1234,7 +1285,9 @@ describe("hover and focus on rows and cards", () => {
     // moves and every target keeps its size.
     const states = allClasses(article ?? document.body)
       .split(/\s+/)
-      .filter((name) => /(?:^|:)(?:hover|group-hover\/row|has-)/.test(name));
+      .filter((name) =>
+        /(?:^|:)(?:hover|group-hover\/row|has-|group-has-)/.test(name),
+      );
     expect(
       states.filter((name) =>
         /:-?(?:m[tbsexy]?|p[tbsexy]?|h|w|size)-/.test(name),
@@ -1262,7 +1315,9 @@ describe("hover and focus on rows and cards", () => {
     expect(classes.join(" ")).not.toContain("mix-blend-screen");
     // The row itself never moves.
     expect(
-      classes.filter((name) => /^(?:hover|has-[^:]+):-?translate/.test(name)),
+      classes.filter((name) =>
+        /^(?:hover|has-(?:\[[^\]]+\]|[^:]+)):-?translate/.test(name),
+      ),
     ).toEqual([]);
   });
 
@@ -1411,7 +1466,7 @@ describe("FrameStill", () => {
     }
   });
 
-  it("REQ-A11Y-03 A14 nothing before a tier is chosen, and nothing on tiers 1 and 2", async () => {
+  it("REQ-A11Y-03 nothing before a tier is chosen, and nothing on tiers 1 and 2", async () => {
     expect(container.querySelector("img")).toBeNull();
     await report({ type: "tierChosen", tier: 1, reason: "probe-pass" });
     await report({ type: "ready", tier: 1, particles: 1_000_000 });

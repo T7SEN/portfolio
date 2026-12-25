@@ -77,6 +77,14 @@ describe("a study in progress in the study list", () => {
       expect(classesOf(link)).toContain("text-glow");
       expect(classesOf(link)).not.toContain("text-text");
     }
+    const shipped = [...host.querySelectorAll("tr[data-study] a")].filter(
+      (link) =>
+        link.closest("tr")?.getAttribute("data-study") !== studyInProgress.slug,
+    );
+    expect(shipped.length).toBeGreaterThan(1);
+    for (const link of shipped) {
+      expect(classesOf(link)).not.toContain("text-glow");
+    }
   });
 
   it("REQ-CNT-04 its card in the home work chapter is marked, a shipped one is not", () => {

@@ -143,11 +143,10 @@ export function settleCard(
 }
 
 /**
- * Where a step of some cards from a page position goes, given the page
- * positions where the cards rest, in order: from the card the page rests
- * on, or between two from the one behind it in the step's way, on by that
- * many cards in the direction (1 down the page, -1 up). A step that runs
- * past an end stops on the end card. Null when the page is away from the
+ * Where a step from a page position goes, given the page positions where
+ * the cards rest, in order: from the card the page rests on, or between two
+ * from the one behind it in the step's way, to the next card in the
+ * direction (1 down the page, -1 up). Null when the page is away from the
  * slide, already on the end card the step heads for, or for nothing to
  * step by: the page then scrolls as ever, so it leaves the slide.
  */
@@ -155,7 +154,6 @@ export function stepRest(
   position: number,
   direction: number,
   rests: readonly number[],
-  cards = 1,
 ): number | null {
   const first = rests[0];
   const last = rests.at(-1);
@@ -164,8 +162,7 @@ export function stepRest(
     last === undefined ||
     !Number.isFinite(position) ||
     !Number.isFinite(direction) ||
-    direction === 0 ||
-    !(cards >= 1)
+    direction === 0
   ) {
     return null;
   }
@@ -183,7 +180,7 @@ export function stepRest(
         ? Math.floor(place)
         : Math.ceil(place);
   const next = Math.min(
-    Math.max(from + Math.sign(direction) * Math.round(cards), 0),
+    Math.max(from + Math.sign(direction), 0),
     rests.length - 1,
   );
   if (next === from) return null;
@@ -213,10 +210,10 @@ export function keyStep(key: string, shiftKey: boolean): -1 | 0 | 1 {
 }
 
 /**
- * Which way a sideways key moves the row a card [T7SEN, 15 Nov 2026]: the
- * arrow toward the next card, Arrow Right on a left-to-right page and Arrow
- * Left on a right-to-left one, goes on (1); the other arrow goes back
- * (-1); any other key, 0.
+ * Which way a sideways key moves the row a card (D-169): the arrow toward the
+ * next card, Arrow Right on a left-to-right page and Arrow Left on a
+ * right-to-left one, goes on (1); the other arrow goes back (-1); any other
+ * key, 0.
  */
 export function sideKey(key: string, isRtl: boolean): -1 | 0 | 1 {
   const ahead = isRtl ? "ArrowLeft" : "ArrowRight";
@@ -252,11 +249,10 @@ export function progressAt(place: number, count: number = PASSES.length) {
 export const SWIPE_PX = 16;
 
 /**
- * Whether a finger's swipe of this length, sideways or up and down, moves
- * the row (D-167, D-169, D-174): from SWIPE_PX on it moves one card, however
- * long or quick, since a swipe that moved a card for each card's length flew
- * past cards on a phone [T7SEN, 15 Nov 2026]. Less is a touch, which goes
- * back to its card.
+ * Whether a finger's swipe of this length, sideways or up and down, moves the
+ * row (D-167, D-169, D-174): from SWIPE_PX on it moves one card, however long
+ * or quick, since a swipe that moved a card for each card's length flew past
+ * cards on a phone. Less is a touch, which goes back to its card.
  */
 export function isSwipe(distance: number): boolean {
   const length = Math.abs(distance);
@@ -324,11 +320,11 @@ export function isPageKey(key: string): boolean {
 }
 
 /**
- * Where a key that pages the screen, pressed outside the slide, stops: on
- * the end card it reaches, as the wheel (D-132) and a flick (D-168) do
- * [T7SEN, 16 Nov 2026], else null and the key pages as ever. Counted as a
- * whole screen, a little more than the browser's own page step, so a card
- * the key would reach is never passed.
+ * Where a key that pages the screen, pressed outside the slide, stops: on the
+ * end card it reaches, as the wheel (D-132) and a flick (D-168) do (D-171),
+ * else null and the key pages as ever. Counted as a whole screen, a little more
+ * than the browser's own page step, so a card the key would reach is never
+ * passed.
  */
 export function pageRest(
   position: number,
@@ -350,10 +346,10 @@ export const NOTCH_GAP_MS = 20;
 /** A pause this long between wheel inputs ends a turn of the wheel. */
 export const TURN_GAP_MS = 250;
 /**
- * After a step, the rest of its turn holds the page this long while the
- * card glides in: a quick spin of several notches moves one card, and a
- * spin that goes on walks on a card at a time, never faster [T7SEN, 15 Nov
- * 2026]. Lenis's glide is about nine tenths done by then.
+ * After a step, the rest of its turn holds the page this long while the card
+ * glides in: a quick spin of several notches moves one card, and a spin that
+ * goes on walks on a card at a time, never faster (D-132). Lenis's glide is
+ * about nine tenths done by then.
  */
 export const STEP_HOLD_MS = 450;
 /** How close, in page pixels, a target is to a rest to count as on it. */

@@ -21,9 +21,8 @@ function logFailure(error: unknown) {
  * HTML, readable before any of this runs (REQ-CNT-01). On mount it sends the
  * stages and the chapter in view, so the field starts in the right place;
  * after first content it loads GSAP and the story itself (REQ-PERF-04).
- * Unmounting, on
- * a route change, cancels a pending load or tears the story down
- * (REQ-SCR-04). If the story cannot start, the page stays as it is.
+ * Unmounting, on a route change, cancels a pending load or tears the story
+ * down (REQ-SCR-04). If the story cannot start, the page stays as it is.
  */
 export function StoryDriver() {
   useEffect(() => {

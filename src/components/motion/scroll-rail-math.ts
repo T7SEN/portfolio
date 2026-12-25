@@ -1,13 +1,6 @@
 // The scroll rail's numbers, with no DOM, so each rule is tested on its own
 // (scroll-rail-session.ts draws them; D-228, REQ-MOT-08).
 
-/** The rail's insets: under the bar, and above the page's foot, in CSS px. */
-export const RAIL_TOP_PX = 76;
-/** The bar is taller from 1024 px (lg:py-7), so the rail starts lower. */
-export const RAIL_TOP_WIDE_PX = 104;
-export const RAIL_WIDE_QUERY = "(width >= 64rem)";
-export const RAIL_BOTTOM_PX = 28;
-
 /** The thumb is never shorter than this, however long the page. */
 export const RAIL_MIN_THUMB_PX = 40;
 
@@ -19,9 +12,6 @@ export const RAIL_SHOWN_MS = 1200;
 
 /** A pointer this close to the rail's edge brings the rail up. */
 export const RAIL_EDGE_PX = 40;
-
-/** Below this the pointer is over the bar, which keeps the rail at rest. */
-export const RAIL_EDGE_TOP_PX = 90;
 
 /** Within this of the end, the page counts as scrolled to its end. */
 export const RAIL_END_PX = 1;

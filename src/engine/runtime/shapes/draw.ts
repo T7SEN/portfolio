@@ -67,17 +67,15 @@ export function arc(
 
 /**
  * The path with each corner replaced by an arc of the given radius, shrunk
- * where the sides beside a corner are too short for it. An open path keeps
- * its two ends.
+ * where the sides beside a corner are too short for it.
  */
-export function round(path: Ring, radius: number, closed = true): Ring {
+function round(path: Ring, radius: number): Ring {
   const count = path.length / 2;
   const out: Ring = [];
   const x = (index: number) => path[((index + count) % count) * 2] ?? 0;
   const y = (index: number) => path[((index + count) % count) * 2 + 1] ?? 0;
 
   for (let index = 0; index < count; index += 1) {
-    const isEnd = !closed && (index === 0 || index === count - 1);
     const px = x(index);
     const py = y(index);
     const ax = x(index - 1) - px;
@@ -87,7 +85,7 @@ export function round(path: Ring, radius: number, closed = true): Ring {
     const lengthA = Math.hypot(ax, ay);
     const lengthB = Math.hypot(bx, by);
     const cosine = (ax * bx + ay * by) / (lengthA * lengthB);
-    if (isEnd || !(Math.abs(cosine) < 0.9999)) {
+    if (!(Math.abs(cosine) < 0.9999)) {
       push(out, px, py);
       continue;
     }

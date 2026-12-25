@@ -62,6 +62,34 @@ describe("env check", () => {
     });
   });
 
+  it("REQ-SEC-01 REQ-SEC-03 REQ-PRIV-05 reads the spellings the build reads: a colon after the name, and a comment with no space before it", () => {
+    const text = `NEXT_PUBLIC_POSTHOG_KEY: ${REAL_TOKEN}\nTURNSTILE_SECRET_KEY=${PASS_SECRET}#note\nNOT_A_VALUE:x\n`;
+    expect(Object.fromEntries(envValues(text))).toEqual({
+      NEXT_PUBLIC_POSTHOG_KEY: REAL_TOKEN,
+      TURNSTILE_SECRET_KEY: PASS_SECRET,
+    });
+    // Each is the breach it would be in the build.
+    const read = envValues(text);
+    expect(placementBreaches(read, false).join("\n")).toContain(
+      "NEXT_PUBLIC_POSTHOG_KEY",
+    );
+    expect(placementBreaches(read, true).join("\n")).toContain(
+      "TURNSTILE_SECRET_KEY",
+    );
+  });
+
+  it("REQ-SEC-01 REQ-SEC-03 a quoted value ends at its own closing quote, whatever a comment after it holds", () => {
+    const text = `TURNSTILE_SECRET_KEY="${PASS_SECRET}" # the "test" key\nNEXT_PUBLIC_POSTHOG_KEY='${REAL_TOKEN}' # it's real\nRESEND_API_KEY=\`a\` # \`b\`\n`;
+    expect(Object.fromEntries(envValues(text))).toEqual({
+      TURNSTILE_SECRET_KEY: PASS_SECRET,
+      NEXT_PUBLIC_POSTHOG_KEY: REAL_TOKEN,
+      RESEND_API_KEY: "a",
+    });
+    expect(placementBreaches(envValues(text), true).join("\n")).toContain(
+      "TURNSTILE_SECRET_KEY",
+    );
+  });
+
   it("REQ-SEC-01 prints ok or missing and never a value", () => {
     const secret = "s3cr3t-value-123";
     const present = namesWithValues(`RESEND_API_KEY=${secret}\n`);
@@ -144,7 +172,7 @@ describe("the values a build would see", () => {
 describe("key placement", () => {
   it("REQ-SEC-03 the published test keys are the ones the handler refuses in Production", () => {
     // src/lib/env.ts holds the same list for the handler. Its quoted values
-    // of that shape, in file order: three site keys, then three secrets.
+    // of that shape, in file order: five site keys, then three secrets.
     const handler = readFileSync("src/lib/env.ts", "utf8");
     const listed = [...handler.matchAll(/"([123]x0{10,}[A-F]{2})"/g)].map(
       (match) => match[1],
@@ -153,7 +181,7 @@ describe("key placement", () => {
       ...TURNSTILE_TEST_KEYS.siteKeys,
       ...TURNSTILE_TEST_KEYS.secrets,
     ]);
-    expect(TURNSTILE_TEST_KEYS.siteKeys).toHaveLength(3);
+    expect(TURNSTILE_TEST_KEYS.siteKeys).toHaveLength(5);
     expect(TURNSTILE_TEST_KEYS.secrets).toHaveLength(3);
   });
 

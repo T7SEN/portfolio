@@ -2,11 +2,13 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { studyHref } from "../src/content";
 import {
+  analyticsStarted,
   asVisitor,
   CARD,
   CARD_KEEP,
   cardSettled,
   interceptAnalytics,
+  type AnalyticsLog,
 } from "./support/analytics";
 import {
   field,
@@ -22,6 +24,7 @@ import {
   menuDialog,
   paletteButton,
   paletteDialog,
+  paletteInput,
   soundPanel,
   soundSwitch,
   soundToggle,
@@ -105,10 +108,12 @@ async function press(
 
 const tap = (target: Locator) => () => target.tap({ timeout: 15_000 });
 
+let log: AnalyticsLog;
+
 test.beforeEach(async ({ page, context }) => {
   test.setTimeout(ENGINE_TIMEOUT_MS + 120_000);
   await asVisitor(page);
-  await interceptAnalytics(page);
+  log = await interceptAnalytics(page);
   await stubTurnstile(context);
   await withSoundHintSeen(context);
   await mockContact(page);
@@ -116,7 +121,7 @@ test.beforeEach(async ({ page, context }) => {
   await watchPresses(page);
 });
 
-test("REQ-PERF-02 on the home page every press of the bar, the overlays, the sound switches, the making-of, the form and Calm shows within 200 ms on a phone with a 4x CPU slowdown", async ({
+test("REQ-PERF-02 on the home page opening and closing the menu and the search, a letter in the search, both sound switches, the making-of, the form and Calm each show within 200 ms on a phone with a 4x CPU slowdown", async ({
   page,
 }) => {
   await slowDown(page);
@@ -124,6 +129,7 @@ test("REQ-PERF-02 on the home page every press of the bar, the overlays, the sou
   await waitForField(page);
   await waitForStory(page);
   await waitForHandlers(menuButton(page));
+  await analyticsStarted(page, log, { replay: true });
 
   const first = await press(page, "Menu, first open", tap(menuButton(page)));
   expect(first, "the browser timed the first press").toBeGreaterThan(0);
@@ -131,15 +137,18 @@ test("REQ-PERF-02 on the home page every press of the bar, the overlays, the sou
   await press(page, "Menu, closed by Esc", () => page.keyboard.press("Escape"));
   await expect(menuDialog(page)).toBeHidden();
   await press(page, "Menu, second open", tap(menuButton(page)));
+  await expect(menuDialog(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menuDialog(page)).toBeHidden();
 
   await press(page, "search, first open", tap(paletteButton(page)));
   await expect(paletteDialog(page)).toBeVisible();
   await press(page, "search, a letter", () => page.keyboard.press("w"));
+  await expect(paletteInput(page)).toHaveValue("w");
   await press(page, "search, Backspace", () =>
     page.keyboard.press("Backspace"),
   );
+  await expect(paletteInput(page)).toHaveValue("");
   await press(page, "search, closed by Esc", () =>
     page.keyboard.press("Escape"),
   );
@@ -151,6 +160,11 @@ test("REQ-PERF-02 on the home page every press of the bar, the overlays, the sou
   await press(page, "Sound, background on", tap(background));
   await expect(background).toBeChecked();
   await press(page, "Sound, background off", tap(background));
+  await expect(background).not.toBeChecked();
+  const ticks = soundSwitch(page, "Interface sounds");
+  const ticking = await ticks.isChecked();
+  await press(page, "Sound, interface sounds turned over", tap(ticks));
+  await expect(ticks).toBeChecked({ checked: !ticking });
   await page.keyboard.press("Escape");
 
   // Past the hero, where the analytics card shows.
@@ -185,13 +199,14 @@ test("REQ-PERF-02 on the home page every press of the bar, the overlays, the sou
   await press(page, "form, Send with nothing written", tap(sendButton(page)));
   await expect(field(page, "name")).toBeFocused();
   await press(page, "form, a letter", () => page.keyboard.press("h"));
+  await expect(field(page, "name")).toHaveValue("h");
 
   const calm = page
     .getByRole("contentinfo")
     .getByRole("switch", { name: /calm/i });
   await calm.scrollIntoViewIfNeeded();
-  // Calm took 160 to 224 ms before 23 Dec 2026 and swung from press to
-  // press, so it is pressed on and off three times.
+  // Calm swings from press to press more than the others, so it is pressed on
+  // and off three times.
   for (const turn of [1, 2, 3]) {
     await press(page, `Calm on, ${turn}`, tap(calm));
     await expect(calm).toBeChecked();
@@ -207,6 +222,7 @@ test("REQ-PERF-02 a link to another page and Turn off show within 200 ms on a ph
   await page.goto("/work");
   await waitForHandlers(menuButton(page));
   await cardSettled(page);
+  await analyticsStarted(page, log, { replay: true });
 
   const study = page.locator(
     `main a[href="${studyHref("coup-online")}"]:visible`,

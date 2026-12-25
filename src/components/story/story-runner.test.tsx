@@ -1033,8 +1033,14 @@ describe("the field's layout", () => {
       work: liftedBy(-4),
     });
 
+    // Where the frame came to rest is read once more after the last ends.
     transition("transitionend");
+    lift = -5;
     runFrame();
+    expect(bridge.setStage).toHaveBeenLastCalledWith({
+      hero,
+      work: liftedBy(-5),
+    });
     expect(frames).toHaveLength(0);
 
     stop();
@@ -1247,7 +1253,7 @@ describe("the field's layout", () => {
       stop();
     });
 
-    it("REQ-ENG-09 A14 cards that turn live once the field is ready are read on the next task, and none is sent while every card shows its still", () => {
+    it("REQ-ENG-09 cards that turn live once the field is ready are read on the next task, and none is sent while every card shows its still", () => {
       vi.useFakeTimers();
       try {
         page.position = 4000;

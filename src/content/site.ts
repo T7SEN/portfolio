@@ -29,8 +29,6 @@ export type Site = {
   };
 };
 
-// The tagline is T7SEN's own statement, accepted on 11 Nov 2026 with his
-// check still owed (phase P3.5, item 10).
 export const site = {
   name: "T7SEN",
   tagline: "Real-time worlds, built in the browser.",

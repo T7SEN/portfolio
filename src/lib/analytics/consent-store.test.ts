@@ -156,8 +156,8 @@ describe("consent store", () => {
     expect(back.data.get(CARD_STORAGE_KEY)).toBe("seen");
   });
 
-  describe("another tab (finding M9)", () => {
-    it("REQ-PRIV-01 M9 a storage event carries another tab's opt-out to this one", () => {
+  describe("another tab", () => {
+    it("REQ-PRIV-01 a storage event carries another tab's opt-out to this one", () => {
       const data = new Map<string, string>();
       const here = fakeWindow({ data });
       const there = fakeWindow({ data });
@@ -173,7 +173,7 @@ describe("consent store", () => {
       expect(listener).toHaveBeenCalledTimes(1);
     });
 
-    it("REQ-PRIV-06 M9 a storage event carries another tab's opt-in too", () => {
+    it("REQ-PRIV-06 a storage event carries another tab's opt-in too", () => {
       const data = new Map<string, string>();
       const here = fakeWindow({ data });
       const there = fakeWindow({ data });
@@ -187,7 +187,7 @@ describe("consent store", () => {
       expect(store.getSnapshot()).toEqual(ON_SEEN);
     });
 
-    it("REQ-PRIV-01 M9 the card closed in another tab closes here", () => {
+    it("REQ-PRIV-01 the card closed in another tab closes here", () => {
       const data = new Map<string, string>();
       const here = fakeWindow({ data });
       const store = createConsentStore(here.win);
@@ -199,7 +199,7 @@ describe("consent store", () => {
       expect(store.getSnapshot()).toEqual(ON_SEEN);
     });
 
-    it("REQ-PRIV-01 M9 storage cleared elsewhere (a null key) is read again", () => {
+    it("REQ-PRIV-01 storage cleared elsewhere (a null key) is read again", () => {
       const tab = fakeWindow();
       const store = createConsentStore(tab.win);
       store.subscribe(() => undefined);
@@ -208,10 +208,11 @@ describe("consent store", () => {
       tab.data.clear();
       tab.storageEvent(null);
 
-      expect(store.getSnapshot().analytics).toBe("on");
+      // The card was answered here, so it stays closed on this page.
+      expect(store.getSnapshot()).toEqual(ON_SEEN);
     });
 
-    it("REQ-PRIV-01 M9 a storage event for any other key changes nothing and wakes nobody", () => {
+    it("REQ-PRIV-01 a storage event for any other key changes nothing and wakes nobody", () => {
       const tab = fakeWindow();
       const store = createConsentStore(tab.win);
       const listener = vi.fn();
@@ -225,7 +226,7 @@ describe("consent store", () => {
       expect(listener).not.toHaveBeenCalled();
     });
 
-    it("REQ-PRIV-01 M9 listens for other tabs only while someone listens, and catches a change made meanwhile", () => {
+    it("REQ-PRIV-01 listens for other tabs only while someone listens, and catches a change made meanwhile", () => {
       const tab = fakeWindow();
       const store = createConsentStore(tab.win);
       expect(tab.raw.addEventListener).not.toHaveBeenCalled();
@@ -251,7 +252,7 @@ describe("consent store", () => {
     });
   });
 
-  describe("Do Not Track (answer 25)", () => {
+  describe("Do Not Track", () => {
     it.each<[string, Signals]>([
       ["navigator.doNotTrack of 1", { doNotTrack: "1" }],
       ["navigator.doNotTrack of yes", { doNotTrack: "yes" }],
@@ -316,7 +317,7 @@ describe("consent store", () => {
     });
   });
 
-  describe("storage unavailable (finding M9)", () => {
+  describe("storage unavailable", () => {
     function blocked() {
       const tab = fakeWindow();
       Object.defineProperty(tab.win, "localStorage", {
@@ -327,20 +328,20 @@ describe("consent store", () => {
       return tab;
     }
 
-    it("REQ-PRIV-01 M9 storage unavailable: storage that cannot be reached means analytics never load", () => {
+    it("REQ-PRIV-01 storage unavailable: storage that cannot be reached means analytics never load", () => {
       expect(createConsentStore(blocked().win).getSnapshot()).toEqual(
         NO_STORAGE,
       );
     });
 
-    it("REQ-PRIV-01 M9 storage unavailable: a missing localStorage means the same", () => {
+    it("REQ-PRIV-01 storage unavailable: a missing localStorage means the same", () => {
       const tab = fakeWindow();
       Object.defineProperty(tab.win, "localStorage", { value: null });
 
       expect(createConsentStore(tab.win).getSnapshot()).toEqual(NO_STORAGE);
     });
 
-    it("REQ-PRIV-01 M9 storage unavailable: storage that refuses writes cannot remember an opt-out, so analytics never load", () => {
+    it("REQ-PRIV-01 storage unavailable: storage that refuses writes cannot remember an opt-out, so analytics never load", () => {
       const tab = fakeWindow();
       tab.storage.setItem.mockImplementation(() => {
         throw new DOMException("Quota", "QuotaExceededError");
@@ -349,7 +350,7 @@ describe("consent store", () => {
       expect(createConsentStore(tab.win).getSnapshot()).toEqual(NO_STORAGE);
     });
 
-    it("REQ-PRIV-01 M9 storage unavailable: storage whose reads throw means the same", () => {
+    it("REQ-PRIV-01 storage unavailable: storage whose reads throw means the same", () => {
       const tab = fakeWindow();
       tab.storage.getItem.mockImplementation(() => {
         throw new DOMException("Blocked", "SecurityError");
@@ -358,7 +359,7 @@ describe("consent store", () => {
       expect(createConsentStore(tab.win).getSnapshot()).toEqual(NO_STORAGE);
     });
 
-    it("REQ-PRIV-06 M9 storage unavailable: opting in is refused and no call throws", () => {
+    it("REQ-PRIV-06 storage unavailable: opting in is refused and no call throws", () => {
       const store = createConsentStore(blocked().win);
       const listener = vi.fn();
       store.subscribe(listener);
@@ -372,7 +373,7 @@ describe("consent store", () => {
       expect(listener).not.toHaveBeenCalled();
     });
 
-    it("REQ-PRIV-01 M9 storage unavailable: an opt-out whose write fails still turns analytics off, and opting in is then refused", () => {
+    it("REQ-PRIV-01 storage unavailable: an opt-out whose write fails still turns analytics off, and opting in is then refused", () => {
       const tab = fakeWindow();
       const store = createConsentStore(tab.win);
       expect(store.getSnapshot()).toEqual(ON);
@@ -388,14 +389,32 @@ describe("consent store", () => {
       expect(store.getSnapshot()).toEqual(NO_STORAGE);
     });
 
-    it("REQ-PRIV-01 M9 storage unavailable: the check leaves nothing behind in working storage", () => {
+    it("REQ-PRIV-01 storage with room for the opt-out and not for the card's flag keeps the opt-out: analytics stay off here and after a reload", () => {
+      const tab = fakeWindow();
+      const store = createConsentStore(tab.win);
+      expect(store.getSnapshot()).toEqual(ON);
+      tab.storage.setItem.mockImplementation((key, value) => {
+        if (key === CARD_STORAGE_KEY) {
+          throw new DOMException("Quota", "QuotaExceededError");
+        }
+        tab.data.set(key, value);
+      });
+
+      store.optOut();
+      expect(store.getSnapshot().analytics).toBe("off");
+
+      const reloaded = createConsentStore(fakeWindow({ data: tab.data }).win);
+      expect(reloaded.getSnapshot()).toEqual({ ...CHOSEN, cardSeen: false });
+    });
+
+    it("REQ-PRIV-01 storage unavailable: the check leaves nothing behind in working storage", () => {
       const tab = fakeWindow();
       createConsentStore(tab.win).getSnapshot();
 
       expect(tab.data.size).toBe(0);
     });
 
-    it("REQ-PRIV-01 M9 storage unavailable outranks Do Not Track as the reason", () => {
+    it("REQ-PRIV-01 storage unavailable outranks Do Not Track as the reason", () => {
       const tab = blocked();
       (tab.raw.navigator as Signals).doNotTrack = "1";
 

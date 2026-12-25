@@ -1052,17 +1052,15 @@ describe("flow lines", () => {
       const innerB = b * low - width;
       expect(innerA).toBeGreaterThan(halfWidth);
       expect(innerB).toBeGreaterThan(halfHeight);
-      // The wordmark's corner inside the line's inner edge: the sum below 1
-      // (the review of 16 Nov 2026 found 1.06 to 1.37 before the ellipse
-      // grew for it).
+      // The wordmark's corner inside the line's inner edge: the sum below 1.
       expect(
         (halfWidth / innerA) ** 2 + (halfHeight / innerB) ** 2,
       ).toBeLessThanOrEqual(ORBIT_CLEAR);
       // Its sides on the screen, or no wider than the plain ellipse.
       const plain = orbitAxes(frame);
-      expect(
-        Math.min(a * high + width, plain.a * high + width + 1e-9),
-      ).toBeLessThanOrEqual(Math.max(frame.halfWidth, plain.a * high + width));
+      expect(a * high + width).toBeLessThanOrEqual(
+        Math.max(frame.halfWidth, plain.a * high + width) + 1e-9,
+      );
       // Grown alike, never shrunk, and never more than the cap.
       expect(a).toBeGreaterThanOrEqual(plain.a - 1e-9);
       expect(b).toBeGreaterThanOrEqual(plain.b - 1e-9);

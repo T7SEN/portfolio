@@ -13,7 +13,7 @@ export default function NotFound() {
     <Container className="py-12 sm:py-16">
       <h1 className="font-display text-title">Page not found</h1>
       <p className="mt-4 max-w-measure text-lead text-muted">
-        There is no page at this address.
+        Check the address, or go on from here.
       </p>
       <ul className="mt-8 flex flex-col">
         <li>

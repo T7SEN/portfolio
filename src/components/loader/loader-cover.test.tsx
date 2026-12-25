@@ -18,6 +18,8 @@ import {
   CALM_FADE_MS,
   CALM_KEY,
   EXIT_LIMIT_MS,
+  LABEL_FADE_MS,
+  PHONE_QUERY,
   PIXEL_RATIO_CAP,
 } from "./loader-config";
 import type {
@@ -253,6 +255,7 @@ describe("LoaderCover", () => {
     }
     const label = doc.querySelector('[data-part="loader-label"]');
     expect(label?.classList.contains("inset-x-0")).toBe(true);
+    expect(label?.classList.contains(`duration-${LABEL_FADE_MS}`)).toBe(true);
     // In px from the middle, where the scene lays the label and its patch.
     const wide = sceneLayout(1280, 800, false).labelTop - 400;
     const phone = sceneLayout(375, 812, true).labelTop - 406;
@@ -309,10 +312,54 @@ describe("LoaderCover", () => {
       window.innerWidth,
       window.innerHeight,
       PIXEL_RATIO_CAP,
+      false,
     );
   });
 
-  it("REQ-LOAD-01 A14 names each step as it runs, streams the GPU test's share and says Field ready over the real count", async () => {
+  it("REQ-LOAD-01 REQ-A11Y-06 a phone turned while the cover is up gives the scene its new layout, so the label keeps its dark patch", async () => {
+    let isPhone = false;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === PHONE_QUERY && isPhone,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const fake = await mountCover();
+    expect(fake.create.mock.calls[0]?.[1]).toMatchObject({ phone: false });
+
+    isPhone = true;
+    window.dispatchEvent(new Event("resize"));
+    await advance(20);
+    expect(fake.scene.resize.mock.lastCall?.[3]).toBe(true);
+
+    isPhone = false;
+    window.dispatchEvent(new Event("resize"));
+    await advance(20);
+    expect(fake.scene.resize.mock.lastCall?.[3]).toBe(false);
+  });
+
+  it("REQ-LOAD-01 a scroll that still happens under the cover, a position the browser restores, is taken back to the top until it lifts", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockReturnValue(undefined);
+    const at = vi.spyOn(window, "scrollY", "get").mockReturnValue(0);
+    const fake = await mountCover();
+    window.dispatchEvent(new Event("scroll"));
+    expect(scrollTo, "nothing to take back").not.toHaveBeenCalled();
+
+    at.mockReturnValue(1200);
+    window.dispatchEvent(new Event("scroll"));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+
+    at.mockReturnValue(0);
+    await send(...TIER_2_FIELD);
+    await advance(MIN_COVER_MS + READY_HOLD_MS);
+    await act(async () => fake.finishExit());
+    expect(cover()).toBeNull();
+    scrollTo.mockClear();
+    at.mockReturnValue(1200);
+    window.dispatchEvent(new Event("scroll"));
+    expect(scrollTo, "the page is the visitor's again").not.toHaveBeenCalled();
+  });
+
+  it("REQ-LOAD-01 names each step as it runs, streams the GPU test's share and says Field ready over the real count", async () => {
     const fake = await mountCover();
     expect(words()).toBe("01 / 04Loading the engine");
 
@@ -336,7 +383,7 @@ describe("LoaderCover", () => {
     const share = fake.progress.at(-1)?.test ?? 0;
     expect(share).toBeGreaterThan(0.45);
     expect(share).toBeLessThanOrEqual(0.5);
-    // The light scene stays off until a measurement asks for it.
+    // The light scene stays off (LIGHT_DURING_TEST).
     expect(fake.scene.setEffort).not.toHaveBeenCalled();
 
     await send({ type: "tierChosen", tier: 1, reason: "probe-pass" });
@@ -358,7 +405,7 @@ describe("LoaderCover", () => {
     );
   });
 
-  it("REQ-LOAD-01 A14 where no test runs, step 3's words never show", async () => {
+  it("REQ-LOAD-01 where no test runs, step 3's words never show", async () => {
     await mountCover();
     const seen: string[] = [];
     await act(async () => loaderStore.engineLoaded());
@@ -593,6 +640,7 @@ describe("LoaderCover", () => {
     for (const reason of ["calm", "reduced"]) {
       html.setAttribute("data-loader-off", reason);
       const fake = fakeScene();
+      const written = vi.spyOn(html, "setAttribute");
       await mount(<Page fake={fake} />);
       expect(cover()).toBeNull();
       expect(fake.load).not.toHaveBeenCalled();
@@ -600,6 +648,9 @@ describe("LoaderCover", () => {
         false,
       );
       expect(html.getAttribute("data-loader-off")).toBe(reason);
+      // The inline script had written it already, so only the call shows it.
+      expect(written).toHaveBeenCalledWith("data-loader-off", reason);
+      written.mockRestore();
 
       await act(async () => root?.unmount());
       root = null;
@@ -768,7 +819,7 @@ describe("LoaderCover", () => {
       expect(cover()).toBeNull();
     });
 
-    it("REQ-LOAD-01 A14 starts from the steps the engine has already passed, not from what an earlier cover left", async () => {
+    it("REQ-LOAD-01 starts from the steps the engine has already passed, not from what an earlier cover left", async () => {
       // A full load whose cover lifted at the time limit, its words frozen
       // on "Opening the page", while the engine went on loading.
       const fake = await mountCover();

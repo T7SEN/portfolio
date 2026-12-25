@@ -158,7 +158,7 @@ describe("security headers", () => {
   );
 
   it.each(MODES)(
-    "REQ-SEC-02 no Strict-Transport-Security line in the %s headers: the host's own stays [T7SEN, 17 Nov 2026]",
+    "REQ-SEC-02 no Strict-Transport-Security line in the %s headers: the host's own stays",
     (mode) => {
       expect(
         securityHeaders(mode).map(({ key }) => key.toLowerCase()),

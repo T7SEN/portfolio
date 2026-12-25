@@ -98,10 +98,11 @@ describe("parseContact", () => {
     const local = "a".repeat(64);
     const domain = `${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.com`;
     const full = formPayload({
-      name: "n".repeat(CONTACT_LIMITS.name),
+      // Three bytes for one unit of the limit is the most UTF-8 takes: an
+      // emoji's four are spread over two.
+      name: "\u4E2D".repeat(CONTACT_LIMITS.name),
       email: `${local}@${domain}`,
-      // Four bytes a character pair, the widest UTF-8 there is.
-      message: "\u{1F30C}".repeat(CONTACT_LIMITS.message / 2),
+      message: "\u4E2D".repeat(CONTACT_LIMITS.message),
       token: "t".repeat(CONTACT_LIMITS.token),
     });
     expect((full.email as string).length).toBe(CONTACT_LIMITS.email);

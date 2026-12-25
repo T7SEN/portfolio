@@ -41,7 +41,7 @@ export type Tier = 1 | 2 | 3;
 /**
  * One line in two forms. The still form is true on every tier and is the one
  * in the static HTML; the gpu form speaks of the live field, so it shows only
- * while a tier 1 or 2 field is on screen (A14).
+ * while a tier 1 or 2 field is on screen.
  */
 export type TierLines = { gpu: Text; still: Text };
 
@@ -136,6 +136,20 @@ export type CodeExcerpt = {
   code: string;
 };
 
+/**
+ * One open source the work draws on, as a sentence with two links in it:
+ * before, the source, by, the licence, after.
+ */
+export type SourceCredit = {
+  before: Text;
+  source: Link;
+  by: Text;
+  licence: Link;
+  after: Text;
+};
+
+export type Credits = { lead: Text; sources: NonEmpty<SourceCredit> };
+
 // The seven parts run from summary to links, in this order on the page.
 export type FullStudy = {
   kind: "full";
@@ -171,6 +185,8 @@ export type FullStudy = {
    * (REQ-CNT-06).
    */
   quotes?: NonEmpty<Quote> | Marker;
+  /** The open sources the work draws on, after the seven parts. */
+  credits?: Credits;
 };
 
 type ShortStudyBase = {

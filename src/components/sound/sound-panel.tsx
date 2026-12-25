@@ -90,11 +90,11 @@ export type SoundPanelBodyProps = {
 };
 
 /**
- * The panel's two switches [T7SEN, 15 Nov 2026]: Background (the bed) and
- * Interface sounds (the ticks), each on or off on its own. A background
- * waiting for the first click is on, as the pill says. A setting that could
- * not start says so in its line and, once, in a polite status region, since
- * a description that changes is not read out (WCAG 4.1.3).
+ * The panel's two switches: Background (the bed) and Interface sounds (the
+ * ticks), each on or off on its own. A background waiting for the first click
+ * is on, as the pill says. A setting that could not start says so in its line
+ * and, once, in a polite status region, since a description that changes is not
+ * read out (WCAG 4.1.3).
  */
 export function SoundPanelBody({
   status,

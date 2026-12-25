@@ -30,7 +30,7 @@ describe("loader words", () => {
     );
   });
 
-  it("REQ-LOAD-01 A14 says Field ready over the readout of the count the field draws", () => {
+  it("REQ-LOAD-01 says Field ready over the readout of the count the field draws", () => {
     expect(
       loaderLabel({
         step: null,
@@ -54,7 +54,7 @@ describe("loader words", () => {
     ).toBe("Tier 2 · WebGL2 · 100K particles");
   });
 
-  it("REQ-LOAD-01 A14 REQ-TIER-03 never says Field ready on tier 3: it states the still", () => {
+  it("REQ-LOAD-01 REQ-TIER-03 never says Field ready on tier 3: it states the still", () => {
     const still = loaderLabel({
       step: null,
       outcome: "still",

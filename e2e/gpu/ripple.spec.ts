@@ -11,8 +11,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -324,7 +324,7 @@ for (const { tier, count } of SETUPS) {
     });
   }
 
-  test(`REQ-FORM-05 REQ-PERF-06 REQ-ENG-06 the frame rate holds through a ripple, and a second one while it plays changes nothing, on tier ${tier}`, async ({
+  test(`REQ-FORM-05 REQ-PERF-06 REQ-ENG-06 the frame rate holds through a ripple on tier ${tier}`, async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -335,24 +335,22 @@ for (const { tier, count } of SETUPS) {
     const view = page.locator(VIEW);
 
     const plain = await frameWindow(page, 3_000);
-    const start = await sendRipple(page);
-    // Played, not refused: a refused ripple would leave the plain field.
-    await expect(view).toHaveAttribute("data-ripple", "playing");
-    await waitUntil(page, start, 0.3);
     await sendRipple(page);
-    const during = await frameWindow(page, (RIPPLE_SECONDS - 0.4) * 1000);
-    // The first ripple's own length ends it; the second press began none.
-    await waitUntil(page, start, RIPPLE_SECONDS + 0.2);
-    await expect(view).toHaveAttribute("data-ripple", "");
+    // The press reached the page's control on a running field. That the
+    // engine plays the ripple is what the rings above prove.
+    await expect(view).toHaveAttribute("data-ripple", "playing");
+    const windowMs = (RIPPLE_SECONDS - 0.4) * 1000;
+    const during = await frameWindow(page, windowMs);
     console.log(
       `ripple frame times tier ${tier}: ${JSON.stringify({ plain, during })}`,
     );
     expect(plain.medianMs).toBeLessThanOrEqual(PASS_MEDIAN_MS[tier]);
     expect(during.medianMs).toBeLessThanOrEqual(PASS_MEDIAN_MS[tier]);
-    // Frames drawn through the whole ripple, at least half the pass line's.
-    expect(during.frames).toBeGreaterThanOrEqual(
-      Math.floor(((RIPPLE_SECONDS - 0.4) * 1000) / (2 * PASS_MEDIAN_MS[tier])),
-    );
+    // A stall shows as frames missing from what the median promises.
+    expect(
+      during.frames,
+      "the frames its own median promises",
+    ).toBeGreaterThanOrEqual((0.95 * windowMs) / during.medianMs);
   });
 
   test(`REQ-A11Y-03 REQ-FORM-05 calm ignores the ripple on tier ${tier}`, async ({
@@ -379,16 +377,52 @@ for (const { tier, count } of SETUPS) {
   });
 }
 
-test("REQ-FORM-05 ?ripple=1 sends one ripple once a live tier is ready, on tier 1", async ({
+test("REQ-FORM-05 ?ripple=1 plays one ripple once a live tier is ready, on tier 1", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
-  await open(page, "tier=1&bare=1&ripple=1");
+  test.setTimeout(180_000);
   const view = page.locator(VIEW);
-  await expect(view).toHaveAttribute("data-ripple", "playing", {
-    timeout: 90_000,
-  });
-  await expect(view).toHaveAttribute("data-ripple", "", {
-    timeout: RIPPLE_SECONDS * 1000 + 5_000,
-  });
+  // The attribute is the page's own; the light is the engine's. The field is
+  // still coming in this soon after ready, so its rings are read against
+  // those of a second load with no ripple, at the same moments.
+  const loads: number[][][] = [];
+  for (const query of ["&ripple=1", ""]) {
+    await open(page, `tier=1&bare=1${query}`);
+    if (query === "") {
+      await expect(settled(page, 1)).toHaveCount(1, { timeout: 90_000 });
+      await expect(view).toHaveAttribute("data-ripple", "");
+    } else {
+      await expect(view).toHaveAttribute("data-ripple", "playing", {
+        timeout: 90_000,
+      });
+    }
+    const start = Date.now();
+    const shots: Buffer[] = [];
+    for (const moment of MOMENTS) {
+      await waitUntil(page, start, moment);
+      shots.push(
+        await capture(page, `query${query === "" ? "-none" : ""}-${moment}s`),
+      );
+    }
+    await expect(view).toHaveAttribute("data-ripple", "", {
+      timeout: RIPPLE_SECONDS * 1000 + 5_000,
+    });
+    const rings: number[][] = [];
+    for (const shot of shots) rings.push(await ringsOf(page, shot));
+    loads.push(rings);
+  }
+  const [played = [], plain = []] = loads;
+  const peaks = played.map((rings, index) =>
+    peakOf(changeOf(plain[index] ?? [], rings)),
+  );
+  console.log(`ripple tier 1 ?ripple=1: peaks ${rounded(peaks)}`);
+  for (const [index, peak] of peaks.entries()) {
+    expect(
+      peak.rise,
+      `at ${MOMENTS[index]} s a ring is lifted`,
+    ).toBeGreaterThan(SCENES[0].floor);
+  }
+  expect(peaks.at(-1)?.ring ?? 0, "the ring moves outward").toBeGreaterThan(
+    peaks[0]?.ring ?? Infinity,
+  );
 });

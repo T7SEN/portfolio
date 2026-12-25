@@ -22,8 +22,14 @@ export const SCROLL_QUIET_MS = 250;
  */
 export const PRESS_MS = 1000;
 
+/**
+ * How long after a finger or a pen lifts its click may still come. A mouse's
+ * click follows the lift in the same task; a tap's is an event of its own.
+ */
+export const TAP_CLICK_MS = 300;
+
 /** What a click ticks "select" on: links, buttons and the controls like them. */
-export const PRESS_TARGETS = [
+const PRESS_TARGETS = [
   "a[href]",
   "button",
   '[role="button"]',
@@ -37,7 +43,7 @@ export const PRESS_TARGETS = [
 ].join(", ");
 
 /** What a mouse ticks "hover" on: links, buttons and switches. */
-export const HOVER_TARGETS = [
+const HOVER_TARGETS = [
   "a[href]",
   "button",
   '[role="button"]',
@@ -66,9 +72,9 @@ function isDisabled(element: Element): boolean {
 }
 
 /**
- * The interface sounds everywhere [T7SEN, 15 Nov 2026], from one set of
- * listeners on the window. Returns the teardown. The store plays nothing
- * while the interface sounds are off, so this asks freely.
+ * The interface sounds everywhere, from one set of listeners on the window.
+ * Returns the teardown. The store plays nothing while the interface sounds are
+ * off, so this asks freely.
  *
  * - select: a click (mouse, touch, or Enter and Space, which arrive as
  *   clicks) on a link, button, switch, option or tab, a summary, or a
@@ -147,12 +153,14 @@ export function startInterfaceTicks(
     pressTimer = win.setTimeout(endPointerPress, PRESS_MS);
   };
 
-  // The click, if one comes, follows the lift in the same task and ends the
-  // press itself; otherwise the press ends just after the lift.
-  const onPressLift = () => {
+  // The click, if one comes, ends the press itself. A mouse's follows the
+  // lift in the same task, so without one the press ends just after; a tap's
+  // may take up to TAP_CLICK_MS. A cancelled press brings no click.
+  const onPressLift = (event: PointerEvent) => {
     if (!isPointerPress) return;
     if (pressTimer !== null) win.clearTimeout(pressTimer);
-    pressTimer = win.setTimeout(endPointerPress, 0);
+    const isTap = event.type === "pointerup" && event.pointerType !== "mouse";
+    pressTimer = win.setTimeout(endPointerPress, isTap ? TAP_CLICK_MS : 0);
   };
 
   const onClickStart = () => {

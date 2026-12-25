@@ -312,12 +312,13 @@ describe("PaletteDialog", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("REQ-NAV-04 a search reaches every Go to row the empty list leaves out: the short studies, the home chapters, All work and the v1 archive", async () => {
+  it("REQ-NAV-04 a search reaches every Go to row the empty list leaves out: Home, the short studies, the home chapters, All work, the v1 archive and Privacy", async () => {
     await render();
     await openPalette();
     await type("home");
     expect(labels()).toEqual(
       expect.arrayContaining([
+        "Home",
         "Home: Work",
         "Home: Making-of",
         "Home: About",
@@ -334,8 +335,12 @@ describe("PaletteDialog", () => {
     expect(labels()).toContain("v1 archive");
     await type("all work");
     expect(labels()).toContain("All work, no 3D");
+    await type("privacy");
+    expect(labels()).toContain("Privacy");
     await type("");
-    expect(labels()).not.toContain("v1 archive");
+    for (const hidden of ["Home", "v1 archive", "Privacy"]) {
+      expect(labels()).not.toContain(hidden);
+    }
   });
 
   it("REQ-NAV-04 REQ-A11Y-02 is a dialog named Command palette, its search labelled Search commands, its results a listbox of options in Go to, Settings and Actions", async () => {
@@ -760,7 +765,7 @@ describe("PaletteDialog", () => {
     expect(document.activeElement).toBe(input());
   });
 
-  it("REQ-TIER-04 A14 choosing a tier forces it for the visit, says so, and shows the tier only once it has drawn", async () => {
+  it("REQ-TIER-04 choosing a tier forces it for the visit, says so, and shows the tier only once it has drawn", async () => {
     tierStore.apply({ type: "tierChosen", tier: 1, reason: "probe-pass" });
     tierStore.apply({ type: "ready", tier: 1, particles: 1_000_000 });
     await render();
@@ -783,7 +788,7 @@ describe("PaletteDialog", () => {
     );
   });
 
-  it("REQ-TIER-04 A14 a forced tier 1 that fell back to WebGL2 says what was asked, what runs and why", async () => {
+  it("REQ-TIER-04 a forced tier 1 that fell back to WebGL2 says what was asked, what runs and why", async () => {
     tierChoiceStore.set(1);
     await render();
     await openPalette();
@@ -812,7 +817,7 @@ describe("PaletteDialog", () => {
     ).toBe(why);
   });
 
-  it("REQ-TIER-04 A14 on a page with no field the tier page says the choice waits for one, even after the home page drew a tier; on the home page it never says so", async () => {
+  it("REQ-TIER-04 on a page with no field the tier page says the choice waits for one, even after the home page drew a tier; on the home page it never says so", async () => {
     // The home page's field reported before the move to /work.
     act(() => {
       tierStore.apply({ type: "tierChosen", tier: 1, reason: "probe-pass" });
@@ -861,7 +866,7 @@ describe("PaletteDialog", () => {
     expect(fakes.egg).toHaveBeenLastCalledWith("mark");
   });
 
-  it("REQ-NAV-05 A14 an egg that cannot play says why in the palette, which stays open", async () => {
+  it("REQ-NAV-05 an egg that cannot play says why in the palette, which stays open", async () => {
     await render();
     await openPalette();
 
@@ -878,7 +883,7 @@ describe("PaletteDialog", () => {
     expect(status()).toBe(
       "This device shows a still frame of the field, so it cannot move.",
     );
-    // A still frame the visitor chose is named as their choice (A14).
+    // A still frame the visitor chose is named as their choice.
     act(() => tierChoiceStore.set(3));
     await press("Enter");
     expect(status()).toBe(paletteCopy.eggRefusals["still-chosen"]);
@@ -899,8 +904,35 @@ describe("PaletteDialog", () => {
     await openPalette();
     await type("gg");
     await press("Enter");
-    expect(status()).toBe(
-      "There is no field on this page. The home page plays it.",
+    expect(status()).toBe(paletteCopy.eggRefusals["no-field-page"]);
+  });
+
+  it("REQ-NAV-05 a refusal's line goes once the visitor opens the tier page or runs another row", async () => {
+    fakes.egg.mockReturnValue({ played: false, reason: "calm" });
+    const refuse = async () => {
+      await type("gg");
+      await press("Enter");
+      expect(status()).toBe(paletteCopy.eggRefusals.calm);
+      await type("");
+    };
+    await render();
+    await openPalette();
+    await refuse();
+    await run("Quality tier");
+    expect(status()).toBe("");
+    await press("Backspace");
+    // A row whose own result comes later, or never here.
+    await refuse();
+    await run("Background sound");
+    expect(status()).toBe("");
+
+    // The same words after a cleared line are a new node, so they are heard.
+    await refuse();
+    const said = document.querySelector('[data-part="palette-status"] p');
+    await run("Background sound");
+    await refuse();
+    expect(document.querySelector('[data-part="palette-status"] p')).not.toBe(
+      said,
     );
   });
 
@@ -922,7 +954,7 @@ describe("PaletteDialog", () => {
     expect(dialog()).not.toBeNull();
   });
 
-  it("REQ-NAV-04 rule A11 a copy that fails shows the address selected with a line saying so, never Copied", async () => {
+  it("REQ-NAV-04 a copy that fails, never silently, shows the address selected with a line saying so, never Copied", async () => {
     fakes.copy.mockResolvedValue(false);
     await render();
     await openPalette();
@@ -943,6 +975,25 @@ describe("PaletteDialog", () => {
     expect(document.activeElement).toBe(address);
     expect(address?.selectionStart).toBe(0);
     expect(address?.selectionEnd).toBe(site.email.length);
+
+    // Again from the search: the words promise the address selected again.
+    address?.setSelectionRange(0, 0);
+    input().focus();
+    await press("Enter");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fakes.copy).toHaveBeenCalledTimes(2);
+    expect(status()).toBe(paletteCopy.copyFailed);
+    expect(document.activeElement).toBe(address);
+    expect(address?.selectionStart).toBe(0);
+    expect(address?.selectionEnd).toBe(site.email.length);
+
+    // The line and its address go together once another view opens.
+    input().focus();
+    await run("Quality tier");
+    expect(status()).toBe("");
+    expect(dialog()?.querySelector('[data-part="palette-address"]')).toBeNull();
   });
 
   it("REQ-NAV-04 Ask for my CV opens an email with its subject and closes the palette", async () => {
@@ -955,7 +1006,7 @@ describe("PaletteDialog", () => {
     expect(overlayStore.getSnapshot()).toBeNull();
   });
 
-  it("REQ-PRIV-06 REQ-PRIV-01 the analytics action turns analytics off and on again; the row shows the press on offer and the state, and the palette stays open and says the result", async () => {
+  it("REQ-PRIV-06 REQ-PRIV-01 the analytics setting turns analytics off and on again; the row shows the state, and the palette stays open and says the result", async () => {
     fakes.optOut.mockImplementation(() =>
       fakes.consent.set({ analytics: "off", reason: "chosen", cardSeen: true }),
     );
@@ -973,7 +1024,7 @@ describe("PaletteDialog", () => {
     // The row's value shows the same, so the words are not on screen twice.
     expect(statusShown()).toBe(false);
     expect(fakes.ticks.slice(-1)).toEqual(["select"]);
-    // The same row stays active under its new words.
+    // The row keeps its name and stays active.
     expect(activeLabel()).toBe("Analytics");
 
     await press("Enter");
@@ -990,7 +1041,7 @@ describe("PaletteDialog", () => {
       consentCopy.palette.announce.storage,
     ],
   ] as const)(
-    "REQ-PRIV-06 rule A11 with analytics off by %s the action changes nothing and the palette says why on screen",
+    "REQ-PRIV-06 with analytics off by %s the setting changes nothing and the palette says why on screen",
     async (reason, value, words) => {
       fakes.consent.set({ analytics: "off", reason, cardSeen: true });
       await render();
@@ -1035,11 +1086,16 @@ describe("PaletteDialog", () => {
   it("REQ-NAV-04 every open starts afresh: the first page, an empty search, the first row", async () => {
     await render();
     await openPalette();
-    await type("coup");
+    await run("Quality tier");
+    await type("tier");
+    const back = () => dialog()?.querySelector('[data-part="palette-back"]');
+    expect(back()).not.toBeNull();
     await press("Escape");
     await settle();
 
     await openPalette();
+    expect(dialog()).not.toBeNull();
+    expect(back()).toBeNull();
     expect(input().value).toBe("");
     expect(activeLabel()).toBe("Making-of: this site");
   });

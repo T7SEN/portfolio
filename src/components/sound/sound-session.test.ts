@@ -47,7 +47,7 @@ const voices = vi.hoisted(() => {
 vi.mock("./voices", () => ({
   BED: "rain-at-sea",
   BEDS: {
-    "rain-at-sea": { label: "Rain at sea", files: [], gain: 0.5 },
+    "rain-at-sea": { files: [], gain: 0.5 },
   },
   TICK_ROOM_S: 1,
   createOutput: voices.createOutput,
@@ -122,7 +122,7 @@ describe("sound session", () => {
     await session.play();
     expect(voices.loadBed).toHaveBeenCalledExactlyOnceWith(
       ctx,
-      { label: "Rain at sea", files: [], gain: 0.5 },
+      { files: [], gain: 0.5 },
       expect.any(Function),
     );
     const fetchFile = voices.loadBed.mock.calls[0]?.[2] as (
@@ -136,7 +136,7 @@ describe("sound session", () => {
     });
   });
 
-  it("REQ-SND-01 A11 a recording that has not loaded in LOAD_LIMIT_MS is given up: its fetch aborted, the play rejected, and the next play fetches again (D-180)", async () => {
+  it("REQ-SND-01 a recording that has not loaded in LOAD_LIMIT_MS is given up: its fetch aborted, the play rejected, and the next play fetches again (D-180)", async () => {
     vi.useFakeTimers();
     const signals: AbortSignal[] = [];
     const load = vi.fn(
@@ -187,7 +187,7 @@ describe("sound session", () => {
     expect(recordingLoad.load).toHaveBeenCalledTimes(1);
   });
 
-  it("REQ-SND-01 A11 a recording that will not load rejects the play, and the next play loads it again", async () => {
+  it("REQ-SND-01 a recording that will not load rejects the play, and the next play loads it again", async () => {
     const load = vi
       .fn<
         (context: AudioContext, signal: AbortSignal) => Promise<AudioBuffer>

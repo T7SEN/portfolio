@@ -17,8 +17,7 @@ import { StoryScene } from "./story-scene";
 // the work chapter in study order (data-work-step), so the shape on screen
 // belongs to the row at the middle of the viewport (REQ-SCR-01). The short
 // studies have no shape, so they are cards after the rows, not steps. The
-// chapter's length is its content: the other chapters are sized round it
-// (app/page.tsx).
+// chapter's length is its content.
 export function WorkSection() {
   const { work } = pages.home;
 

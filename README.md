@@ -1,8 +1,8 @@
 # portfolio
 
-The source of t7sen.com, version 2: a WebGPU portfolio by T7SEN, built around a live particle field that re-forms into each project, with every project one click away.
+The source of t7sen.com, version 2: a WebGPU portfolio by T7SEN. Its live particle field re-forms into each full case study, and every project is one click away.
 
-Status: early build. Until launch, t7sen.com serves a holding page from another branch.
+Status: built, in its final checks. Until launch, t7sen.com serves a holding page from another branch.
 
 ## Stack
 

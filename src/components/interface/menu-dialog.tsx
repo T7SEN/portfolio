@@ -99,7 +99,7 @@ const SETTLED = "data-settled";
  * site's other pages. Focus moves in on open (to the current study's row, or
  * the first), stays inside while open (Radix's focus scope, trapped and
  * looping), and goes back on close to where it was when the menu opened.
- * From D-227 it opens as a halftone out of Menu and closes back into it,
+ * It opens as a halftone out of Menu and closes back into it (D-227),
  * fading in calm mode and under reduced motion (REQ-MOT-07).
  */
 export default function MenuDialog() {
@@ -280,11 +280,11 @@ export default function MenuDialog() {
     [endStill],
   );
 
-  // A link to another page of the site leaves the menu over the move: the
-  // new page draws under it and the menu closes off it once the path has
-  // changed (above), or after LEAVE_LIMIT_MS [T7SEN, 22 Nov 2026]. A link to
-  // the page on screen, or out of the site, ends the menu at once. A click
-  // that opens a new tab or window leaves the menu open.
+  // A link to another page of the site leaves the menu over the move: the new
+  // page draws under it and the menu closes off it once the path has changed
+  // (above), or after LEAVE_LIMIT_MS. A link to the page on screen, or out of
+  // the site, ends the menu at once. A click that opens a new tab or window
+  // leaves the menu open.
   function onMenuClick(event: MouseEvent<HTMLElement>) {
     if (event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -544,10 +544,10 @@ function MenuBody({ pathname }: { pathname: string | null }) {
               ))}
             </ul>
           </nav>
-          {/* Calm in the menu too [T7SEN, 15 Nov 2026], the hero's corner
-              switch, so it is one press away from every page's bar. Beside
-              it, small, the privacy page [T7SEN, 19 Nov 2026]: in mono, as
-              the footer's copyright row has it, not among the main pages. */}
+          {/* Calm in the menu too, the hero's corner switch, so it is one
+              press away from every page's bar. Beside it, small, the
+              privacy page: in mono, as the footer's copyright row has it,
+              not among the main pages. */}
           <div
             data-sweep-part="part"
             className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 sm:mt-8"
@@ -655,7 +655,10 @@ function ProjectRow({ row, active, current, onActive }: ProjectRowProps) {
         tone={row.inProgress ? "violet" : "muted"}
         className={cx(
           "col-start-2 sm:col-start-auto sm:text-end lg:col-start-2 lg:text-start xl:col-start-auto xl:text-end",
-          !row.inProgress && "group-data-[active=true]:text-text",
+          // On the row's raised fill violet falls under 4.5 to 1.
+          row.inProgress
+            ? "group-data-[active=true]:text-glow"
+            : "group-data-[active=true]:text-text",
         )}
       />
     </Link>
@@ -668,8 +671,8 @@ const canAnimate = <T extends Element>(element: T | null): element is T =>
 // The project in hover or focus, framed as the preview draws it. A full
 // study shows its shape as the field forms it (its tier 3 still); a short
 // study has no shape, so its frame holds only what its card already shows,
-// its badge and its stack. Hidden below 1024 px, where the list takes the
-// whole width.
+// its badge and its stack. Below 1024 px it is a compact card after the
+// links.
 function ProjectPreview({ row }: { row: MenuRow }) {
   // The words and a short study's badge follow the row a beat late: they
   // go, then the new ones come in (REQ-MOT-07, PREVIEW). The stills swap
@@ -780,11 +783,11 @@ function ProjectPreview({ row }: { row: MenuRow }) {
       aria-label={menuCopy.previewName(row.title)}
       data-part="menu-preview"
       data-sweep-part="part"
-      // Below 1024 px it follows the list, the links and Calm, filling the
-      // room a phone's menu left empty [T7SEN, 15 Nov 2026: "Preview card
-      // below (Recommended)"]: a compact card, the frame small beside the
-      // line, so it fits that room rather than a screen of its own. With
-      // large text the words go under the frame, where they keep their room.
+      // Below 1024 px it follows the list, the links and Calm, filling the room
+      // a phone's menu would leave empty: a compact card, the frame small
+      // beside the line, so it fits that room rather than a screen of its own.
+      // With large text the words go under the frame, where they keep their
+      // room.
       className="max-lg:flex max-lg:max-w-xl max-lg:flex-wrap max-lg:items-center max-lg:gap-x-4 max-lg:gap-y-3 lg:pt-10"
     >
       <div

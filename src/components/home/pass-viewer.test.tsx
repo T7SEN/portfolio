@@ -246,6 +246,12 @@ describe("the pass viewer in the static HTML", () => {
     expect(section?.querySelector("h2")?.textContent).toBe(
       pages.home.makingOf.title,
     );
+    expect(section?.querySelector("h2")?.hasAttribute("data-story-title")).toBe(
+      true,
+    );
+    expect(section?.querySelector("[data-pass-viewer]")?.textContent).toContain(
+      "03 / Making-of",
+    );
     expect(section?.querySelector("[data-story-intro]")?.textContent).toBe(
       pages.home.makingOf.intro,
     );
@@ -285,7 +291,7 @@ describe("live or still", () => {
   ) => ({ tier, ready, look });
   const middle = { isSliding: true, holdsMark: true };
 
-  it("REQ-ENG-09 A14 only the middle card of a sliding row can be live: a still grid and every other card show their stills", () => {
+  it("REQ-ENG-09 only the middle card of a sliding row can be live: a still grid and every other card show their stills", () => {
     for (const pass of PASSES) {
       for (const place of [
         { isSliding: false, holdsMark: false },
@@ -299,7 +305,7 @@ describe("live or still", () => {
     }
   });
 
-  it("REQ-ENG-09 A14 the middle card is live only on a drawn tier 1 or 2 halftone field, for a pass its tier draws", () => {
+  it("REQ-ENG-09 the middle card is live only on a drawn tier 1 or 2 halftone field, for a pass its tier draws", () => {
     for (const pass of PASSES) {
       expect(isPassLive(pass, snapshot(null, false, null), middle)).toBe(false);
       expect(isPassLive(pass, snapshot(1, false, null), middle)).toBe(false);
@@ -732,8 +738,8 @@ describe("the pass viewer, running", () => {
         "isolate",
       ]),
     );
-    // The chapter's heading heads the held screen [T7SEN, 16 Nov 2026], so
-    // it stays in view with the cards; the row fills the rest, centred.
+    // The chapter's heading heads the held screen, so it stays in view with
+    // the cards; the row fills the rest, centred.
     const [heading, row] = [...(screen?.children ?? [])];
     expect(heading?.querySelector("h2")?.textContent).toBe(
       pages.home.makingOf.title,
@@ -968,6 +974,57 @@ describe("the pass viewer, running", () => {
     key("PageDown", { repeat: true });
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
       top: restAt(0),
+      behavior: "smooth",
+    });
+  });
+
+  it("REQ-SCR-02 a key held down onto the last or the first card stops there: no repeat carries the page out of the slide, and the next press leaves it", async () => {
+    layOut();
+    await mount();
+    const last = PASSES.length - 1;
+    for (const [name, from, end] of [
+      ["ArrowDown", last - 1, last],
+      ["ArrowRight", last - 1, last],
+      ["PageDown", last - 1, last],
+      [" ", last - 1, last],
+      ["ArrowUp", 1, 0],
+      ["ArrowLeft", 1, 0],
+      ["PageUp", 1, 0],
+    ] as const) {
+      await stopAt(restAt(from));
+      expect(key(name).defaultPrevented, name).toBe(true);
+      expect(scrollTo, name).toHaveBeenCalledExactlyOnceWith({
+        top: restAt(end),
+        behavior: "smooth",
+      });
+      // While the glide runs, then once the page has come to rest there.
+      expect(key(name, { repeat: true }).defaultPrevented, name).toBe(true);
+      await stopAt(restAt(end));
+      expect(key(name, { repeat: true }).defaultPrevented, name).toBe(true);
+      expect(scrollTo, name).not.toHaveBeenCalled();
+      expect(key(name).defaultPrevented, name).toBe(false);
+      expect(key(name, { repeat: true }).defaultPrevented, name).toBe(false);
+    }
+  });
+
+  it("REQ-SCR-02 REQ-A11Y-02 Shift with an arrow or a page key is the browser's, which extends a selection with it; Shift with Space still steps back", async () => {
+    layOut();
+    await mount();
+    await stopAt(restAt(2));
+    for (const name of [
+      "ArrowRight",
+      "ArrowLeft",
+      "ArrowUp",
+      "ArrowDown",
+      "PageUp",
+      "PageDown",
+    ]) {
+      expect(key(name, { shiftKey: true }).defaultPrevented, name).toBe(false);
+    }
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(key(" ", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+      top: restAt(1),
       behavior: "smooth",
     });
   });
@@ -1306,7 +1363,7 @@ describe("the pass viewer, running", () => {
     });
   });
 
-  it("REQ-SCR-02 a sideways swipe while a glide runs goes on from the card that glide heads for; one from the last card but one ends on the last card", async () => {
+  it("REQ-SCR-02 a swipe while a glide runs, sideways or up the screen, goes on from the card that glide heads for; one from the last card but one ends on the last card", async () => {
     layOut();
     await mount();
     const step = window.innerWidth;
@@ -1320,20 +1377,29 @@ describe("the pass viewer, running", () => {
       behavior: "smooth",
     });
 
-    // A second swipe before that glide ends: the page is part way, and the
-    // swipe steps on from card 2 to card 3.
-    placeAt(restAt(1) + span * 0.6);
-    fingerAt("touchstart", 300, 500);
-    fingerAt("touchmove", 300 - step * 3, 500);
-    expect(scrollTo).toHaveBeenLastCalledWith({
-      top: restAt(3),
-      behavior: "instant",
-    });
-    finger("touchend");
-    expect(scrollTo).toHaveBeenLastCalledWith({
-      top: restAt(3),
-      behavior: "smooth",
-    });
+    // A second swipe before that glide ends: the page is still nearer card
+    // 1, and the swipe steps on from card 2 to card 3.
+    for (const swipe of [
+      () => fingerAt("touchmove", 300 - step * 3, 500),
+      () => fingerAt("touchmove", 300, 500 - span * 3),
+    ]) {
+      await stopAt(restAt(1));
+      fingerAt("touchstart", 300, 500);
+      fingerAt("touchmove", 100, 500);
+      finger("touchend");
+      placeAt(restAt(1) + span * 0.4);
+      fingerAt("touchstart", 300, 500);
+      swipe();
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: restAt(3),
+        behavior: "instant",
+      });
+      finger("touchend");
+      expect(scrollTo).toHaveBeenLastCalledWith({
+        top: restAt(3),
+        behavior: "smooth",
+      });
+    }
 
     // From the last card but one, a long swipe ends on the last card; from
     // the last card, a swipe on goes back to it.
@@ -1492,6 +1558,20 @@ describe("the pass viewer, running", () => {
     await scrolled(restAt(2) + 1);
     expect(overflow()).toBe("");
 
+    // Nor is a swipe up the screen held, which moves the finger as a flick
+    // from outside does: not as the row follows the finger over a rest, nor
+    // on its glide after the lift.
+    for (const isDown of [true, false]) {
+      await stopAt(restAt(1));
+      finger("touchstart", 500);
+      finger("touchmove", 400);
+      await scrolled(restAt(1) + 30);
+      if (!isDown) finger("touchend");
+      await scrolled(restAt(2) + 1);
+      expect(overflow(), isDown ? "finger down" : "lifted").toBe("");
+      if (isDown) finger("touchend");
+    }
+
     // A lift that leaves no momentum: a later scroll is not the lift's.
     await stopAt(restAt(0) - 600);
     finger("touchstart", 600);
@@ -1551,6 +1631,34 @@ describe("the pass viewer, running", () => {
     await scrolled(restAt(0) - 100);
     expect(overflow()).toBe("");
     finger("touchend");
+  });
+
+  it("REQ-SCR-02 a touch the system cancels ends the hold as a lift does, after CATCH_HOLD_MS, and leaves no momentum to catch", async () => {
+    layOut();
+    await mount();
+    placeAt(restAt(0) - 330);
+    finger("touchstart", 680);
+    finger("touchmove", 300);
+    await scrolled(restAt(0) - 150);
+    await scrolled(restAt(0) + 30);
+    expect(overflow()).toBe("hidden");
+    finger("touchcancel");
+    await act(async () => {
+      vi.advanceTimersByTime(CATCH_HOLD_MS - 1);
+    });
+    expect(overflow()).toBe("hidden");
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(overflow()).toBe("");
+
+    await stopAt(restAt(0) - 600);
+    finger("touchstart", 600);
+    finger("touchmove", 400);
+    await scrolled(restAt(0) - 400);
+    finger("touchcancel");
+    await scrolled(restAt(0) + 40);
+    expect(overflow()).toBe("");
   });
 
   it("REQ-SCR-02 REQ-ENG-09 a flick from outside never shows the cards it runs past: the row stays on the card it came in by until the page is let go", async () => {
@@ -1622,11 +1730,12 @@ describe("the pass viewer, running", () => {
     await act(async () => {
       window.dispatchEvent(new Event("resize"));
     });
-    await stopAt(restAt(3));
-    await runFrames();
-    expect(place()).toBe(3);
+    // On its rest already, so the settle has nowhere to take it.
+    await scrolled(restAt(3));
     await waitOut();
     expect(scrollTo).not.toHaveBeenCalled();
+    await runFrames();
+    expect(place()).toBe(3);
   });
 
   it("REQ-SCR-02 REQ-A11Y-02 a click that comes with no touch, a mouse's or a screen reader's, lets go of a held page and moves its card for good", async () => {
@@ -2062,7 +2171,7 @@ describe("the pass viewer, running", () => {
     expect(litTicks()).toEqual([3]);
   });
 
-  it("REQ-ENG-09 A14 at rest only the middle card's face is live: tier 1 draws whichever pass is there, and the faces beside it are empty frames open to the field", async () => {
+  it("REQ-ENG-09 at rest only the middle card's face is live: tier 1 draws whichever pass is there, and the faces beside it are empty frames open to the field", async () => {
     await mount();
     layOut();
     await ready(1);
@@ -2122,7 +2231,7 @@ describe("the pass viewer, running", () => {
     ).toBe(PASS_STILLS.velocity);
   });
 
-  it("REQ-ENG-09 A14 before the field is drawn live the row's empty frames keep the card's own fill", async () => {
+  it("REQ-ENG-09 before the field is drawn live the row's empty frames keep the card's own fill", async () => {
     await mount();
     for (const pass of PASSES.slice(1)) {
       expect(classesOf(faceOf(container, pass))).toContain("bg-surface");
@@ -2136,7 +2245,7 @@ describe("the pass viewer, running", () => {
     }
   });
 
-  it("REQ-ENG-09 A14 on tier 2 velocity keeps its still even in the middle; every other pass is live there", async () => {
+  it("REQ-ENG-09 on tier 2 velocity keeps its still even in the middle; every other pass is live there", async () => {
     await mount();
     layOut();
     await ready(2);
@@ -2151,7 +2260,7 @@ describe("the pass viewer, running", () => {
     ).toBe(PASS_STILLS.velocity);
   });
 
-  it("REQ-ENG-09 REQ-ENG-08 A14 before the tier is ready, on the soft look, on tier 3 and after a loss, the middle card shows its still and the others are empty frames", async () => {
+  it("REQ-ENG-09 REQ-ENG-08 before the tier is ready, on the soft look, on tier 3 and after a loss, the middle card shows its still and the others are empty frames", async () => {
     await mount();
     const stills = () =>
       [...container.querySelectorAll("[data-pass-face] img")].map((image) =>
@@ -2448,6 +2557,8 @@ describe("colour", () => {
     ["muted", "surface", 4.5, "a pass's breakdown and the tier names"],
     ["glow", "surface", 4.5, "the link's arrow"],
     ["glow", "void", 3, "the middle card's border and the rail's lit tick"],
+    ["text", "void", 4.5, "the chapter's title and the buttons' arrows"],
+    ["muted", "void", 4.5, "the intro, the hint and Skip to About"],
   ];
 
   it.each(PAIRS)(
@@ -2484,10 +2595,9 @@ describe("colour", () => {
 
     const grid = allClasses(render().querySelector("[data-pass-viewer]")!);
     // Each class without its variants, then the colour of every text,
-    // background, border and ring utility; sizes, sides and alignments are
-    // not colours.
-    // The heading is the viewer's from 16 Nov 2026: its title and label
-    // sizes come from the type scale (globals.css), not the colours.
+    // background, border and ring utility. Sizes, sides and alignments are
+    // not colours, and are named here one by one, so any other value has to
+    // be a token's.
     const NOT_COLOURS = new Set([
       "base",
       "sm",
@@ -2498,13 +2608,16 @@ describe("colour", () => {
       "b",
       "title",
       "label",
+      "[0.9375rem]",
+      "[1.25rem]",
+      "[1.5rem]",
     ]);
     const colourNames = `${grid} ${sliding}`
       .split(/\s+/)
       .map((name) => name.slice(name.lastIndexOf(":") + 1))
       .flatMap((name) => {
         const match =
-          /^(?:text|bg|border|inset-ring)-([a-z-]+)(?:\/\d+)?$/.exec(name);
+          /^!?(?:text|bg|border|ring|inset-ring)-(.+?)(?:\/\d+)?!?$/.exec(name);
         return match?.[1] && !NOT_COLOURS.has(match[1]) ? [match[1]] : [];
       });
     expect(colourNames).toEqual(
@@ -2517,8 +2630,8 @@ describe("colour", () => {
         "muted",
       ]),
     );
-    for (const name of colourNames) {
-      expect(name === "transparent" || name in colors).toBe(true);
-    }
+    expect(
+      colourNames.filter((name) => name !== "transparent" && !(name in colors)),
+    ).toEqual([]);
   });
 });

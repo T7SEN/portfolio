@@ -84,15 +84,14 @@ function isPhone(win: Window): boolean {
 }
 
 /**
- * The cover's life once the island has taken it over (phase P4.5,
- * REQ-LOAD-01): it holds the page still under it, starts the loader store
- * again from what the engine has reported and times its lift from the
- * first paint (from), draws the scene with the store's progress, and when
- * the store says it may go, plays the ripple on every outcome (a 0.3 s fade
- * in calm mode, under reduced motion or with no scene), then frees the page
- * and moves focus to the top. Nothing the visitor does lifts it. Returns
- * the teardown, for an unmount before the lift, as when the visitor goes
- * back from "/": it frees the page.
+ * The cover's life once the island has taken it over (REQ-LOAD-01): it holds
+ * the page still under it, starts the loader store again from what the engine
+ * has reported and times its lift from the first paint (from), draws the scene
+ * with the store's progress, and when the store says it may go, plays the
+ * ripple on every outcome (a 0.3 s fade in calm mode, under reduced motion or
+ * with no scene), then frees the page and moves focus to the top. Nothing the
+ * visitor does lifts it. Returns the teardown, for an unmount before the lift,
+ * as when the visitor goes back from "/": it frees the page.
  */
 export function startCoverSession({
   cover,
@@ -275,7 +274,7 @@ export function startCoverSession({
     resizeFrame = win.requestAnimationFrame(() => {
       resizeFrame = 0;
       const { width, height } = size();
-      scene?.resize(width, height, pixelRatio());
+      scene?.resize(width, height, pixelRatio(), isPhone(win));
     });
   }
 

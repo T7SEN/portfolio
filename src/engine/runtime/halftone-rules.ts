@@ -10,8 +10,7 @@ import type { FieldLook, Stage } from "../types";
 export const CELL_PX = 8;
 /**
  * Below this CSS width a cell is NARROW_CELL_PX a side instead: at 8 px the
- * wordmark is five cells tall on a phone and reads thin (a risk the P3.5
- * plan named, seen at 375 px in that build's screenshots).
+ * wordmark is five cells tall on a phone and reads thin (seen at 375 px).
  */
 export const NARROW_BELOW_PX = 480;
 export const NARROW_CELL_PX = 6;
@@ -115,12 +114,15 @@ export const TONE_FULL = 1;
 // A formation lit any dimmer than this would vanish into the backdrop.
 const MIN_LIGHT = 0.02;
 
+/** Homes reach a little past the frame, so the flow never bares an edge. */
+export const FIELD_MARGIN = 1.1;
+
 /**
- * Homes reach 1.1 times past the frame on each axis (simulation.ts,
- * FIELD_MARGIN), and every home projects to the same share of the screen
- * whatever its depth, so this share of the particles is on screen.
+ * Homes reach FIELD_MARGIN past the frame on each axis, and every home projects
+ * to the same share of the screen whatever its depth, so this share of the
+ * particles is on screen.
  */
-export const ON_SCREEN = 1 / (1.1 * 1.1);
+export const ON_SCREEN = 1 / (FIELD_MARGIN * FIELD_MARGIN);
 
 /**
  * What a cell's summed weight is multiplied by to give its tone, so the
@@ -253,8 +255,9 @@ export function rimWeight(rim: number): number {
 }
 
 // A cell's dot: its area follows the tone, so the radius follows the square
-// root, up to DOT_RADIUS_MAX at TONE_FULL. Under DOT_RADIUS_MIN a dot fades
-// out rather than show as a single bright pixel.
+// root, up to DOT_RADIUS_MAX at TONE_FULL. A dot fades out from twice
+// DOT_RADIUS_MIN and is gone at it, rather than show as a single bright
+// pixel.
 export const DOT_RADIUS_MAX = 2.7;
 export const DOT_RADIUS_MIN = 0.4;
 // A work shape's back layers are dimmed by this share of how far back they
@@ -292,8 +295,8 @@ export function dotRadius(tone: number, cell: number = CELL_PX): number {
 
 /**
  * How much of a pixel the antialiased disc covers: distance and radius in
- * CSS pixels, the edge one device pixel wide. A dot under DOT_RADIUS_MIN
- * fades out.
+ * CSS pixels, the edge one device pixel wide. A dot fades out from twice
+ * DOT_RADIUS_MIN and is gone at it.
  */
 export function discCoverage(
   radius: number,
@@ -371,7 +374,7 @@ export function speedShare(speed: number): number {
 // The glow: a blurred copy of the density lays violet light under bright
 // areas. GLOW_SIGMA is the blur's spread in cells, GLOW_TAPS how many cells
 // it reads each side of the centre in each of its two passes.
-export const GLOW_SIGMA = 3.5;
+const GLOW_SIGMA = 3.5;
 export const GLOW_TAPS = 10;
 export const GLOW_FROM = 0.08;
 export const GLOW_TO = 0.9;
@@ -422,14 +425,13 @@ export function frameLattice(inset: number, cell: number = CELL_PX): number {
   return smoothstep(0, FRAME_FADE_CELLS * cell, inset);
 }
 
-// The hero's dot (the P3.5 look's small details): a solid glow disc in two
-// soft rings of lower light, at the centre of a round dot-grid halo that
-// fades with distance. Sizes in CSS pixels and lights as shares of the glow
-// token, measured on the preview's hero at twice the pixel density: about
-// 0.085 of glow inside the inner ring, 0.028 between the rings; halo dots in
-// glow at about 0.31 at 25 px, 0.17 at 62 px and gone by about 170 px.
-// The swell (story.ts, dotSwell) draws all of it larger, its soft edges too,
-// as the dot glides to the middle.
+// The hero's dot: a solid glow disc in two soft rings of lower light, at the
+// centre of a round dot-grid halo that fades with distance. Sizes in CSS pixels
+// and lights as shares of the glow token, measured on the preview's hero at
+// twice the pixel density: about 0.085 of glow inside the inner ring, 0.028
+// between the rings; halo dots in glow at about 0.31 at 25 px, 0.17 at 62 px
+// and gone by about 170 px. The swell (story.ts, dotSwell) draws all of it
+// larger, its soft edges too, as the dot glides to the middle.
 export const HERO_DOT_PX = 7;
 export const RING_INNER_PX = 19;
 export const RING_OUTER_PX = 37;
@@ -444,7 +446,7 @@ export const RING_BREATH_LIGHT = 0.25;
  * The halo's reach on a window HALO_REACH_WIDTH_PX wide, and its reach when
  * the page sends a hero stage with no size. The preview's halo is a mask on
  * a box half the window wide, so its reach grows with the window: about 170
- * px at 1440 and 160 at 1280.
+ * px at 1440 and 151 at 1280.
  */
 export const HALO_REACH_PX = 170;
 export const HALO_REACH_WIDTH_PX = 1440;
@@ -553,12 +555,12 @@ export function stageToCss(
   };
 }
 
-// The swirl at the pointer (the P3.5 look's small details): while the
-// pointer stirs the field chapter, the particles round it are drawn turned
-// about it, most at its centre and fading over SWIRL_RADIUS world units, so
-// the flow's dots curl into a spiral (story.ts, swirlShows). Only where they
-// are drawn: the simulation's push still clears the space under the pointer
-// in every chapter. The turn breathes a little, outward.
+// The swirl at the pointer: while the pointer stirs the field chapter, the
+// particles round it are drawn turned about it, most at its centre and fading
+// over SWIRL_RADIUS world units, so the flow's dots curl into a spiral
+// (story.ts, swirlShows). Only where they are drawn: the simulation's push
+// still clears the space under the pointer in every chapter. The turn breathes
+// a little, outward.
 export const SWIRL_RADIUS = 0.45;
 export const SWIRL_TURN = 1.4;
 export const SWIRL_BREATH = 0.3;
@@ -575,9 +577,10 @@ export function swirlTurn(distance: number, amount: number, wave: number) {
   return closeness * SWIRL_TURN * (1 + SWIRL_BREATH * wave);
 }
 
-// The start check (rule A11): two additive draws of CHECK_ALPHA into a
-// half-float target must sum past 1 without clamping. The sum less 1 is
-// written to an 8-bit target and read back.
+// The start check, so a device that cannot blend gets the soft field in place
+// of a blank one: two additive draws of CHECK_ALPHA into a half-float target
+// must sum past 1 without clamping. The sum less 1 is written to an 8-bit
+// target and read back.
 export const CHECK_ALPHA = 0.75;
 
 /** The 8-bit value the check reads back when blending summed in half float. */

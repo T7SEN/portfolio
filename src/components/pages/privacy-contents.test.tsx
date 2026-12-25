@@ -2,34 +2,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { partInView, PrivacyContents, READING_LINE } from "./privacy-contents";
+import { PrivacyContents } from "./privacy-contents";
 
 const PARTS = [
   { id: "analytics", label: "Analytics" },
   { id: "storage", label: "Your browser" },
   { id: "common-questions", label: "Common questions" },
 ];
-
-describe("partInView", () => {
-  it("REQ-PRIV-07 the part being read is the last whose top has passed the reading line; none above the first; the last at the page's end", () => {
-    const screen = 1000;
-    const line = screen * READING_LINE;
-    const tops = (a: number, b: number, c: number) => [
-      { id: "analytics", top: a },
-      { id: "storage", top: b },
-      { id: "common-questions", top: c },
-    ];
-    expect(partInView(tops(line + 1, 900, 1800), screen, false)).toBeNull();
-    expect(partInView(tops(line, 900, 1800), screen, false)).toBe("analytics");
-    expect(partInView(tops(-400, line - 1, 900), screen, false)).toBe(
-      "storage",
-    );
-    expect(partInView(tops(-900, -200, 700), screen, true)).toBe(
-      "common-questions",
-    );
-    expect(partInView([], screen, false)).toBeNull();
-  });
-});
 
 describe("PrivacyContents", () => {
   let host: HTMLDivElement;
@@ -95,7 +74,10 @@ describe("PrivacyContents", () => {
     const remove = vi.spyOn(window, "removeEventListener");
     act(() => root.unmount());
     expect(remove.mock.calls.map(([type]) => type).sort()).toEqual([
+      // The step a part's link makes, and the place Back returns to.
+      "hashchange",
       "resize",
+      "scroll",
       "scroll",
     ]);
     root = createRoot(host);

@@ -6,23 +6,26 @@ import { calmStore } from "@/lib/calm-store";
 import { colors } from "@/tokens/colors";
 
 import { afterFirstContent } from "./after-first-content";
+import { skyMoment } from "./sky-moment";
 
 /** A star's dot radius in CSS px: the faintest, and how much light adds. */
 const DOT_PX = 0.9;
 const DOT_LIGHT_PX = 1.1;
-/** Light past this draws a star in white, past the other in lavender. */
-const WHITE_FROM = 1.6;
+/** Light past this draws a star in lavender, not violet. */
 const GLOW_FROM = 0.6;
 /** How often the still is drawn again, ms, while calm is off. */
 const REDRAW_MS = 60_000;
 
 /**
  * The tier 3 contact sky (D-146): where no GPU field runs, the real sky over
- * AlUla at the moment the page opened, drawn once on a 2D canvas and again
- * on a resize, the horizon on the sky band, as the live field draws it
- * (src/engine/sky/sky.ts). It shows over the
- * tier 3 picture only while the story is in the contact chapter (the
- * wrapper's data-chapter); the names still fade in over it (ContactSky).
+ * AlUla now, drawn on a 2D canvas, again on a resize and each minute while
+ * calm is off, the horizon on the sky band, as the live field draws it
+ * (src/engine/sky/sky.ts). Its brightest stars take the glow colour, never
+ * the text's: the page's words stand over them with no plates on this tier,
+ * and a near white star behind muted text leaves it under 4.5 to 1
+ * (REQ-A11Y-06). It shows over the tier 3 picture only while the story is
+ * in the contact chapter (the wrapper's data-chapter); the names still fade
+ * in over it (ContactSky).
  * Loaded after first content; a failed load leaves the picture.
  */
 export function TierSky() {
@@ -34,6 +37,7 @@ export function TierSky() {
     let isCancelled = false;
     let draw: (() => void) | null = null;
     let timer: number | null = null;
+    let stopCalm: (() => void) | null = null;
     let resizes: ResizeObserver | null = null;
 
     const cancel = afterFirstContent(() => {
@@ -53,7 +57,7 @@ export function TierSky() {
           );
           const placed = maths.createPlaced(sky.count);
           draw = () => {
-            const at = Date.now();
+            const at = skyMoment(calmStore.getSnapshot().calm);
             const width = document.documentElement.clientWidth;
             const height = window.innerHeight;
             const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -72,11 +76,7 @@ export function TierSky() {
                 (sky.light[star] ?? 0) *
                 maths.horizonDim(placed.altitude[star] ?? 0);
               context.fillStyle =
-                light > WHITE_FROM
-                  ? colors.text
-                  : light > GLOW_FROM
-                    ? colors.glow
-                    : colors.violet;
+                light > GLOW_FROM ? colors.glow : colors.violet;
               context.globalAlpha = Math.min(0.45 + light * 0.4, 1);
               context.beginPath();
               context.arc(
@@ -102,11 +102,20 @@ export function TierSky() {
           });
           resizes.observe(canvas);
           // The sky turns about a quarter of a degree a minute: drawn again
-          // each minute, the names (ContactSky, on the live clock) stay on
-          // its stars. Calm keeps the still it has (REQ-A11Y-03).
+          // each minute, the names (ContactSky, on the same moment) stay on
+          // its stars. Calm keeps the still it has (REQ-A11Y-03): the moment
+          // is held as calm begins, for a resize, and let go as it ends.
           timer = window.setInterval(() => {
             if (!calmStore.getSnapshot().calm && shown()) draw?.();
           }, REDRAW_MS);
+          let wasCalm = calmStore.getSnapshot().calm;
+          stopCalm = calmStore.subscribe(() => {
+            const { calm } = calmStore.getSnapshot();
+            if (calm === wasCalm) return;
+            wasCalm = calm;
+            skyMoment(calm);
+            if (!calm && shown()) draw?.();
+          });
         })
         .catch(() => undefined);
     });
@@ -116,6 +125,7 @@ export function TierSky() {
       cancel();
       resizes?.disconnect();
       if (timer !== null) window.clearInterval(timer);
+      stopCalm?.();
     };
   }, []);
 

@@ -165,14 +165,14 @@ export default function PaletteDialog() {
           // From 640 px the panel sits as artboard 7 has it, 12% down, on a
           // screen tall enough; on a shorter one it rises to centre its
           // first page (about 47.75rem with the analytics row), so Go to,
-          // Settings and Actions all show at 1280 by 800 [T7SEN, 15 Nov
-          // 2026: "the palette list is too long"]; it always ends 1rem
-          // above the screen's foot, or above a phone's keyboard
+          // Settings and Actions all show at 1280 by 800; it always ends
+          // 1rem above the screen's foot, or above a phone's keyboard
           // (keyboard-room.ts). Where that leaves little (data-short), all
           // under the search field scrolls as one: a list that scrolled alone
-          // kept 16 px beside the tier note or a failed copy's address.
+          // kept 16 px beside the tier note or a failed copy's address. The
+          // scrollbar of either is thin and takes the border's colour.
           ref={watchKeyboardRoom}
-          className="fixed inset-x-2 top-[calc(0.5rem+var(--keyboard-shift,0px))] z-60 mx-auto flex max-h-[calc(min(100dvh,var(--keyboard-room,100dvh))-1rem)] max-w-160 flex-col overflow-hidden rounded-[10px] border border-edge/60 bg-surface text-text outline-hidden transition-opacity duration-200 ease-out [--palette-top:max(1rem,min(12svh,calc(50svh-23.875rem)))] data-short:scroll-pt-18 data-short:overflow-y-auto data-short:overscroll-contain sm:top-[calc(var(--palette-top)+var(--keyboard-shift,0px))] sm:max-h-[calc(min(100svh,var(--keyboard-room,100svh))-var(--palette-top)-1rem)] starting:opacity-0"
+          className="fixed inset-x-2 top-[calc(0.5rem+var(--keyboard-shift,0px))] z-60 mx-auto flex max-h-[calc(min(100dvh,var(--keyboard-room,100dvh))-1rem)] max-w-160 flex-col overflow-hidden rounded-[10px] border border-edge/60 bg-surface text-text outline-hidden transition-opacity duration-200 ease-out [--palette-top:max(1rem,min(12svh,calc(50svh-23.875rem)))] [scrollbar-color:var(--color-edge)_transparent] [scrollbar-width:thin] data-short:scroll-pt-18 data-short:overflow-y-auto data-short:overscroll-contain sm:top-[calc(var(--palette-top)+var(--keyboard-shift,0px))] sm:max-h-[calc(min(100svh,var(--keyboard-room,100svh))-var(--palette-top)-1rem)] starting:opacity-0"
         >
           <Dialog.Title className="sr-only">{paletteCopy.name}</Dialog.Title>
           <PaletteBody pathname={pathname} onCloseAfterRun={closeAfterRun} />
@@ -239,18 +239,28 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
   const [active, setActive] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [copy, setCopy] = useState<CopyState>("idle");
+  const [failedCopies, setFailedCopies] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const isLive = useRef(true);
+  const noticeId = useRef(0);
 
   const running = runningTier(choice, reading);
   const fallback = fallbackFor(choice, running, reading);
 
   // Each notice is a new node, so the same words said twice are heard twice.
   const announce = useCallback((text: Text, shown = false) => {
-    setNotice((current) => ({ id: (current?.id ?? 0) + 1, text, shown }));
+    noticeId.current += 1;
+    setNotice({ id: noticeId.current, text, shown });
   }, []);
+
+  // The last line said belongs to the row that said it: it goes when another
+  // row runs or another view opens, and a failed copy's address with it.
+  function clearNotice() {
+    setNotice(null);
+    setCopy((current) => (current === "failed" ? "idle" : current));
+  }
 
   const hidden = page === "root" ? hiddenRowsFor(search) : [];
   const goRows = page === "root" ? goRowsFor(search) : [];
@@ -316,11 +326,12 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
     return () => observer.disconnect();
   }, [page]);
 
+  // On every failure, a second one over the first included.
   useEffect(() => {
-    if (copy !== "failed") return;
+    if (failedCopies === 0) return;
     addressRef.current?.focus();
     addressRef.current?.select();
-  }, [copy]);
+  }, [failedCopies]);
 
   // Sound settles after the press (the context resumes, the code loads), so
   // each setting's result is said when it comes (4.1.3).
@@ -371,6 +382,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
   }, [announce]);
 
   function showRoot(activeRow: string) {
+    clearNotice();
     setPage("root");
     setSearch("");
     setActive(activeRow);
@@ -425,6 +437,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
   }
 
   function runSetting(id: SettingId) {
+    clearNotice();
     switch (id) {
       case "background":
       case "ticks":
@@ -488,8 +501,12 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
     const isCopied = await copyText(site.email);
     if (!isLive.current) return;
     setCopy(isCopied ? "copied" : "failed");
-    if (isCopied) announce(paletteCopy.copied);
-    else announce(paletteCopy.copyFailed, true);
+    if (isCopied) {
+      announce(paletteCopy.copied);
+      return;
+    }
+    setFailedCopies((count) => count + 1);
+    announce(paletteCopy.copyFailed, true);
   }
 
   function runAction(id: ActionId) {
@@ -513,6 +530,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
       return;
     }
     soundStore.tick("select");
+    clearNotice();
     announce(
       paletteCopy.eggRefusals[refusalFor(outcome, pathname, calm, choice)],
       true,
@@ -642,7 +660,7 @@ function PaletteBody({ pathname, onCloseAfterRun }: BodyProps) {
           ref={listRef}
           label={paletteCopy.listName}
           data-lenis-prevent
-          className="min-h-0 scroll-py-2 overflow-y-auto overscroll-contain px-2.5 pt-1.5 pb-2.5 in-data-short:shrink-0 in-data-short:overflow-visible"
+          className="min-h-0 scroll-py-2 overflow-y-auto overscroll-contain px-2.5 pt-1.5 pb-2.5 [scrollbar-width:thin] in-data-short:shrink-0 in-data-short:overflow-visible"
         >
           <Command.Empty className="px-3 py-8 text-center text-sm text-muted">
             {paletteCopy.empty}

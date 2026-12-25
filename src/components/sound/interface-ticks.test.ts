@@ -9,6 +9,7 @@ import {
   PRESS_MS,
   SCROLL_QUIET_MS,
   startInterfaceTicks,
+  TAP_CLICK_MS,
 } from "./interface-ticks";
 import type { SoundSession } from "./sound-session";
 
@@ -180,6 +181,51 @@ describe("interface ticks, presses", () => {
     expect(heard).toEqual(["open"]);
     vi.advanceTimersByTime(PRESS_MS);
     expect(heard).toEqual(["open"]);
+    document.removeEventListener("pointerdown", closeOutside);
+  });
+
+  it.each(["touch", "pen"])(
+    "REQ-SND-03 one tap, one tick: after a %s lift the click comes in a task of its own, and Menu tapped outside an open sound panel still plays the menu's open alone",
+    (kind) => {
+      const { heard, overlay, panel } = start();
+      panel.open("bar");
+      vi.advanceTimersByTime(0);
+      heard.length = 0;
+      const menu = add("button");
+      menu.addEventListener("click", () => overlay.open("menu"));
+      const closeOutside = () => panel.close("bar");
+      document.addEventListener("pointerdown", closeOutside);
+      pointer("pointerdown", menu, kind);
+      pointer("pointerup", menu, kind);
+      vi.advanceTimersByTime(TAP_CLICK_MS - 1);
+      expect(heard).toEqual([]);
+      menu.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      expect(heard).toEqual(["open"]);
+      vi.advanceTimersByTime(PRESS_MS);
+      expect(heard).toEqual(["open"]);
+      document.removeEventListener("pointerdown", closeOutside);
+    },
+  );
+
+  it("REQ-SND-03 a tap that brings no click plays its change after TAP_CLICK_MS, and a finger that began a scroll at once", () => {
+    const { heard, panel } = start();
+    const page = add("div");
+    const closeOutside = () => panel.close("bar");
+    document.addEventListener("pointerdown", closeOutside);
+    for (const [lift, waits] of [
+      ["pointerup", TAP_CLICK_MS],
+      ["pointercancel", 0],
+    ] as const) {
+      panel.open("bar");
+      vi.advanceTimersByTime(0);
+      heard.length = 0;
+      pointer("pointerdown", page, "touch");
+      pointer(lift, page, "touch");
+      expect(heard).toEqual([]);
+      vi.advanceTimersByTime(waits);
+      expect(heard, lift).toEqual(["close"]);
+      vi.advanceTimersByTime(1);
+    }
     document.removeEventListener("pointerdown", closeOutside);
   });
 

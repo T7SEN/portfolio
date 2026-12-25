@@ -15,6 +15,7 @@ describe("palette copy", () => {
   it("REQ-NAV-04 names the dialog, its search and its results as the preview does", () => {
     expect(paletteCopy.name).toBe("Command palette");
     expect(paletteCopy.inputName).toBe("Search commands");
+    expect(paletteCopy.listName).toBe("Commands");
     expect(paletteCopy.placeholder).toBe(
       "Jump to a study, or change a setting",
     );
@@ -69,7 +70,7 @@ describe("palette copy", () => {
     expect(tierValue(1, null)).toBe("Tier 1");
   });
 
-  it("REQ-TIER-04 A14 a forced tier the device did not give says what was asked and what runs", () => {
+  it("REQ-TIER-04 a forced tier the device did not give says what was asked and what runs", () => {
     expect(tierValue(1, 2)).toBe("Tier 1 asked · Tier 2 · WebGL2");
     expect(tierValue(2, 3)).toBe("Tier 2 asked · Tier 3 · Still");
     expect(tierFallback(1, 2, "webgpu-init-fallback")).toBe(

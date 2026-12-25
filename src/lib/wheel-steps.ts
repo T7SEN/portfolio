@@ -1,8 +1,8 @@
-// The wheel's own steps (decision D-132). The making-of slide turns each
-// wheel notch into one glide to the next card: while its row slides it sets
-// a step here, and the smooth scroll asks the step where each wheel input
-// sends the page before Lenis moves it, so Lenis's own glide carries the
-// page there. Plain state, no DOM.
+// The wheel's own steps (D-132, D-167). The making-of slide makes each turn
+// of the wheel one glide to the next card, however many notches it has:
+// while its row slides it sets a step here, and the smooth scroll asks the
+// step where each wheel input sends the page before Lenis moves it, so
+// Lenis's own glide carries the page there. Plain state, no DOM.
 
 /**
  * Where a wheel input sends the page, from Lenis's target and the input's

@@ -21,7 +21,7 @@ import { TierStill } from "./tier-still";
 
 // The wrapper's own opacity, faded by the Web Animations API so the fade
 // owns no class or inline style, and stops at once when cancelled. Where
-// the API is missing the wrapper shows and hides as before P6.5.
+// the API is missing the wrapper shows and hides at once.
 function fadeWrapper(
   wrapper: HTMLElement,
   to: 0 | 1,
@@ -38,7 +38,7 @@ function fadeWrapper(
  * The field's place behind the page. The root layout renders it once, so the
  * engine's host element and its canvas survive every route change
  * (REQ-ENG-01). It starts transparent and fades in when the engine reports
- * ready (REQ-PERF-07). From P6.5 the field carries a move away from home
+ * ready (REQ-PERF-07). The field carries a move away from home
  * (REQ-MOT-02, REQ-MOT-03, lib/carry.ts): the wrapper stays shown on the
  * new page while the field scatters or re-forms, or while tier 3's still or
  * the calm field fades out, then hides as before, and the engine pauses by

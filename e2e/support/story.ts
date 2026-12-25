@@ -46,8 +46,8 @@ export async function waitForStory(page: Page): Promise<"split" | "fade"> {
 export const LENIS_CLASS = /(?:^|\s)lenis(?:\s|$)/;
 
 /**
- * The first calm-mode switch a visitor can reach (REQ-A11Y-04). From P5 the
- * bar holds none: on the home page from 640 px it is the hero's corner pill,
+ * The first calm-mode switch a visitor can reach (REQ-A11Y-04). The bar
+ * holds none: on the home page from 640 px it is the hero's corner pill,
  * and below 640 px, where that pill is hidden, the footer's. A click on the
  * footer's scrolls the page down to it.
  */
@@ -77,10 +77,13 @@ export function lenisWasMade(page: Page): Promise<boolean> {
 /**
  * The scroll position, clamped to the page, at which the place sits at the
  * middle of the viewport. A chapter's progress is 0 when its section's top
- * reaches the middle and 1 when its bottom does (the story to engine
- * contract); a study row's span is measured the same way.
+ * reaches the middle and 1 when its bottom does, and a study row's span is
+ * measured the same way. The hero's runs from the page's top to where its
+ * bottom reaches the middle (story-progress.ts, resolveStory). In the work
+ * chapter the engine's progress follows the study rows (workProgress), so a
+ * place there is a row and a chapter progress only a spot on the page.
  */
-export function scrollPositionOf(page: Page, place: StoryPlace) {
+function scrollPositionOf(page: Page, place: StoryPlace) {
   return page.evaluate((target) => {
     const selector =
       "step" in target
@@ -90,8 +93,11 @@ export function scrollPositionOf(page: Page, place: StoryPlace) {
     if (element === null) throw new Error(`Nothing matches ${selector}`);
     const box = element.getBoundingClientRect();
     const progress = "step" in target ? (target.local ?? 0.5) : target.progress;
-    const top =
-      box.top + window.scrollY - window.innerHeight / 2 + progress * box.height;
+    const middle = window.innerHeight / 2;
+    const isHero = "chapter" in target && target.chapter === "hero";
+    const start = isHero ? 0 : box.top + window.scrollY - middle;
+    const end = box.bottom + window.scrollY - middle;
+    const top = start + progress * (end - start);
     const max = document.documentElement.scrollHeight - window.innerHeight;
     return Math.round(Math.min(Math.max(top, 0), max));
   }, place);

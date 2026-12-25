@@ -18,8 +18,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -450,6 +450,9 @@ for (const { tier, count } of SETUPS) {
     const during: Array<Awaited<ReturnType<typeof frameWindow>>> = [];
     for (const [move, ms] of moves) {
       await press(page, move);
+      // The press reached the page's control on a running field. That the
+      // engine plays each move is what the light tests above prove.
+      await expect(page.locator(VIEW)).toHaveAttribute("data-carry", move);
       during.push(await frameWindow(page, ms - 100));
       await page.waitForTimeout(300);
     }
@@ -460,9 +463,11 @@ for (const { tier, count } of SETUPS) {
     for (const [index, window] of during.entries()) {
       const ms = moves[index]?.[1] ?? 1000;
       expect(window.medianMs).toBeLessThanOrEqual(PASS_MEDIAN_MS[tier]);
-      expect(window.frames).toBeGreaterThanOrEqual(
-        Math.floor((ms - 100) / (2 * PASS_MEDIAN_MS[tier])),
-      );
+      // A stall shows as frames missing from what the median promises.
+      expect(
+        window.frames,
+        `${moves[index]?.[0]}: the frames its own median promises`,
+      ).toBeGreaterThanOrEqual((0.95 * (ms - 100)) / window.medianMs);
     }
   });
 
@@ -501,6 +506,7 @@ test("REQ-MOT-02 REQ-MOT-03 the soft fallback field carries too: a re-form lands
   await atFullRatio(page);
   await page.waitForTimeout(2_000);
   const view = page.locator(VIEW);
+  await expect(view).toHaveAttribute("data-live-look", "soft");
   const { width, height } = await canvasSize(page);
   const boxes = [
     grown(
@@ -564,6 +570,7 @@ test("REQ-MOT-03 the soft fallback field's hero dot leaves with a scatter and st
   test.setTimeout(150_000);
   await open(page, "tier=1&bare=1&look=soft&chapter=hero&progress=0");
   await expect(settled(page, 1)).toHaveCount(1, { timeout: 90_000 });
+  await expect(page.locator(VIEW)).toHaveAttribute("data-live-look", "soft");
   await atFullRatio(page);
   await page.waitForTimeout(1_500);
   const { width } = await canvasSize(page);

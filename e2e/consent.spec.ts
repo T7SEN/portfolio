@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { firstLoadScripts } from "../scripts/budget-lib.mjs";
 import { LOADER_ATTRIBUTE } from "../src/components/loader/loader-config";
 import { consentCopy } from "../src/content/consent";
+import { contactFormCopy } from "../src/content/contact-form";
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
 import { pages } from "../src/content/pages";
 import {
@@ -72,12 +73,11 @@ import {
   withoutAnyGpu,
 } from "./support/tiers";
 
-// Analytics and the visitor's choice on the production build, at 1280 and
-// 375 px (phase P6, decision D-001: analytics run from the first load, and
-// the card offers the way out). The gate's build holds a placeholder for the
-// analytics key, so the library runs as in Production; every request it
-// makes is answered by the test and recorded, and none leaves this machine
-// (e2e/support/analytics.ts).
+// Analytics and the visitor's choice on the production build, at 1280 and 375
+// px (D-001: analytics run from the first load, and the card offers the way
+// out). The gate's build holds a placeholder for the analytics key, so the
+// library runs as in Production; every request it makes is answered by the test
+// and recorded, and none leaves this machine (e2e/support/analytics.ts).
 
 // The page of each test opens the home page with no loader cover; a tab a
 // test opens for itself keeps the cover. The security check's script is a
@@ -427,8 +427,8 @@ test("REQ-PRIV-06 after the card has closed the palette's action turns analytics
   };
   const { palette } = consentCopy;
 
-  // The row is the setting "Analytics" in Settings [T7SEN, 19 Nov 2026],
-  // its state at its end, the same row either way.
+  // The row is the setting "Analytics" in Settings, its state at its end,
+  // the same row either way.
   await openPalette();
   const row = paletteRow(page, palette.label);
   await expect(row).toHaveAttribute("aria-selected", "true");
@@ -932,12 +932,12 @@ type Reach = {
   pressReachesCard: boolean;
 };
 
-// Found and fixed at P6: the card's transition named visibility, which kept
-// a card that gives way visible to the browser for the 0.2 s it ran. For
-// that long its unseen buttons took a Tab, then dropped the focus, and a
-// press on the hero's control under them landed on the card. Read from
-// inside the page, in the turn the card arrives and on each of its first
-// frames, since a test's own key press cannot be timed into that window.
+// A transition that names visibility keeps a card that gives way visible to the
+// browser for the 0.2 s it runs. For that long its unseen buttons take a Tab,
+// then drop the focus, and a press on the hero's control under them lands on
+// the card. Read from inside the page, in the turn the card arrives and on each
+// of its first frames, since a test's own key press cannot be timed into that
+// window.
 const REACH_FRAMES = 12;
 
 test("REQ-A11Y-02 REQ-NAV-01 at the top of the home page the unseen card is out of reach from its first moment: its buttons take no focus, a press on the hero's control under it does not land on it, and Tab passes it by", async ({
@@ -1189,6 +1189,18 @@ test("REQ-NAV-01 REQ-PRIV-01 on /contact the card never lies over the form's che
   expect(seen, "the notice shows at some scroll of /contact").toBe(true);
 });
 
+test("REQ-PRIV-01 REQ-CNT-01 a printed page leaves the unanswered card out", async ({
+  page,
+  context,
+}) => {
+  await interceptAnalytics(context);
+  await page.goto("/about");
+  await cardSettled(page);
+  await expect(page.locator(CARD)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(CARD)).toBeHidden();
+});
+
 test("REQ-A11Y-01 REQ-PRIV-01 the card has zero axe violations, and so has the page once it is answered", async ({
   page,
   context,
@@ -1208,4 +1220,52 @@ test("REQ-A11Y-01 REQ-PRIV-01 the card has zero axe violations, and so has the p
   await expect(menuDialog(page)).toHaveCount(0);
   await transitionsDone(page);
   await expectNoAxeViolations(page);
+});
+
+test("REQ-FORM-01 REQ-PRIV-01 after Send another message the card still gives way to the new form's check and Send", async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  // A desktop window low enough for the row to scroll down to the card.
+  if (!isMobile) await page.setViewportSize({ width: 1280, height: 600 });
+  await interceptAnalytics(context);
+  await mockContact(page);
+  await page.goto("/contact");
+  await formReady(page);
+  const notice = await cardSettled(page);
+  await sendButton(page).scrollIntoViewIfNeeded();
+  await fillForm(page);
+  await sendButton(page).click();
+  const sent = page.locator(SENT);
+  await expect(sent).toBeVisible();
+  await sent
+    .getByRole("button", {
+      name: contactFormCopy.sent.again,
+      exact: true,
+    })
+    .click();
+  await expect(sendButton(page)).toBeVisible();
+
+  // The new row is scrolled to the card's own place, with the focus let go,
+  // so only the row can make the card give way.
+  const gap = await page.evaluate((selector) => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    const middle = (element: Element | null) => {
+      if (element === null) throw new Error("not in the page");
+      const box = element.getBoundingClientRect();
+      return (box.top + box.bottom) / 2;
+    };
+    const between = () =>
+      middle(document.querySelector("[data-contact-send-row]")) -
+      middle(document.querySelector(selector));
+    window.scrollBy({ top: between(), behavior: "instant" });
+    return Math.abs(between());
+  }, CARD);
+  expect(gap, "the row reached the card's place").toBeLessThan(10);
+  await afterTwoFrames(page);
+  await expect(notice).toHaveAttribute("data-give-way", "");
+  await expect(notice).toBeHidden();
 });

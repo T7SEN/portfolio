@@ -47,6 +47,9 @@ describe("the opt-out against the pinned package", () => {
   const ingestion = () =>
     requests.filter((url) => url.startsWith(`${EU_HOST}/`));
   let posthog: PosthogLike;
+  // What the faked service answers: 500 makes the package keep the request
+  // for a retry.
+  let status = 200;
 
   beforeAll(async () => {
     vi.useFakeTimers();
@@ -55,7 +58,7 @@ describe("the opt-out against the pinned package", () => {
       vi.fn(async (url: unknown) => {
         requests.push(String(url));
         return new Response("{}", {
-          status: 200,
+          status,
           headers: { "content-type": "application/json" },
         });
       }),
@@ -91,7 +94,7 @@ describe("the opt-out against the pinned package", () => {
     window.sessionStorage.clear();
   });
 
-  it("REQ-PRIV-01 M9 nothing still queued is sent after the opt-out: past the batch time, on retry and as the page closes", async () => {
+  it("REQ-PRIV-01 nothing still queued is sent after the opt-out: past the batch time, on retry and as the page closes", async () => {
     const consent = consentOn();
     const analytics = createAnalytics({
       consent,
@@ -112,6 +115,13 @@ describe("the opt-out against the pinned package", () => {
     await vi.advanceTimersByTimeAsync(BATCH_MS + 500);
     expect(ingestion().length).toBeGreaterThan(0);
     expect(requestQueue._queue).toHaveLength(0);
+
+    // A request the service refused, waiting for its retry.
+    status = 500;
+    client.capture("refused_by_the_service");
+    await vi.advanceTimersByTimeAsync(BATCH_MS + 500);
+    expect(retryQueue._queue.length).toBeGreaterThan(0);
+    status = 200;
 
     // An event captured in the seconds before the opt-out.
     client.capture("just_before_the_opt_out");
@@ -136,7 +146,7 @@ describe("the opt-out against the pinned package", () => {
     analytics.dispose();
   });
 
-  it("REQ-PRIV-01 M9 the package alone would send a queued event after its own opt-out, which is why the lists are emptied", async () => {
+  it("REQ-PRIV-01 the package alone would send a queued event after its own opt-out, which is why the lists are emptied", async () => {
     // The same instance, opted back in by hand, with no help from the site.
     posthog.opt_in_capturing({ captureEventName: false });
     await vi.advanceTimersByTimeAsync(LONG_WAIT_MS);

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SLIDE_MOVED } from "@/components/home/pass-slide";
 import type { Overlay } from "@/lib/overlay-store";
 
-import { RAIL_TOP_WIDE_PX } from "./scroll-rail-math";
 import { startScrollRail, type ScrollRail } from "./scroll-rail-session";
 
 // jsdom lays nothing out, so each element's place comes from its test
@@ -12,6 +11,8 @@ import { startScrollRail, type ScrollRail } from "./scroll-rail-session";
 const VIEW = 900;
 const PAGE_HEIGHT = 9_000;
 const TRACK = 768;
+// Under the bar on a wide screen, as globals.css sets it.
+const TRACK_TOP = 104;
 
 let frames: FrameRequestCallback[] = [];
 let scrollY = 0;
@@ -70,7 +71,7 @@ function layOut() {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
     function (this: Element) {
       const top =
-        this.getAttribute("data-rail-piece") === "track" ? RAIL_TOP_WIDE_PX : 0;
+        this.getAttribute("data-rail-piece") === "track" ? TRACK_TOP : 0;
       return { top, bottom: top + TRACK, left: 0, right: 0 } as DOMRect;
     },
   );
@@ -169,11 +170,27 @@ describe("scroll rail session", () => {
       4 + 5, // track, marks, thumb, cards, and the five cards
     );
     expect(host?.querySelector("a, button, [tabindex]")).toBeNull();
+    pointer(document.body, "pointermove", { clientX: 1_430, clientY: 400 });
+    expect(host?.hasAttribute("data-hover")).toBe(true);
+
     rail?.stop();
     rail = null;
     expect(document.querySelector('[data-part="scroll-rail"]')).toBeNull();
-    scrollTo_(2_000);
-    expect(frames).toHaveLength(0);
+    expect(overlayListeners.size).toBe(0);
+    // Each event it listened to, with no frame run in between, so a
+    // listener left behind shows as a frame asked for or a changed rail.
+    scrollY = 2_000;
+    window.dispatchEvent(new Event("scroll"));
+    expect(frames, "scroll").toHaveLength(0);
+    window.dispatchEvent(new Event(SLIDE_MOVED));
+    expect(frames, "a slide's move").toHaveLength(0);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(VIEW);
+    window.dispatchEvent(new Event("resize"));
+    expect(host?.hasAttribute("data-empty"), "resize").toBe(false);
+    pointer(document.documentElement, "pointerleave");
+    expect(host?.hasAttribute("data-hover"), "the pointer out").toBe(true);
+    pointer(document.body, "pointermove", { clientX: 700, clientY: 400 });
+    expect(host?.hasAttribute("data-hover"), "the pointer away").toBe(true);
   });
 
   it("REQ-MOT-08 marks every named part in page order, lights the one in view and a name goes to its part", () => {
@@ -280,20 +297,20 @@ describe("scroll rail session", () => {
     // A press at the track's middle centres the thumb there.
     pointer(host, "pointerdown", {
       button: 0,
-      clientY: RAIL_TOP_WIDE_PX + TRACK / 2,
+      clientY: TRACK_TOP + TRACK / 2,
     });
     expect(scrollTo).toHaveBeenLastCalledWith({
       top: ((TRACK / 2 - thumb / 2) / room) * (PAGE_HEIGHT - VIEW),
       behavior: "instant",
     });
-    pointer(host, "pointermove", { clientY: RAIL_TOP_WIDE_PX + TRACK });
+    pointer(host, "pointermove", { clientY: TRACK_TOP + TRACK });
     expect(scrollTo).toHaveBeenLastCalledWith({
       top: PAGE_HEIGHT - VIEW,
       behavior: "instant",
     });
     pointer(host, "pointerup");
     scrollTo.mockClear();
-    pointer(host, "pointerdown", { button: 2, clientY: RAIL_TOP_WIDE_PX });
+    pointer(host, "pointerdown", { button: 2, clientY: TRACK_TOP });
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
@@ -304,9 +321,41 @@ describe("scroll rail session", () => {
     expect(host?.hasAttribute("data-shown")).toBe(true);
     pointer(document.body, "pointermove", { clientX: 700, clientY: 400 });
     expect(host?.hasAttribute("data-hover")).toBe(false);
-    // Over the bar it stays at rest.
-    pointer(document.body, "pointermove", { clientX: 1_430, clientY: 40 });
-    expect(host?.hasAttribute("data-hover")).toBe(false);
+    // Over the bar, down to its foot, it stays at rest.
+    for (const clientY of [40, TRACK_TOP - 5]) {
+      pointer(document.body, "pointermove", { clientX: 1_430, clientY });
+      expect(host?.hasAttribute("data-hover"), `${clientY} px`).toBe(false);
+    }
+  });
+
+  it("REQ-MOT-08 a hidden rail shows and enables no name: over a held screen, under an overlay and on a page that fits the screen", () => {
+    section({ "data-rail-hold": "", "data-top": 1_000, "data-height": 2_400 });
+    const host = start();
+    const isHovered = () => host?.hasAttribute("data-hover");
+    scrollTo_(1_500);
+    expect(host?.hasAttribute("data-held")).toBe(true);
+    pointer(document.body, "pointermove", { clientX: 1_430, clientY: 400 });
+    expect(isHovered(), "the pointer comes near a held rail").toBe(false);
+    // The rail comes back under a pointer that never moved, and goes again.
+    scrollTo_(5_000);
+    expect(isHovered(), "past the held screen").toBe(true);
+    scrollTo_(1_500);
+    expect(isHovered(), "back over the held screen").toBe(false);
+    scrollTo_(5_000);
+
+    overlay = "menu";
+    for (const listener of overlayListeners) listener();
+    pointer(document.body, "pointermove", { clientX: 1_431, clientY: 400 });
+    expect(isHovered(), "under the menu").toBe(false);
+    overlay = null;
+    for (const listener of overlayListeners) listener();
+    pointer(document.body, "pointermove", { clientX: 700, clientY: 400 });
+    pointer(document.body, "pointermove", { clientX: 1_430, clientY: 400 });
+    expect(isHovered(), "the menu closed").toBe(true);
+
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(VIEW);
+    rail?.measure();
+    expect(isHovered(), "a page that fits the screen").toBe(false);
   });
 
   it("REQ-MOT-08 it hides while the menu or the palette is open, and on a page that fits the screen", () => {

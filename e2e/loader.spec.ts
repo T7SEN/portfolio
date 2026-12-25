@@ -21,6 +21,7 @@ import {
   menuButton,
   waitForHandlers,
   waitForHydration,
+  withSoundHintSeen,
 } from "./support/interface";
 import {
   COVER,
@@ -50,17 +51,19 @@ import {
 } from "./support/tiers";
 import { quietServices } from "./support/quiet";
 
-// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+// PostHog answered here, the check a stand-in, the analytics card answered.
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
+  await withSoundHintSeen(context);
 });
 
-// The home page's loader cover in the production build, headless, at 1280
-// and 375 (phase P4.5, REQ-LOAD-01). The cover shows on every full load of
-// "/" and after a move there from inside the site while the field has not
-// drawn, unless the test says otherwise (D-144). Many workers share the
-// CPU and one GPU here; the tier the GPU test chooses with the cover
-// drawing is compared headed, alone (e2e/headed/loader.spec.ts).
+// The home page's loader cover in the production build, headless, at 1280 and
+// 375 (REQ-LOAD-01). The cover shows on every full load of "/" and after a move
+// there from inside the site while the field has not drawn, unless the test
+// says otherwise (D-144). It runs in the timed projects, after the rest of the
+// gate, with up to four browsers sharing the CPU and one GPU; the tier the GPU
+// test chooses with the cover drawing is compared headed, alone
+// (e2e/headed/loader.spec.ts).
 test.describe.configure({ timeout: LIFT_TIMEOUT_MS + 60_000 });
 
 const HERO = heroCopy(STATIC_TIER);
@@ -73,15 +76,16 @@ const TIMER_ROUNDING_MS = 2;
 // changed the attribute, so it can trail the time the store saw by that
 // task's length.
 const MARK_LAG_MS = 50;
-// How late a lift may begin after it is due while the gate's workers share
-// the CPU: the store's timer, then React's render of the leaving cover.
+// How late a lift may begin after it is due while other browsers share the
+// CPU: the store's timer, then React's render of the leaving cover. Sized,
+// as the ripple's slack below, on runs beside fourteen browsers.
 const LIFT_SLACK_MS = 1_000;
 // How much shorter than RIPPLE_MS the ripple may measure. The scene times it
 // from the first frame after the call, and Chrome stamps a frame with the
 // time it began: while a long task holds the main thread at the lift (a tier
 // 3 lift lands as the page renders the still), that time comes before the
-// cover's leaving mark, by up to that task's length (91 ms seen on the phone
-// project with 14 workers).
+// cover's leaving mark, by up to that task's length (91 ms seen on a phone
+// beside fourteen browsers).
 const RIPPLE_SLACK_MS = 250;
 // How long a test watches for a cover that must never show: the cover's
 // minimum, so one that showed would still be up.
@@ -804,8 +808,8 @@ test("REQ-LOAD-01 REQ-NAV-01 a move from inside the site to /#work lands on its 
   await page.evaluate(() => {
     (window as unknown as { movedInside?: boolean }).movedInside = true;
   });
-  // No link inside the site points at a part of the home page yet, so the
-  // router takes the move as a link would.
+  // The move the palette's chapter rows make ("Home: Work"), sent to the
+  // router as they send it.
   await page.evaluate(() => {
     const router = (
       window as unknown as { next: { router: { push(href: string): void } } }

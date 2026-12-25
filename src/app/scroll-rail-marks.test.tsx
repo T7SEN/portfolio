@@ -79,7 +79,8 @@ describe("the scroll rail's marks on the pages", () => {
       const page = await studyPage(study);
       const parts = partsOf(page);
       const isFull = fullStudies.some((full) => full.slug === study.slug);
-      // A short study without a live link or code has no Links part.
+      const hasLinks = study.kind === "short" && study.links.length > 0;
+      const hasCredits = study.kind === "full" && study.credits !== undefined;
       const ids = isFull
         ? [
             "summary",
@@ -89,13 +90,14 @@ describe("the scroll rail's marks on the pages", () => {
             "results",
             "would-change",
             "links",
+            ...(hasCredits ? ["credits"] : []),
           ]
-        : ["what", "why", "stack", "links"];
+        : // A short study without a live link or code has no Links part.
+          ["what", "why", "stack", ...(hasLinks ? ["links"] : [])];
       expect(
         parts.map((part) => part.id),
         study.slug,
-      ).toEqual(ids.filter((id) => parts.some((part) => part.id === id)));
-      expect(parts.length, study.slug).toBeGreaterThanOrEqual(isFull ? 7 : 3);
+      ).toEqual(ids);
       for (const part of parts) {
         expect(part.id, study.slug).not.toBe("");
         expect(part.name, study.slug).toBe(part.heading);

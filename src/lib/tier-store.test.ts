@@ -87,7 +87,7 @@ describe("tier store", () => {
     expect(store.getSnapshot().particles).toBe(250_000);
   });
 
-  it("REQ-TIER-04 A14 unready takes a drawn tier out of view, keeping the tier; with nothing drawn it wakes no one", () => {
+  it("REQ-TIER-04 unready takes a drawn tier out of view, keeping the tier; with nothing drawn it wakes no one", () => {
     const store = createTierStore();
     const listener = vi.fn();
     store.subscribe(listener);

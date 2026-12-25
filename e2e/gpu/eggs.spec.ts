@@ -14,8 +14,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -488,16 +488,20 @@ for (const { tier, count } of SETUPS) {
     const results: Record<string, unknown> = { plain };
     for (const egg of EGGS) {
       await play(page, egg);
-      // Played, not refused: a refused egg would leave the plain field here.
+      // The press reached the page's control on a running field. That the
+      // engine plays each egg is what the light test above proves.
       await expect(page.locator(VIEW)).toHaveAttribute("data-egg", egg);
       const during = await frameWindow(page, EGG_SECONDS[egg] * 1000);
       results[egg] = during;
       expect(during.medianMs, `${egg} median`).toBeLessThanOrEqual(
         PASS_MEDIAN_MS[tier],
       );
-      // Frames drawn through the whole egg, at least half the pass line's.
-      expect(during.frames, `${egg} frames`).toBeGreaterThanOrEqual(
-        Math.floor((EGG_SECONDS[egg] * 1000) / (2 * PASS_MEDIAN_MS[tier])),
+      // A stall shows as frames missing from what the median promises.
+      expect(
+        during.frames,
+        `${egg}: the frames its own median promises`,
+      ).toBeGreaterThanOrEqual(
+        (0.95 * EGG_SECONDS[egg] * 1000) / during.medianMs,
       );
       await page.waitForTimeout(AFTER_SECONDS * 1000);
     }

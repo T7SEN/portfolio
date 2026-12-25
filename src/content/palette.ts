@@ -10,7 +10,7 @@ export type PaletteTierChoice = "auto" | Tier;
 /** A home chapter the palette's Go to group scrolls to. */
 export type PaletteSection = "work" | "making-of" | "about" | "contact";
 
-/** Why a hidden command did not play, as the palette tells it (A14). */
+/** Why a hidden command did not play, as the palette tells it. */
 export type { EggRefusal } from "./egg-refusals";
 
 export type PaletteCopy = {
@@ -19,7 +19,7 @@ export type PaletteCopy = {
   /** The search input's name for assistive technology. */
   inputName: Text;
   placeholder: Text;
-  /** The same words, shorter, for a search line under 360 px wide. */
+  /** The same words, shorter, for a screen under 360 px wide. */
   placeholderShort: Text;
   /** The results listbox's name. */
   listName: Text;
@@ -39,7 +39,7 @@ export type PaletteCopy = {
   };
   sections: Record<PaletteSection, Text>;
   pages: readonly Link[];
-  /** The two sound rows [T7SEN, 15 Nov 2026], then tier and calm. */
+  /** The two sound rows, then tier and calm. */
   settings: { background: Text; ticks: Text; tier: Text; calm: Text };
   /**
    * The values at the end of the settings rows. waiting: the background left
@@ -78,14 +78,14 @@ export type PaletteCopy = {
   };
 };
 
+// "Still" here, in a list, and "Still frame" in the field's readout
+// (hero.ts): the short name suits a row.
 const TIER_NAMES = {
   1: "Tier 1 · WebGPU",
   2: "Tier 2 · WebGL2",
   3: "Tier 3 · Still",
 } as const satisfies Record<Tier, Text>;
 
-// The palette's words, from the launch artboard where it shows them
-// (phase P5); the rest is plain UI text for T7SEN's review.
 export const paletteCopy = {
   name: "Command palette",
   inputName: "Search commands",
@@ -109,9 +109,9 @@ export const paletteCopy = {
     about: "Home: About",
     contact: "Home: Contact",
   },
-  // The menu's pages of this site (menu.ts), Home included from 15 Nov 2026,
-  // then Privacy [T7SEN, 18 Nov 2026], which the menu shows as a small link
-  // beside Calm, not in its list of pages (D-202).
+  // The menu's pages of this site (menu.ts), Home included, then Privacy, which
+  // the menu shows as a small link beside Calm, not in its list of pages
+  // (D-202).
   pages: [
     { label: "Home", href: "/" },
     { label: "All work, no 3D", href: "/work" },
@@ -139,7 +139,7 @@ export const paletteCopy = {
       { choice: 3, label: TIER_NAMES[3] },
     ],
     waiting:
-      "The field is not running on this page, so the choice holds until it does.",
+      "The field is not running on this page. Your choice takes effect when it does.",
   },
   actions: { copyEmail: "Copy email address", cv: "Ask for my CV" },
   cvHref: `mailto:${site.email}?subject=CV%20request`,

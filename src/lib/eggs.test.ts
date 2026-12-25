@@ -52,7 +52,7 @@ describe("egg requests", () => {
     ["no tier chosen yet", { tier: null, ready: false }],
     ["a tier not drawn yet", { tier: 1 as Tier, ready: false }],
   ])(
-    "REQ-NAV-05 A14 with %s, nothing is sent and the reason is no-field",
+    "REQ-NAV-05 with %s, nothing is sent and the reason is no-field",
     (_name, setting) => {
       const { request, playEgg } = scene(setting);
       expect(request("flip")).toEqual({ played: false, reason: "no-field" });
@@ -65,7 +65,7 @@ describe("egg requests", () => {
     expect(request("mark")).toEqual({ played: true });
   });
 
-  it("REQ-NAV-05 REQ-TIER-03 A14 tier 3's still plays nothing and says so, calm or not", () => {
+  it("REQ-NAV-05 REQ-TIER-03 tier 3's still plays nothing and says so, calm or not", () => {
     for (const calm of [false, true]) {
       const { request, playEgg } = scene({ tier: 3, calm });
       expect(request("mark")).toEqual({ played: false, reason: "still" });

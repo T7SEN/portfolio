@@ -8,7 +8,11 @@ export const CALM_KEY = "portfolio:calm";
  */
 export const PIXEL_RATIO_CAP = 2;
 
-/** The entrance: stars, grid, ring and label, from the first paint. */
+/**
+ * The entrance. The cover's state and its label count it from the first
+ * paint; the scene's stars, grid and ring count it from the scene's own first
+ * frame, once its chunk has loaded.
+ */
 export const ENTRANCE_MS = 1000;
 
 /** The label fades as the exit begins, while the scene fades its patch. */
@@ -30,9 +34,9 @@ export const FAILSAFE_MARGIN_MS = 1000;
 export const EXIT_LIMIT_MS = 4000;
 
 /**
- * Draws the light scene while the GPU test runs. Off until the measurement
- * of the test with the loader drawing shows the full scene changes the
- * chosen tier or the median frame time (phase P4.5, drawing cost).
+ * Draws the light scene while the GPU test runs. Off: measured on 13 Nov
+ * 2026, the full scene changed neither the chosen tier nor the median frame
+ * time (D-142).
  */
 export const LIGHT_DURING_TEST = false;
 

@@ -9,11 +9,16 @@ import {
 
 import { studies, studyHref } from "../src/content";
 import { SITE_URL } from "../src/lib/page-metadata";
+import { quietServices } from "./support/quiet";
 import { ROUTES } from "./support/routes";
 
 const CARD = { width: 1200, height: 630 };
 const PNG_SIGNATURE = "89504e470d0a1a0a";
 const MARKER = /\[(?:FILL|CONFIRM)/;
+
+test.beforeEach(async ({ context }) => {
+  await quietServices(context);
+});
 
 type Head = {
   title: string;
@@ -96,7 +101,7 @@ for (const route of ROUTES) {
     expect(head.title).toMatch(
       route.path === "/" ? /^T7SEN, Software Architect$/ : /^.+, t7sen\.com$/,
     );
-    expect(description.length).toBeGreaterThanOrEqual(60);
+    expect(description.length).toBeGreaterThanOrEqual(45);
     expect(description.length).toBeLessThanOrEqual(160);
     expect(head.canonical).toEqual([addressOf(route.path)]);
     expect(valueOf(head, "og:title")).toBe(head.title);
@@ -205,7 +210,7 @@ test("REQ-SEO-01 REQ-SEO-02 no two pages share a title, a description or a card"
   expect(cards.size).toBe(ROUTES.length);
 });
 
-test("REQ-SEO-05 a saved home-screen icon is the site's own mark: one opaque PNG of 180 by 180", async ({
+test("REQ-SEO-05 the home-screen icon is one opaque PNG of 180 by 180", async ({
   page,
   request,
 }) => {

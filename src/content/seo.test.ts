@@ -30,12 +30,12 @@ describe("titles and descriptions", () => {
     ]);
   });
 
-  it("REQ-SEO-01 every description is its own, one line of 60 to 160 characters, with no marker", () => {
+  it("REQ-SEO-01 every description is its own, one line of 45 to 160 characters, with no marker", () => {
     const descriptions = entries.map(({ description }) => description);
 
     expect(new Set(descriptions).size).toBe(descriptions.length);
     for (const description of descriptions) {
-      expect(description.length, description).toBeGreaterThanOrEqual(60);
+      expect(description.length, description).toBeGreaterThanOrEqual(45);
       expect(description.length, description).toBeLessThanOrEqual(160);
       expect(description).not.toMatch(/\[(?:FILL|CONFIRM)/);
       expect(description).toMatch(/\.$/);

@@ -179,42 +179,74 @@ describe("placeCard", () => {
     stop();
   });
 
-  it("REQ-PRIV-01 REQ-NAV-01 the card gives way to the making-of slide's buttons and hint, found though the slide is built after the card shows", () => {
-    // The home page always has a hero, which keeps the scroll watched.
-    const work = document.createElement("a");
-    hero(work);
-    boxed(work, box(-600, -548, 16, 304));
+  it("REQ-FORM-01 REQ-PRIV-01 the card gives way to a Send row drawn anew, as Send another message draws it", () => {
     const { card } = makeCard(box(360, 552, 16, 304));
+    const rowAt = (rect: DOMRect) => {
+      const row = document.createElement("div");
+      row.dataset.contactSendRow = "";
+      document.body.append(row);
+      return { row, state: boxed(row, rect) };
+    };
+    const first = rowAt(box(700, 752, 16, 304));
 
     const stop = placeCard(card);
     expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(false);
 
-    const controls = document.createElement("div");
-    controls.dataset.part = "pass-next";
-    document.body.append(controls);
-    expect(document.querySelectorAll(KEEP_CLEAR_OF_SLIDE)).toHaveLength(1);
-    const controlsBox = boxed(controls, box(500, 544, 40, 280));
-    window.dispatchEvent(new Event("scroll"));
+    // A sent message takes the row away; the empty form brings another.
+    first.row.remove();
+    window.dispatchEvent(new Event("resize"));
     runFrames();
-    expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
-
-    // The slide has scrolled up the screen, clear of the card.
-    controlsBox.rect = box(280, 324, 40, 280);
-    window.dispatchEvent(new Event("scroll"));
+    const again = rowAt(box(700, 752, 16, 304));
+    window.dispatchEvent(new Event("resize"));
     runFrames();
     expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(false);
 
-    // The slide's cards rise into place on the frame after a jump to it,
-    // with no further scroll.
-    controlsBox.rect = box(500, 544, 40, 280);
-    controls.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
+    again.state.rect = box(490, 542, 16, 304);
+    window.dispatchEvent(new Event("scroll"));
     runFrames();
     expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
     stop();
-    controlsBox.rect = box(280, 324, 40, 280);
-    controls.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
-    expect(frames).toHaveLength(0);
   });
+
+  it.each(["pass-previous", "pass-next", "pass-hint"])(
+    "REQ-PRIV-01 REQ-NAV-01 the card gives way to the making-of slide's %s, found though the slide is built after the card shows",
+    (part) => {
+      // The home page always has a hero, which keeps the scroll watched.
+      const work = document.createElement("a");
+      hero(work);
+      boxed(work, box(-600, -548, 16, 304));
+      const { card } = makeCard(box(360, 552, 16, 304));
+
+      const stop = placeCard(card);
+      expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(false);
+
+      const controls = document.createElement("div");
+      controls.dataset.part = part;
+      document.body.append(controls);
+      expect(document.querySelectorAll(KEEP_CLEAR_OF_SLIDE)).toHaveLength(1);
+      const controlsBox = boxed(controls, box(500, 544, 40, 280));
+      window.dispatchEvent(new Event("scroll"));
+      runFrames();
+      expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
+
+      // The slide has scrolled up the screen, clear of the card.
+      controlsBox.rect = box(280, 324, 40, 280);
+      window.dispatchEvent(new Event("scroll"));
+      runFrames();
+      expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(false);
+
+      // The slide's cards rise into place on the frame after a jump to it,
+      // with no further scroll.
+      controlsBox.rect = box(500, 544, 40, 280);
+      controls.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
+      runFrames();
+      expect(card.hasAttribute(GIVE_WAY_ATTRIBUTE)).toBe(true);
+      stop();
+      controlsBox.rect = box(280, 324, 40, 280);
+      controls.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
+      expect(frames).toHaveLength(0);
+    },
+  );
 
   it("REQ-PRIV-01 the card is placed again as the page or the card itself changes size, and no longer after the teardown", () => {
     const observed = new Set<Element>();
@@ -248,7 +280,7 @@ describe("placeCard", () => {
     expect(observed.size).toBe(0);
   });
 
-  it("REQ-PERF-07 a page with no hero is never measured on scroll", () => {
+  it("REQ-PERF-07 a page with nothing to keep clear is never measured on scroll", () => {
     const { card } = makeCard(box(360, 552, 16, 304));
     const measure = vi.spyOn(card, "getBoundingClientRect");
 

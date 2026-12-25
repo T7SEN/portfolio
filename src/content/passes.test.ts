@@ -76,13 +76,13 @@ describe("pass viewer copy", () => {
     expect(new Set(shows).size).toBe(PASSES.length);
   });
 
-  it("REQ-ENG-09 A14 the copy describes the halftone's own passes: no mesh, no lights", () => {
+  it("REQ-ENG-09 the copy describes the halftone's own passes: no mesh, no lights", () => {
     for (const text of strings(passViewer.passes)) {
       expect(text).not.toMatch(/wireframe|lighting|bloom|mesh/i);
     }
   });
 
-  it("REQ-ENG-09 A14 the velocity pass says tier 2 shows it as a still, as the tiers draw it", () => {
+  it("REQ-ENG-09 the velocity pass says tier 2 shows it as a still, as the tiers draw it", () => {
     expect(LIVE_PASSES[2]).not.toContain("velocity");
     expect(passViewer.passes.velocity.body.join(" ")).toContain(
       "Tier 2 shows a still of this pass",
@@ -103,7 +103,7 @@ describe("tier table", () => {
     ]);
   });
 
-  it("REQ-PERF-06 A1 A15 the frame times are the measured ones with the GPU and the display's cap named, and tier 3 is a static image", () => {
+  it("REQ-PERF-06 the frame times are the measured ones with the GPU and the display's cap named, and tier 3 is a static image", () => {
     const [first, second, third] = passViewer.tiers;
     for (const row of [first, second]) {
       expect(isMarker(row.value)).toBe(false);

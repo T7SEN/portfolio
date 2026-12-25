@@ -10,8 +10,8 @@ import { ROLE_LABELS, type ContactPayload } from "./contact-shape";
 // but their address in Reply-To.
 
 export const MAIL_TIMEOUT_MS = 10000;
-export const MAIL_FROM_NAME = "t7sen.com";
-export const MAIL_SUBJECT = "Portfolio message";
+const MAIL_FROM_NAME = "t7sen.com";
+const MAIL_SUBJECT = "Portfolio message";
 
 export type MailFailure =
   "quota-day" | "quota-month" | "rate-limited" | "send-failed" | "send-unknown";
@@ -51,7 +51,7 @@ export function mailSubject(role: ContactPayload["role"]): string {
   return `${MAIL_SUBJECT}: ${ROLE_LABELS[role]}`;
 }
 
-export function mailText(message: MailRequest["message"]): string {
+function mailText(message: MailRequest["message"]): string {
   return [
     `Role: ${ROLE_LABELS[message.role]}`,
     `Name: ${message.name}`,

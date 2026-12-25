@@ -4,7 +4,9 @@ import { cx, MONO_CAPS } from "./class-names";
 
 /**
  * muted: chapter and study labels, metric labels. violet: the eyebrow and
- * small accents (violet on void 5.08 to 1). glow: a chosen item's label.
+ * small accents (violet on void 5.08 to 1). glow: the label of a card
+ * that stands out (the offers, the privacy page's summary, the new site in
+ * the comparison on /v1).
  */
 export type LabelTone = "muted" | "violet" | "glow";
 

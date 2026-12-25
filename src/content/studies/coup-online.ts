@@ -2,14 +2,11 @@ import type { FullStudy } from "../types";
 
 const live = "https://coups.app/" as const;
 
-// The line and the stack are T7SEN's own statements, accepted on 11 Nov 2026
-// (phase P3.5, items 1 and 2). The live link, the figures and their source,
-// the quote and its permission, the notice and the role line are his answers
-// of 12 Nov 2026; the quote is credited by the nickname its writer gave in
-// the feedback form, as the form's consent box promised. The rest is drawn
-// from the public repository at commit
-// cc7e9ac (12 Nov 2026), and the excerpt is verbatim from it. There is no
-// Code link: the code is on request.
+// The line, the stack, the figures with their source, the notice and the role
+// line are T7SEN's own. The quote is credited by the nickname its writer gave
+// in the feedback form, as the form's consent box promised. The rest follows
+// the game's code at commit cc7e9ac, and the excerpt is verbatim from it.
+// There is no Code link: the code is on request.
 const FIGURES =
   "The coups.app admin page, counted since 25 May 2026 07:34 UTC, read on 12 Nov 2026";
 
@@ -56,10 +53,10 @@ export const coupOnline = {
     constraints: [
       "Free plans only: Vercel Hobby for the site, Cloudflare's free plan for the Worker, Durable Objects and D1.",
       "No browser may receive another player's face-down cards.",
-      "3 to 6 signed-in players a match, with no guest play.",
-      "Web only, on desktop and phone browsers, with no install.",
+      "3 to 6 players a match, all of them signed in.",
+      "It has to run in the browser, on desktop and phones.",
     ],
-    role: "Solo project: I designed it, built it and host it. The repository holds the rules package and its tests, the Worker and its Durable Objects, the Next.js front end, sign-in, the D1 schema and the rating package.",
+    role: "A solo project. The repository holds the rules package and its tests, the Worker and its Durable Objects, the Next.js front end, sign-in, the D1 schema and the rating package.",
   },
   approach: [
     "The host's browser makes a six-character match code, and the Cloudflare Worker hands every WebSocket for that code to one Durable Object. That room keeps the whole game in its SQLite storage, and only it applies moves.",
@@ -99,15 +96,15 @@ export const coupOnline = {
   }`,
   },
   hardPart:
-    "Telling a dropped player from a closed tab. A seated player who drops gets a 30 second deadline, and a Durable Object has one alarm, so the room sets it to the earliest of the 15 second phase timer and every deadline, then checks on each wake which are due. The client retries with a backoff from 0.5 to 5 seconds, up to 8 times, with a fresh token for every try, so a player back in time takes the same seat and receives the current view.",
+    "The room has to tell a dropped player from a closed tab. A seated player who drops gets a 30 second deadline. A Durable Object has only one alarm, so the room sets it to whichever comes first, the 15 second phase timer or one of those deadlines, and checks on each wake which are due. The client retries up to 8 times, with a backoff from 0.5 to 5 seconds and a fresh token for every try. A player back in time takes the same seat and receives the current view.",
   results: [
     { label: "Accounts", value: "6,713", whole: 6713, source: FIGURES },
     { label: "Matches", value: "3,251", whole: 3251, source: FIGURES },
   ],
   wouldChange: [
-    "Public matchmaking. The queue is a stub that returns 501; the plan pairs 3 to 6 players by a conservative rating, in a band that widens the longer they wait.",
-    "A registry for match codes. Codes are made in the browser with no collision check and no expiry; a registry would add both.",
-    "Exchange with one card left. The protocol fixes the kept cards at two, so a player down to one card cannot exchange, though the card game allows it.",
+    "The public matchmaking queue is a stub that returns 501. The plan is to pair 3 to 6 players by a conservative rating, in a band that widens the longer they wait.",
+    "Match codes are made in the browser with no collision check and no expiry. A registry would add both.",
+    "A player down to one card cannot exchange, though the card game allows it, because the protocol fixes the kept cards at two.",
   ],
   links: {
     live: { label: "Play it live", href: live },

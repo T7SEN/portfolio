@@ -5,8 +5,9 @@ import { v1 } from "../src/content/v1";
 import { expectNoAxeViolations } from "./support/axe";
 import { transitionsDone, withSoundHintSeen } from "./support/interface";
 import { quietServices } from "./support/quiet";
+import { wholePageRevealed } from "./support/reveals";
 
-// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+// PostHog answered here, the check a stand-in, the analytics card answered.
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -106,12 +107,29 @@ test("REQ-A11Y-01 /v1 passes axe from its first picture to its last", async ({
   // The sound hint fades by its own clock, which a scan could land in.
   await withSoundHintSeen(page);
   await page.goto("/v1");
-  const images = page.locator("section#gallery img");
-  // Every block revealed and every picture loaded before the scan.
-  for (let at = 0; at < (await images.count()); at += 1) {
-    await images.nth(at).scrollIntoViewIfNeeded();
-  }
-  await expect(page.locator("[data-reveal-waiting]")).toHaveCount(0);
+  await wholePageRevealed(page);
   await transitionsDone(page);
   await expectNoAxeViolations(page);
+});
+
+test("REQ-A11Y-01 with the browser's own text at 200 per cent, /v1 does not scroll sideways", async ({
+  page,
+  context,
+}) => {
+  // The browser's font size setting, which moves the rem breakpoints too; a
+  // style on the page would not.
+  const session = await context.newCDPSession(page);
+  await session.send("Page.enable");
+  await session.send("Page.setFontSizes", {
+    fontSizes: { standard: 32, fixed: 26 },
+  });
+  await page.goto("/v1");
+  await wholePageRevealed(page);
+  const widths = await page.evaluate(() => ({
+    rem: getComputedStyle(document.documentElement).fontSize,
+    page: document.documentElement.scrollWidth,
+    screen: document.documentElement.clientWidth,
+  }));
+  expect(widths.rem).toBe("32px");
+  expect(widths.page).toBeLessThanOrEqual(widths.screen);
 });

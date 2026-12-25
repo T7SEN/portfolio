@@ -7,7 +7,6 @@ import {
   fillsScreen,
   markY,
   RAIL_EDGE_PX,
-  RAIL_EDGE_TOP_PX,
   RAIL_SHOWN_MS,
   readingLine,
   scrollForThumb,
@@ -127,6 +126,8 @@ export function startScrollRail({
   let holds: RailSpan[] = [];
   let slide: RailSpan | null = null;
   let trackHeight = 0;
+  // The bar lies above the track, so a pointer over it leaves the rail be.
+  let trackTop = 0;
   let thumbSize = 0;
   let thumbAt = 0;
 
@@ -153,6 +154,7 @@ export function startScrollRail({
 
   function measure() {
     trackHeight = track.clientHeight;
+    trackTop = track.getBoundingClientRect().top;
     // Read here, not on every pointer move: the page's direction changes
     // only with the page.
     isRtl = view.getComputedStyle(doc.documentElement).direction === "rtl";
@@ -214,7 +216,10 @@ export function startScrollRail({
     const now = page();
     const isEmpty = !canScroll(now);
     flag("data-empty", isEmpty);
-    if (isEmpty) return;
+    if (isEmpty) {
+      setHover();
+      return;
+    }
 
     thumbSize = thumbHeight(now);
     thumbAt = thumbTop(now, thumbSize);
@@ -257,6 +262,7 @@ export function startScrollRail({
       "data-held",
       !isDragging && fillsScreen(holds, now.scrollY, now.viewHeight),
     );
+    setHover();
   }
 
   const schedule = () => {
@@ -271,7 +277,15 @@ export function startScrollRail({
     }, RAIL_SHOWN_MS);
   }
 
-  const setHover = () => flag("data-hover", isNear || isDragging);
+  // Never on a hidden rail: its names take the pointer while it is on, so
+  // a press beside a held screen would land on a name nobody can see.
+  function setHover() {
+    const isHidden =
+      rail.hasAttribute("data-held") ||
+      rail.hasAttribute("data-off") ||
+      rail.hasAttribute("data-empty");
+    flag("data-hover", isDragging || (isNear && !isHidden));
+  }
 
   const onScroll = () => {
     schedule();
@@ -289,8 +303,7 @@ export function startScrollRail({
       return;
     }
     const over = event.target instanceof Node && rail.contains(event.target);
-    const near =
-      over || (isEnd(event.clientX) && event.clientY > RAIL_EDGE_TOP_PX);
+    const near = over || (isEnd(event.clientX) && event.clientY >= trackTop);
     if (near === isNear) return;
     isNear = near;
     setHover();
@@ -348,8 +361,8 @@ export function startScrollRail({
     if (isOpen) {
       release();
       isNear = false;
-      setHover();
     }
+    setHover();
   };
 
   let resize: ResizeObserver | null = null;

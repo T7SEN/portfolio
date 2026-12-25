@@ -1,6 +1,5 @@
 // @vitest-environment node
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -340,17 +339,14 @@ describe("Turnstile's script", () => {
     }
   });
 
-  // The form's loader is written in the same phase; from then on its source
-  // must hold the signature, or the route check would find nothing.
+  // The form's loader must hold the signature, or the route check would find
+  // nothing.
   const LOADER = "src/components/contact/load-turnstile.ts";
-  it.skipIf(!existsSync(LOADER))(
-    "REQ-FORM-02 REQ-PERF-04 finds the loader in the form's own source",
-    () => {
-      expect(findDeferredLibraries(readFileSync(LOADER, "utf8"))).toEqual([
-        TURNSTILE_LOADER,
-      ]);
-    },
-  );
+  it("REQ-FORM-02 REQ-PERF-04 finds the loader in the form's own source", () => {
+    expect(findDeferredLibraries(readFileSync(LOADER, "utf8"))).toEqual([
+      TURNSTILE_LOADER,
+    ]);
+  });
 });
 
 describe("secret names in client files", () => {
@@ -750,11 +746,11 @@ describe("sound", () => {
     }
   });
 
-  it("REQ-SND-01 the sound's own limit is 15 KB gzip [T7SEN, 9 Nov 2026]", () => {
+  it("REQ-SND-01 the sound's own limit is 15 KB gzip", () => {
     expect(SOUND_LIMIT_BYTES).toBe(15 * 1024);
   });
 
-  it("REQ-SND-01 each of the bed's recordings has a limit of 600 KB [T7SEN, 16 Nov 2026], and the largest is what a visitor downloads (D-179)", () => {
+  it("REQ-SND-01 each of the bed's recordings has a limit of 600 KB, and the largest is what a visitor downloads (D-179)", () => {
     expect(SOUND_FILE_LIMIT_BYTES).toBe(600 * 1024);
     const result = soundFileCheck([
       { name: "bed.webm", bytes: 392_767 },

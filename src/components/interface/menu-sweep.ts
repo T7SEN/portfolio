@@ -64,22 +64,20 @@ const NONE: SweepHandle = { cancel() {} };
 const STANDARD = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 /** The attribute that turns the menu's black off while the dots draw it. */
-export const SWEEP_ATTRIBUTE = "data-sweep";
+const SWEEP_ATTRIBUTE = "data-sweep";
 
 /**
  * Set on the html element while a menu that opened with the halftone is
  * mounted: the menu's bar holds the page bar's place on top of the dots
  * from the open's first frame to the close's last, so the page's own bar,
- * the same controls in the same place, hides under it (globals.css)
- * [T7SEN, 22 Nov 2026].
+ * the same controls in the same place, hides under it (globals.css).
  */
 export const MENU_COVER_ATTRIBUTE = "data-menu-cover";
 
 /**
  * Set on the html element for MENU_STILL_MS once such a menu unmounts: the
  * page's bar, back in place, takes the pointer's hover at once instead of
- * rising 2 px into it after the menu has gone (globals.css). Measured in
- * Comet, 22 Nov 2026: without it Menu rose over 0.3 s.
+ * rising 2 px into it over 0.3 s after the menu has gone (globals.css).
  */
 export const MENU_STILL_ATTRIBUTE = "data-menu-still";
 export const MENU_STILL_MS = 300;
@@ -90,8 +88,7 @@ export const MENU_STILL_MS = 300;
  * keyboard focus, as it opened the menu, until the pointer leaves Close;
  * and on Menu for MENU_STILL_MS when a raised Close goes. The browser gives
  * a new element its hover a frame or two late, and Radix gives focus back
- * after the unmount, so without it the circle sat 2 px low for a frame
- * (measured in Comet, 22 Nov 2026).
+ * after the unmount, so without it the circle sits 2 px low for a frame.
  */
 export const HOVER_HELD_ATTRIBUTE = "data-hover-held";
 

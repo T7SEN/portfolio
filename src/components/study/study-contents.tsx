@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 
 import { cx, LINK_HOVER } from "@/components/site/class-names";
 import { LINK_PRESS } from "@/components/site/hover";
-import { LinkWords } from "@/components/site/text-link";
 import { Label } from "@/components/site/label";
+import { LinkWords } from "@/components/site/text-link";
+import { startBackPlace } from "@/lib/back-place";
+import { usePartInView } from "@/lib/part-in-view";
 
 export type ContentsPart = { id: string; title: string };
 
@@ -17,54 +19,22 @@ type StudyContentsProps = {
   className?: string;
 };
 
-// A part counts as the one being read while it crosses the top third of the
-// window.
-const READING_BAND = "0px 0px -65% 0px";
-
 const LABEL_ID = "study-contents-label";
 
 /**
  * The list of a study's parts, at the inline start and held in view from
  * 1024 px, with the part being read in glow. The static HTML is the plain
- * list of links, so it works with JavaScript off; the observer only marks
- * the current part, and it is disconnected on unmount. A Windows contrast
- * theme paints every link one colour, so there an underline marks it. The list rises into
- * view as one block when it starts below the first screen (REQ-MOT-05).
+ * list of links, so it works with JavaScript off. A Windows contrast theme
+ * paints every link one colour, so there an underline marks the part being
+ * read. The list rises into view as one block when it starts below the first
+ * screen (REQ-MOT-05).
  */
 export function StudyContents({ label, parts, className }: StudyContentsProps) {
-  const [current, setCurrent] = useState<string | null>(null);
+  // Above every part, the first is the one to read next.
+  const current = usePartInView(parts, parts[0]?.id);
 
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const sections = parts
-      .map((part) => document.getElementById(part.id))
-      .filter((section): section is HTMLElement => section !== null);
-    const first = sections[0];
-    if (first === undefined) return;
-
-    const inBand = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) inBand.add(entry.target.id);
-          else inBand.delete(entry.target.id);
-        }
-        // The last part in the band is the one whose heading the reader has
-        // reached; above every part, the first is next.
-        let reading: string | null = null;
-        for (const section of sections) {
-          if (inBand.has(section.id)) reading = section.id;
-        }
-        if (reading === null && first.getBoundingClientRect().top > 0) {
-          reading = first.id;
-        }
-        if (reading !== null) setCurrent(reading);
-      },
-      { rootMargin: READING_BAND },
-    );
-    for (const section of sections) observer.observe(section);
-    return () => observer.disconnect();
-  }, [parts]);
+  // The links below put a part in the address, so Back needs its place kept.
+  useLayoutEffect(() => startBackPlace(window), []);
 
   return (
     <nav

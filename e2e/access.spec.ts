@@ -37,7 +37,7 @@ import { readShifts, watchShifts } from "./support/motion";
 import { quietServices } from "./support/quiet";
 import { ROUTES } from "./support/routes";
 import { scrollToSlide } from "./support/story";
-import { afterTwoFrames, ENGINE_TIMEOUT_MS } from "./support/tiers";
+import { afterTwoFrames, asTier3, ENGINE_TIMEOUT_MS } from "./support/tiers";
 
 // Phones and accessibility beyond what the other specs hold: axe on the
 // sound panel, the overlays away from the home page and calm mode
@@ -103,12 +103,13 @@ for (const size of [
   test.describe(`on a phone held sideways, ${size.width} by ${size.height}`, () => {
     test.use({ viewport: size });
 
-    test(`REQ-NAV-01 at ${size.width} by ${size.height} See the work, Send a message, Skip intro and Calm are on the first screen, 44 px tall, and the page does not scroll sideways`, async ({
+    test(`REQ-NAV-01 at ${size.width} by ${size.height} See the work, Send a message and Skip intro share a row, Calm with them on the first screen, 44 px tall, and the page does not scroll sideways`, async ({
       page,
       context,
     }) => {
       await quietServices(context);
       await open(page, "/");
+      const middles: number[] = [];
       for (const name of [
         HERO.primaryAction,
         HERO.secondaryAction,
@@ -121,7 +122,10 @@ for (const size of [
         await expect(link.first()).toBeInViewport({ ratio: 1 });
         const box = await link.first().boundingBox();
         expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+        middles.push((box?.y ?? 0) + (box?.height ?? 0) / 2);
       }
+      // One row of the three.
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2);
       // Beside them, or on a second row below 704 px.
       const calm = page.getByRole("main").getByRole("switch").first();
       await expect(calm).toBeInViewport({ ratio: 1 });
@@ -133,10 +137,93 @@ for (const size of [
   });
 }
 
-/** How far the page runs past the screen's width, in px. */
+for (const size of [
+  // Half of a 1920 by 1080 screen, just under the tall picture's last shape,
+  // and just over it.
+  { width: 960, height: 945 },
+  { width: 1000, height: 805 },
+  { width: 1040, height: 820 },
+]) {
+  test.describe(`in a window of ${size.width} by ${size.height}`, () => {
+    test.use({ viewport: size });
+
+    test(`REQ-TIER-03 at ${size.width} by ${size.height} the whole T7SEN wordmark of tier 3's still is on the screen`, async ({
+      page,
+      context,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "Windows on a desktop.");
+      await quietServices(context);
+      await asTier3(page);
+      await open(page, "/");
+      await page.locator('section[data-chapter="bloom"]').evaluate((section) =>
+        window.scrollTo({
+          top: section.getBoundingClientRect().top + window.scrollY + 40,
+          behavior: "instant",
+        }),
+      );
+      const still = page.locator('[data-part="field-still"]');
+      await expect(still).toHaveClass(/(?:^|\s)opacity-100(?:\s|$)/);
+
+      // Where the letters are in the picture's own pixels, then where the
+      // page draws them: the picture covers its box from the middle.
+      const letters = await still.locator("img").evaluate((element) => {
+        const image = element as HTMLImageElement;
+        const { naturalWidth, naturalHeight } = image;
+        const canvas = document.createElement("canvas");
+        canvas.width = naturalWidth;
+        canvas.height = naturalHeight;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (context === null) throw new Error("no 2D canvas");
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(
+          0,
+          0,
+          naturalWidth,
+          naturalHeight,
+        );
+        const bright: number[] = [];
+        for (let x = 0; x < naturalWidth; x += 1) {
+          let lit = 0;
+          for (let y = 0; y < naturalHeight; y += 1) {
+            if ((data[(y * naturalWidth + x) * 4 + 1] ?? 0) > 150) lit += 1;
+          }
+          if (lit > 8) bright.push(x);
+        }
+        const box = image.getBoundingClientRect();
+        const scale = Math.max(
+          box.width / naturalWidth,
+          box.height / naturalHeight,
+        );
+        const start = box.left + (box.width - naturalWidth * scale) / 2;
+        const first = bright[0] ?? 0;
+        const last = bright.at(-1) ?? 0;
+        return {
+          file: image.currentSrc.split("/").pop(),
+          share: (last - first) / naturalWidth,
+          left: start + first * scale,
+          right: start + (last + 1) * scale,
+        };
+      });
+      const line = `wordmark ${size.width} by ${size.height}: ${JSON.stringify(letters)}`;
+      console.log(line);
+      // The letters were found: they fill more than half of either picture.
+      expect(letters.share, line).toBeGreaterThan(0.5);
+      expect(letters.left, line).toBeGreaterThanOrEqual(0);
+      expect(letters.right, line).toBeLessThanOrEqual(size.width);
+    });
+  });
+}
+
+/**
+ * How far the page runs past the screen's width, in px. By the document's
+ * own width: on a phone the window's grows with whatever overflows it.
+ */
 function sidewaysRoom(page: Page): Promise<number> {
   return page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
   );
 }
 
@@ -163,7 +250,9 @@ function cutControls(page: Page): Promise<string[]> {
       )
       .flatMap((element) => {
         const { left, right, width } = element.getBoundingClientRect();
-        const isCut = width > 1 && (left < -1 || right > window.innerWidth + 1);
+        const isCut =
+          width > 1 &&
+          (left < -1 || right > document.documentElement.clientWidth + 1);
         return isCut
           ? [
               `${element.tagName} "${(element.textContent ?? "").trim().slice(0, 40)}" ${Math.round(left)} to ${Math.round(right)}`,

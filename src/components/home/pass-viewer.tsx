@@ -102,7 +102,7 @@ const AXIS_PX = 6;
  * pass its tier draws (LIVE_PASSES). The soft look has no passes. A middle
  * card that is not live shows its still, and so does every card of the
  * still grid; the row's other faces are empty frames (pass-card.tsx). No
- * card claims a live pass the device is not drawing (A14).
+ * card claims a live pass the device is not drawing.
  */
 export function isPassLive(
   pass: PassId,
@@ -226,13 +226,12 @@ function unitOf(value: number): number {
  * with the finger, never past the next card, and glides on to that card
  * when it lifts; Arrow Right and Arrow Left, the scroll keys, and the
  * previous and next buttons either side of the rail glide a card. Up and
- * down stopped the page while a card lay that way from 15 Nov 2026, and on
- * a phone the slide then looked like the end of the site, so they step a
- * card again [T7SEN, 16 Nov 2026]. The page leaves from the first card up
- * or the last card down. On a desktop the wheel steps the cards: a turn of it is
- * one glide straight to the next card (wheelStep, D-132, D-167, through the
- * smooth scroll's Lenis). A flick from outside the slide that carries the
- * page into it stops on its first or last card (the catch, D-168), as a
+ * down step too, since a slide that only stops the page there looks like
+ * the end of the site on a phone. The page leaves from the first card up or
+ * the last card down. On a desktop the wheel steps the cards: a turn of it
+ * is one glide straight to the next card (wheelStep, D-132, D-167, through
+ * the smooth scroll's Lenis). A flick from outside the slide that carries
+ * the page into it stops on its first or last card (the catch, D-168), as a
  * wheel input coming in does. Once any other scroll stops between two cards
  * the page glides on to one of them (settleCard, D-131), never while a
  * finger or a pressed pointer holds the page. The card in the middle is the
@@ -240,13 +239,13 @@ function unitOf(value: number): number {
  * ticks under the row shows which it is. Each face is a button: a click or
  * Tab takes the page to where its card rests.
  *
- * The chapter's heading stays in view with the cards while they slide
- * [T7SEN, 16 Nov 2026]: it heads the held screen, the label, the title and
- * the line under it on a desktop. Below 1024 px the label and the title stay
- * and the line under them fades as the screen arrives, the cards rising into
- * its place, so a phone keeps the card whole. The heading is the same
- * element in the still grid and the sliding row, never mounted again, so the
- * story's reveal keeps it. It brings its own plates (held-plate.tsx).
+ * The chapter's heading stays in view with the cards while they slide: it heads
+ * the held screen, the label, the title and the line under it on a desktop.
+ * Below 1024 px the label and the title stay and the line under them fades as
+ * the screen arrives, the cards rising into its place, so a phone keeps the
+ * card whole. The heading is the same element in the still grid and the sliding
+ * row, never mounted again, so the story's reveal keeps it. It brings its own
+ * plates (held-plate.tsx).
  */
 export function PassViewer({ heading, intro }: PassViewerProps) {
   const id = useId();
@@ -597,17 +596,22 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       const finger = event.touches[0];
       if (finger !== undefined) fingerAt = finger.clientY;
     };
-    // Every finger off the screen: when the finger swiped (isSwipe) and the
-    // touch was not the row's swipe, whose glide is the page's own, any
-    // scroll from here is the lift's momentum until the scroll is quiet. A
-    // tap moves no finger, so a glide it starts (a link to a place on the
-    // page, the palette) is never held. Read from the finger, not from the
-    // page's scroll events, which a quick flick lifts before. Where the page
-    // was at the last scroll stays as it is: the browser may have scrolled
-    // the page across a rest since, and the next scroll must still see it.
+    // Every finger off the screen, or the touch cancelled by the system (a
+    // gesture, a call), which leaves no momentum: either starts a hold's own
+    // end. When a lifted finger swiped (isSwipe) and the touch was not the
+    // row's swipe, whose glide is the page's own, any scroll from here is the
+    // lift's momentum until the scroll is quiet. A tap moves no finger, so a
+    // glide it starts (a link to a place on the page, the palette) is never
+    // held. Read from the finger, not from the page's scroll events, which a
+    // quick flick lifts before. Where the page was at the last scroll stays as
+    // it is: the browser may have scrolled the page across a rest since, and
+    // the next scroll must still see it.
     const onLift = (event: TouchEvent) => {
       if (event.touches.length > 0) return;
-      isMomentum = isSwipe(fingerFrom - fingerAt) && !isRowTouch;
+      isMomentum =
+        event.type === "touchend" &&
+        isSwipe(fingerFrom - fingerAt) &&
+        !isRowTouch;
       isRowTouch = false;
       if (releaseHold !== null) {
         if (holdTimer !== null) clearTimeout(holdTimer);
@@ -670,31 +674,38 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     // that pages the screen stops on the end card it reaches (pageRest).
     // While the menu or the palette is open the keys are the dialog's, and
     // the page behind it stays where it is. A key held down steps once:
-    // its repeats are taken and move nothing, so a held arrow never runs
-    // through the row and out of the slide (pillar 7, D-180).
+    // its repeats are taken and move nothing, on the end card it stepped to
+    // as between two, so a held arrow never runs through the row and out of
+    // the slide (D-180). Shift with any of them but Space is the browser's,
+    // which extends a selection with it.
+    // The key whose press moved the row, until the next press of any key.
+    let heldKey: string | null = null;
     const onKey = (event: KeyboardEvent) => {
       endSectionGlide();
+      if (!event.repeat) heldKey = null;
       if (overlayStore.getSnapshot() !== null) return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey) return;
       if (event.metaKey || keepsKey(event.target, event.key)) return;
+      if (event.shiftKey && event.key !== " ") return;
       const side = sideKey(event.key, isRtl());
       const way = side !== 0 ? side : keyStep(event.key, event.shiftKey);
       if (way === 0) return;
-      const at = rests();
-      if (at === null) return;
-      const to = stepRest(glideTargetRef.current ?? window.scrollY, way, at);
-      if (to === null) {
-        const caught =
-          side === 0 && isPageKey(event.key)
-            ? pageRest(window.scrollY, way, window.innerHeight, at)
-            : null;
-        if (caught === null) return;
+      if (event.key === heldKey) {
         event.preventDefault();
-        if (!event.repeat) glideTo(caught);
         return;
       }
+      const at = rests();
+      if (at === null) return;
+      const to =
+        stepRest(glideTargetRef.current ?? window.scrollY, way, at) ??
+        (side === 0 && isPageKey(event.key)
+          ? pageRest(window.scrollY, way, window.innerHeight, at)
+          : null);
+      if (to === null) return;
       event.preventDefault();
-      if (!event.repeat) glideTo(to);
+      if (event.repeat) return;
+      heldKey = event.key;
+      glideTo(to);
     };
     const onWheel = () => endSectionGlide();
 
@@ -812,6 +823,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
     window.addEventListener("touchcancel", onTouch, { passive: true });
     window.addEventListener("touchmove", onFingerMove, { passive: true });
     window.addEventListener("touchend", onLift, { passive: true });
+    window.addEventListener("touchcancel", onLift, { passive: true });
     window.addEventListener("pointerdown", onPress, { passive: true });
     window.addEventListener("pointerup", onRelease, { passive: true });
     window.addEventListener("pointercancel", onRelease, { passive: true });
@@ -832,6 +844,7 @@ export function PassViewer({ heading, intro }: PassViewerProps) {
       window.removeEventListener("touchcancel", onTouch);
       window.removeEventListener("touchmove", onFingerMove);
       window.removeEventListener("touchend", onLift);
+      window.removeEventListener("touchcancel", onLift);
       endMomentum();
       entry = null;
       letGo();

@@ -71,8 +71,9 @@ export function PassCard({
 }: PassCardProps) {
   const cause = useRef<FocusCause>(null);
   const isMarked = isSliding && isMiddle;
-  // In the sliding row only the middle card shows the mark: drawn live by
-  // the field, or its still where its pass is not drawn live. The other
+  // In the sliding row only the middle card shows the mark and, while the
+  // row glides, the card the mark streams from or to: drawn live by the
+  // field, or the middle card's still where its pass is not. The other
   // faces are empty frames, as a work frame is before its shape forms, so a
   // card the particles have left keeps nothing of them; over a field drawn
   // live they are open, so the particles streaming from card to card show
@@ -175,7 +176,7 @@ export function PassCard({
         <span className="shrink-0">{face}</span>
       )}
       {/* In the sliding row every card is as tall as the tallest, the row
-          stretching them [T7SEN, 16 Nov 2026] (D-177): below 1024 px the
+          stretching them (D-177): below 1024 px the
           words panel fills the card under the face, so the face and the
           panel sit in the same place on every card and nothing shifts as
           the row moves; from 1024 px the panel stays centred beside it. */}

@@ -20,11 +20,11 @@ type ShortStudyProps = {
 
 const TITLE_ID = "study-title";
 
-// A full study's language, shorter: what, why, stack and links on one screen
-// at 1280 by 800 and 375 by 812 (REQ-CNT-04). Below 640 px the bar takes two
-// rows (120 px), so the spacing there is tight, and the stack is one mono
-// line joined by middle dots, as on the short cards, rather than chips. The
-// previous and next cards sit after the article, below that screen.
+// A full study's language, shorter: what, why, stack and links on one screen at
+// 1280 by 800 and 375 by 812 (REQ-CNT-04). Below 640 px the spacing is tight,
+// so the four parts fit under the 68 px bar, and the stack is one mono line
+// joined by middle dots, as on the short cards, rather than chips. The previous
+// and next cards sit after the article, below that screen.
 export function ShortStudy({ study }: ShortStudyProps) {
   const { shortParts } = studyPage;
 
@@ -72,7 +72,7 @@ export function ShortStudy({ study }: ShortStudyProps) {
           {/* A study in progress may have nothing to link to yet. */}
           {study.links.length > 0 && (
             <StudyPart id="links" title={shortParts.links} variant="compact">
-              <StudyLinks links={study.links} layout="row" />
+              <StudyLinks links={study.links} />
             </StudyPart>
           )}
         </div>

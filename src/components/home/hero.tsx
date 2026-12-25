@@ -15,21 +15,19 @@ import { ScrollCue } from "./scroll-cue";
 import { StoryScene } from "./story-scene";
 import { TierReadout } from "./tier-readout";
 
-// The hero fills the first screen below the bar, which keeps Skip intro in
-// view from the first frame (REQ-NAV-01). Since P5 the bar is one row on
-// every width: 68 px (4.25rem) below 1024 px and 100 px (6.25rem) from
-// 1024 px (site-header.tsx). svh is the height with the phone browser's bars
-// showing. Phones under 40rem tall (a 375 by 667 phone with its bars showing
-// is about 548 px) get tighter spacing and a smaller dot room: at 375 by 548
-// the hero then needs about 415 px of the 480 px below the bar, by the font
-// metrics. At 320 px wide and short heights the content can still be taller
-// than this minimum, so Skip intro can end below the fold there (D-063).
+// The hero fills the first screen below the bar, which keeps Skip intro in view
+// from the first frame (REQ-NAV-01). The bar is one row on every width: 68 px
+// (4.25rem) below 1024 px and 100 px (6.25rem) from 1024 px (site-header.tsx).
+// svh is the height with the phone browser's bars showing. Phones under 40rem
+// tall (a 375 by 667 phone with its bars showing is about 548 px) get tighter
+// spacing and a smaller dot room: at 375 by 548 the hero then needs about 415
+// px of the 480 px below the bar, by the font metrics. At 320 px wide and short
+// heights the content can still be taller than this minimum, so Skip intro can
+// end below the fold there (D-063).
 //
 // The hero is that first screen and no more: the field chapter starts at its
-// foot, and the bloom begins as its top reaches the middle of the screen.
-// This replaces the empty room the hero kept after its first screen, where
-// the dot pulsed alone (D-081); every chapter is now as tall as its content
-// (app/page.tsx).
+// foot, and the bloom begins as its top reaches the middle of the screen
+// (D-081).
 //
 // The layout is one grid per breakpoint, so the links keep one order for
 // the keyboard everywhere: See the work, Send a message, Skip intro, Calm.
@@ -71,9 +69,11 @@ export function Hero() {
       >
         <div className="max-sm:contents sm:mx-auto sm:grid sm:w-full sm:max-w-[73rem] sm:grid-rows-[minmax(4rem,1fr)_auto_auto] lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:grid-rows-none lg:content-center lg:py-10 sm:max-lg:[@media(max-height:30rem)]:contents">
           {/* The dot's place: the story measures this empty box, and the
-              field draws the dot at its centre with its halo reaching its
-              edges. Below 1024 px it is the room between the bar and the
-              eyebrow, never over a word. */}
+              field draws the dot at its centre. Below 1024 px the halo
+              reaches the box's edges, and the box is the room between the
+              bar and the eyebrow, never over a word; from 1024 px the box
+              keeps its size and the halo goes by the window's width
+              (haloReach in the engine). */}
           <div
             aria-hidden="true"
             className="relative max-sm:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-3 sm:max-lg:[@media(max-height:30rem)]:col-start-4 sm:max-lg:[@media(max-height:30rem)]:row-span-3 sm:max-lg:[@media(max-height:30rem)]:row-start-1"

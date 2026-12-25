@@ -212,13 +212,13 @@ function measureLines(view: LayoutView): PageRect[] {
   const { body } = view.document;
   const lines: PageRect[] = [];
   const held = new Set<Element>();
-  // Text in a box fixed to the screen, or stuck to it while its block
-  // scrolls, has no place in page coordinates: a plate laid where it was
-  // measured stays there as the page moves. The skip link, fixed above the
-  // screen until it takes focus, was measured at the page's end while the
-  // page shrank (a shorter window, a phone's layout and back), and its plate,
-  // past the new end, held the page long (16 Nov 2026). Such text brings its
-  // own surface (the skip link, the menu, the palette) or its own plate.
+  // Text in a box fixed to the screen, or stuck to it while its block scrolls,
+  // has no place in page coordinates: a plate laid where it was measured stays
+  // there as the page moves. The skip link, fixed above the screen until it
+  // takes focus, was measured at the page's end while the page shrank (a
+  // shorter window, a phone's layout and back), and its plate, past the new
+  // end, held the page long. Such text brings its own surface (the skip link,
+  // the menu, the palette) or its own plate.
   const pinned = new Map<Element, boolean>();
   const isPinned = (element: Element | null): boolean => {
     if (element === null || element === body) return false;

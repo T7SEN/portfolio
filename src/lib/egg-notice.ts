@@ -10,7 +10,7 @@ export type EggNotice = {
 
 // A plain store with no React import: the keys, the logo's long press and
 // the status region that reads it never import each other.
-export function createEggNotice(): EggNotice {
+function createEggNotice(): EggNotice {
   const listeners = new Set<() => void>();
   let snapshot: EggNoticeSnapshot = null;
   return {

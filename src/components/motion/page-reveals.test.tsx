@@ -162,8 +162,12 @@ describe("PageReveals", () => {
     mocks.startReveals.mockImplementation(() => {
       throw new Error("no reveals");
     });
+    main.innerHTML = "<h2>A part</h2><p>Its words</p>";
+    const before = main.outerHTML;
     await render();
     await reachFirstContent();
+    expect(mocks.startReveals).toHaveBeenCalledTimes(1);
+    expect(main.outerHTML).toBe(before);
     expect(error).toHaveBeenCalledWith(
       "reveals: failed to start",
       expect.any(Error),

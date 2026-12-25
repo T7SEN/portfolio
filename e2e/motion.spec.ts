@@ -37,14 +37,15 @@ import {
   waitForFieldShown,
 } from "./support/tiers";
 
-// P6.5 Motion in the gate's two browsers, 1280 and 375 px: the page moves
+// The site's motion in the gate's two browsers, 1280 and 375 px: the page moves
 // (REQ-MOT-01), the study opening's types (REQ-MOT-02), hover (REQ-MOT-04),
 // the reveals (REQ-MOT-05) and the count up (REQ-MOT-06), with what calm
 // mode and reduced motion leave of them (REQ-A11Y-03, REQ-A11Y-04). The
 // field's carry itself is headed (e2e/headed/carry.spec.ts). Every tab
 // opens "/" with no loader cover (withoutLoader), counts as a visitor who
-// has answered the analytics card and seen the sound hint, and records each
-// view transition React starts (recordMoves).
+// has answered the analytics card and seen the sound hint, but in the last
+// group, which shows the card, and records each view transition React starts
+// (recordMoves).
 
 const BRAND = "T7SEN, home";
 const GROUPING = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
@@ -92,7 +93,7 @@ async function press(link: Locator): Promise<void> {
 
 // Chromium gives React's update of the page 4 s, then drops the move's
 // animation and shows the new page as it is. Seen only with many browsers
-// sharing this machine's CPU (P6.5, 21 Nov 2026), never alone.
+// sharing this machine's CPU, never alone.
 const UPDATE_TIMEOUT = /^TimeoutError: .*timeout in DOM update/;
 
 /**
@@ -165,6 +166,7 @@ function expectSlide(move: MoveRecord, step: string, { rtl = false } = {}) {
       Math.max(...went),
       `${step}: ${pseudo} goes the same way`,
     ).toBeLessThanOrEqual(0);
+    expect(Math.min(...went), `${step}: ${pseudo} moves`).toBeLessThan(0);
     expect(
       Math.min(...went),
       `${step}: ${pseudo} goes no further`,
@@ -273,7 +275,7 @@ test.describe("with the analytics card answered", () => {
           const describe = (element: Element) =>
             `${element.tagName.toLowerCase()} "${(element.textContent ?? "").trim().slice(0, 40)}"`;
           // Put away by its own markup: a copy for another width, the form's
-          // fields, which need scripts, the hidden attribute.
+          // fields and their heading, which need scripts, the hidden attribute.
           const hiddenOnPurpose = (element: Element) => {
             if (["STYLE", "SCRIPT"].includes(element.tagName)) return true;
             for (
@@ -282,7 +284,12 @@ test.describe("with the analytics card answered", () => {
               at = at.parentElement
             ) {
               if (getComputedStyle(at).display !== "none") continue;
-              if (at.matches("[hidden], [data-contact-fields]")) return true;
+              if (
+                at.matches(
+                  "[hidden], [data-contact-heading], [data-contact-fields]",
+                )
+              )
+                return true;
               if ([...at.classList].some((name) => /(^|:)hidden$/.test(name)))
                 return true;
             }
@@ -722,6 +729,29 @@ test.describe("with the analytics card answered", () => {
               document.documentElement.clientWidth,
           );
         expect(await overflow(), "at the top").toBe(0);
+        // The reveals start after first content: scrolled past before that,
+        // every block would stay as it is and none would play.
+        if (route.path !== "/") {
+          await expect(page.locator("main")).toHaveAttribute(
+            "data-reveals",
+            "rise",
+            { timeout: 15_000 },
+          );
+          const { below, waiting } = await page.evaluate(() => ({
+            below: [
+              ...document.querySelectorAll("main [data-reveal], main h2"),
+            ].filter((element) => {
+              const box = element.getBoundingClientRect();
+              return (
+                box.width > 1 && box.height > 1 && box.top >= window.innerHeight
+              );
+            }).length,
+            waiting: document.querySelectorAll("[data-reveal-waiting]").length,
+          }));
+          if (below > 0) {
+            expect(waiting, "blocks wait below the screen").toBeGreaterThan(0);
+          }
+        }
         await scrollThrough(page, { step: 480 });
         await expect(page.locator("[data-reveal-waiting]")).toHaveCount(0);
         expect(await overflow(), "at the foot").toBe(0);
@@ -990,6 +1020,27 @@ test.describe("with the analytics card answered", () => {
         ).toBeLessThan(0.5);
         expect(log.heard, `${exact} heard unchanged`).toEqual([]);
       }
+
+      // Once only: away to the top and back, and nothing is written again.
+      const written = () =>
+        counts.evaluateAll((elements) =>
+          elements.map(
+            (element) =>
+              (element as Element & { __countLog?: { shown: string[] } })
+                .__countLog?.shown.length ?? 0,
+          ),
+        );
+      const once = await written();
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
+      await expect(counts.first()).not.toBeInViewport();
+      for (let index = 0; index < wholes.length; index += 1) {
+        await counts.nth(index).scrollIntoViewIfNeeded();
+        await expect(counts.nth(index)).toBeInViewport();
+        await page.waitForTimeout(500);
+      }
+      expect(await written(), "counted once only").toEqual(once);
     });
   }
 });

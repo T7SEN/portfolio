@@ -407,7 +407,7 @@ test("REQ-ENG-01 REQ-ENG-07 leaving home pauses the field and coming back shows 
   const running = await rateEvents(2_500);
   expect(running).toBeGreaterThan(0);
 
-  // From P5 the bar's page links are in its menu.
+  // The bar's page links are in its menu.
   await goThroughMenu(page, MENU_WORK);
   await page.waitForURL("**/work");
   await expect(field).toBeHidden();

@@ -18,7 +18,7 @@ import { requestEggAloud } from "./egg-refusal";
 import { isApplePlatform } from "./menu-shortcut";
 
 /** The eggs a visitor types outside a text field (REQ-NAV-05). */
-export const TYPED_EGGS: readonly { word: string; egg: EggId }[] = [
+const TYPED_EGGS: readonly { word: string; egg: EggId }[] = [
   { word: "gg", egg: "gg" },
   { word: "flip", egg: "flip" },
 ];

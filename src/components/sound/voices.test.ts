@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { BEDS, CROSSFADE_S, loadBed, loopBed, type BedVoice } from "./voices";
 
 const voice: BedVoice = {
-  label: "Test bed",
   files: [
     { url: "/a.webm", type: "audio/webm" },
     { url: "/b.m4a", type: "audio/mp4" },
@@ -38,8 +37,8 @@ describe("the bed's recording", () => {
       "/sound/rain-at-sea.webm",
       "/sound/rain-at-sea.m4a",
     ]);
-    expect(bed.gain).toBeGreaterThan(0);
-    expect(bed.gain).toBeLessThan(0.1);
+    // The bed's own peak over the recording's, which is -1 dBFS.
+    expect(bed.gain).toBeCloseTo(0.01283 / 10 ** (-1 / 20), 4);
   });
 
   it("REQ-SND-01 loads the first format the browser says it can play, and decodes it", async () => {
@@ -56,7 +55,7 @@ describe("the bed's recording", () => {
     expect(buffer).toEqual({ name: "/b.m4a" });
   });
 
-  it("REQ-SND-01 A11 a file that will not load or decode gives way to the next; with none, the last failure", async () => {
+  it("REQ-SND-01 a file that will not load or decode gives way to the next; with none, the last failure", async () => {
     const missing = vi.fn((url: string) =>
       Promise.resolve(response(url !== "/a.webm", url)),
     );

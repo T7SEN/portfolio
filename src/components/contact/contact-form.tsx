@@ -30,10 +30,12 @@ import { TurnstileWidget } from "./turnstile-widget";
 
 /**
  * With scripts off the form cannot send, since the security check needs
- * script: this rule hides the fields, and the address line beside it takes
- * their place. Inside the form's own noscript, so it applies nowhere else.
+ * script: this rule hides the fields with the heading over them, and the
+ * address line beside it takes their place. Inside the form's own noscript,
+ * so it applies nowhere else.
  */
-export const NOSCRIPT_STYLE = "[data-contact-fields]{display:none}";
+export const NOSCRIPT_STYLE =
+  "[data-contact-heading],[data-contact-fields]{display:none}";
 
 const SMALL = "text-[0.8125rem] leading-snug text-muted";
 
@@ -44,7 +46,7 @@ type ContactFormProps = {
   siteKey?: string | null;
   /**
    * Shows "Send a message" over the fields, for /contact; the home chapter's
-   * own title says it there [T7SEN, 18 Nov 2026].
+   * own title says it there.
    */
   withHeading?: boolean;
   className?: string;
@@ -106,11 +108,7 @@ export function ContactForm({
       const first = VISIBLE_FIELDS.find(
         (field) => ended.fields[field] !== undefined,
       );
-      form.current
-        ?.querySelector<HTMLElement>(
-          `[name="${first}"]:checked, [name="${first}"]`,
-        )
-        ?.focus();
+      form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
     result.current?.focus();
@@ -184,7 +182,9 @@ export function ContactForm({
       </noscript>
 
       {withHeading && !isSent && (
-        <h2 className="mb-6 text-heading text-text">{copy.heading}</h2>
+        <h2 data-contact-heading="" className="mb-6 text-heading text-text">
+          {copy.heading}
+        </h2>
       )}
 
       {!isSent && (
@@ -253,7 +253,7 @@ export function ContactForm({
             </div>
             {/* The check and Send share a row where the form is wide enough
                 for both, the check at least 300 px; below that Send wraps
-                under it [T7SEN, 19 Nov 2026, "B · Compact"]. */}
+                under it. */}
             <div
               data-contact-send-row=""
               className="flex flex-wrap items-center gap-4"

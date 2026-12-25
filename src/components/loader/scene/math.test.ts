@@ -5,11 +5,14 @@ import { colors } from "@/tokens/colors";
 import {
   bend,
   clamp01,
+  COOL,
   easeOut,
   farthestCorner,
   GLOW,
   gridTurn,
   matterAt,
+  mix,
+  MUTED,
   PAPER,
   HOLE,
   rgbOf,
@@ -30,6 +33,11 @@ describe("the loader scene's numbers", () => {
     expect(VIOLET).toEqual([0xa8, 0x55, 0xf7]);
     expect(GLOW).toEqual(rgbOf(colors.glow));
     expect(PAPER).toEqual(rgbOf(colors.paper));
+    expect(MUTED).toEqual(rgbOf(colors.muted));
+    // Muted with a fifth of the logo blue (D-142).
+    expect(COOL).toEqual(
+      mix(rgbOf(colors.muted), rgbOf(colors["logo-blue"]), 0.2),
+    );
   });
 
   test("REQ-LOAD-01 the hole is black, darker than the void, as the mockup draws it", () => {

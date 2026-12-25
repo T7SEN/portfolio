@@ -194,6 +194,11 @@ if (analyticsMissing.length > 0) {
 const formMissing = existsSync(TURNSTILE_LOADER_FILE)
   ? missingDeferred(builtChunks, FORM_LIBRARIES)
   : [];
+if (!existsSync(TURNSTILE_LOADER_FILE)) {
+  failures.push(
+    `${TURNSTILE_LOADER_FILE} is missing, so nothing shows the route check can still find the form's loader`,
+  );
+}
 if (formMissing.length > 0) {
   failures.push(
     `${TURNSTILE_LOADER_FILE} exists but no built chunk is detected as ${formMissing.join(", ")}, so the route check cannot find it`,
@@ -213,9 +218,8 @@ const clientFiles = [
 }));
 failures.push(...secretNameFailures(clientFiles));
 
-// The sound's own limits, outside the 3D payload [T7SEN, 9 Nov 2026]: the
-// chunks the first switch turned on loads, and each of the bed's recordings
-// (D-179).
+// The sound's own limits, outside the 3D payload: the chunks the first switch
+// turned on loads, and each of the bed's recordings (D-179).
 const soundSource = existsSync(SOUND_SOURCE)
   ? readFileSync(SOUND_SOURCE, "utf8")
   : "";
@@ -314,7 +318,7 @@ const report = [
   "",
   "## First-load JavaScript per route (REQ-PERF-04)",
   "",
-  "| Route | Scripts | Gzip | Deferred libraries found |",
+  "| Route | Scripts | Gzip | Deferred libraries not allowed here |",
   "| --- | --- | --- | --- |",
   ...rows.map(
     (row) =>

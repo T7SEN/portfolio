@@ -50,7 +50,7 @@ function focusedElement(doc: Document | undefined): HTMLElement | null {
 }
 
 /** A dialog Radix keeps mounted while it animates out. */
-const CLOSING_DIALOG = '[role="dialog"][data-state="closed"]';
+export const CLOSING_DIALOG = '[role="dialog"][data-state="closed"]';
 
 // A plain store with no React import, read through useSyncExternalStore like
 // the tier and calm stores. The overlays, the bar's buttons, the keys and the

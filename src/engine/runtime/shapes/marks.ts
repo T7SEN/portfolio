@@ -12,7 +12,7 @@ export type MarkId = ShapeId | "gg";
  * The T7SEN wordmark, set in Unbounded Bold: the static
  * fonts/ttf/Unbounded-Bold.ttf of https://github.com/googlefonts/unbounded,
  * Copyright 2022 The Unbounded Project Authors, under the SIL Open Font
- * License 1.1. The font file is not in this repository. A one-off script
+ * License 1.1; the file is assets/fonts/Unbounded-Bold.ttf. A one-off script
  * with no dependencies read its cmap, head, hhea, hmtx, loca and glyf tables
  * and its GPOS pair kerning (T to 7 is +5; the font has no kern table), set
  * the five letters with their advances and the field preview's 0.02 em
@@ -46,12 +46,12 @@ const WORDMARK: Ring[] = [
 /**
  * One letter G for the gg easter egg, in Unbounded at weight 700, the Bold
  * instance of the variable font the site serves (next/font/google, its Latin
- * file; the same OFL font as WORDMARK). The static TTF is not on this
- * machine, so the letter was drawn at 1,000 px to the em on a canvas in
- * Chromium, traced along the line where the glyph covers half a pixel, and
- * every point that moved the outline by less than 0.25% of the pair's width
- * was dropped, as for the wordmark. Font units, y down, the baseline at 766
- * as in WORDMARK. A G has no counter, so it is one ring.
+ * file; the same OFL font as WORDMARK). It was not read from the static TTF:
+ * the letter was drawn at 1,000 px to the em on a canvas in Chromium, traced
+ * along the line where the glyph covers half a pixel, and every point that
+ * moved the outline by less than 0.25% of the pair's width was dropped, as for
+ * the wordmark. Font units, y down, the baseline at 766 as in WORDMARK. A G has
+ * no counter, so it is one ring.
  */
 const LETTER_G: Ring = [
   451, 0, 323, 19, 230, 56, 149, 114, 91, 186, 51, 281, 38, 391, 50, 499, 89,
@@ -80,14 +80,16 @@ const DEGREE = Math.PI / 180;
 // layer in front, drawn there in the full accent with a glow, weighs 1. The
 // sheets and cards behind it weigh their borders' share of the accent there
 // (45 to 75 per cent). The preview draws each as a dotted border round a
-// fainter dotted fill, so every layer has an outline (edge) and the ones
-// behind a sparse fill, which the layers in front hide (shapes/index.ts).
+// fainter dotted fill, so the sheets, the cards and the bubble have an
+// outline (edge) and the ones behind a sparse fill, while ArcheLab's lines,
+// thinner than a cell, are drawn by their fill alone. The layers in front
+// hide the fill behind them (shapes/index.ts).
 // The front layer's fill sets the light (atlas.ts, fillArea), so it lands
 // on the glow tone and only its outline and the crossings reach white.
 
 /** A layer behind the front: a faint fill inside its dotted outline. */
 const BACK_FILL = 0.3;
-/** Every layer's outline, as the preview's 2 px dotted borders. */
+/** A sheet's and a card's outline, as the preview's 2 px dotted borders. */
 const OUTLINE = 2;
 
 /**

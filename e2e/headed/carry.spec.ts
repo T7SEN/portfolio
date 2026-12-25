@@ -126,7 +126,7 @@ function readMarks(page: Page): Promise<CarryMark[]> {
   );
 }
 
-/** The first mark, after the given count, that holds this carry. */
+/** The first mark that holds this carry. */
 async function markOf(page: Page, carry: string): Promise<CarryMark> {
   await expect
     .poll(
@@ -260,9 +260,9 @@ for (const tier of LIVE_TIERS) {
     console.log(
       `carry tier ${tier} leave: ${report("before", before, [shareIn(before, 0)])}; ${report("0.3 s", flying, [shareIn(flying, 0)])}`,
     );
-    // On the site's hero the dot's box holds about a fifth of the light
-    // (0.22 on tier 1, 21 Nov 2026), the rest the flow and the sprinkle:
-    // many times its share of the screen.
+    // On the site's hero the dot's box holds about a fifth of the light (0.22
+    // on tier 1), the rest the flow and the sprinkle: many times its share of
+    // the screen.
     expect(
       shareIn(before, 0),
       "at rest the light is in the dot",
@@ -437,10 +437,10 @@ for (const tier of LIVE_TIERS) {
       expect(landed.total, "the field draws on the study page").toBeGreaterThan(
         0,
       );
-      // 70 percent of the particles have no point when the picture is off
-      // the screen and drift as they fade, so the title's box holds about
-      // half the light at this moment (0.48 on tier 1, 21 Nov 2026), well
-      // above its share of the screen.
+      // 70 percent of the particles have no point when the picture is off the
+      // screen and drift as they fade, so the title's box holds about half the
+      // light at this moment (0.48 on tier 1), well above its share of the
+      // screen.
       expect(
         shareIn(landed, 0),
         "the light is in the title's box",
@@ -517,13 +517,17 @@ for (const tier of LIVE_TIERS) {
       await move.ready();
       const since = await page.evaluate(() => performance.now());
       const frames = await during(move.link, move.windowMs);
-      if (move.name !== "gather") {
-        const carry = move.name === "scatter" ? "scatter" : "reform";
-        const mark = (await readMarks(page)).find(
-          (each) => each.at >= since && each.carry === carry,
-        );
-        expect(mark, `${move.name}: it ran while counted`).toBeDefined();
-      }
+      // A gather has no hold of its own, so it is known by the wrapper
+      // showing again at home.
+      const carry = move.name === "scatter" ? "scatter" : "reform";
+      const mark = (await readMarks(page)).find(
+        (each) =>
+          each.at >= since &&
+          (move.name === "gather"
+            ? !each.hidden && each.path === "/"
+            : each.carry === carry),
+      );
+      expect(mark, `${move.name}: it ran while counted`).toBeDefined();
       console.log(
         `carry tier ${tier} frames ${move.name}: ${JSON.stringify(frames)}`,
       );
@@ -577,11 +581,16 @@ test("REQ-MOT-02 REQ-MOT-03 REQ-A11Y-03 in calm mode the field only fades, and a
 
   await press(seeTheWork(page));
   const fade = await markOf(page, "fade");
+  expect(fade.fades, "the field fades out").toContain(CARRY_FADE_MS);
   await expectHiddenAfter(page, fade, CARRY_FADE_MS);
 
   await press(page.getByRole("link", { name: "T7SEN, home", exact: true }));
   await page.waitForURL((url) => url.pathname === "/");
   await expect(page.locator(FIELD)).toBeVisible();
+  const shown = (await readMarks(page)).find(
+    (mark) => mark.at > fade.at && !mark.hidden && mark.path === "/",
+  );
+  expect(shown?.fades, "the field fades in").toContain(CARRY_FADE_MS);
   await showRow(page);
   // The study title's opacity on every frame from the press on.
   await page.evaluate(() => {

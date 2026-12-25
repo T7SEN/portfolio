@@ -65,7 +65,7 @@ describe("field note", () => {
   };
 
   it("REQ-SCR-06 asks a pointer to stir the field and a finger to drag it", () => {
-    expect(fieldNote(live)).toBe("Move the cursor to stir the field");
+    expect(fieldNote(live)).toBe("Move the cursor to stir the field.");
     expect(fieldNote({ ...live, tier: 2, input: "touch" })).toBe(
       "Drag a finger to stir the field.",
     );
@@ -81,7 +81,7 @@ describe("field note", () => {
     }
   });
 
-  it("REQ-SCR-06 A14 the note claims nothing before the tier is ready", () => {
+  it("REQ-SCR-06 the note claims nothing before the tier is ready", () => {
     expect(fieldNote({ ...live, ready: false })).toBeNull();
     expect(fieldNote({ ...live, tier: null })).toBeNull();
     expect(fieldNote({ ...live, tier: 3, ready: false })).toBeNull();
@@ -102,22 +102,24 @@ describe("scene descriptions", () => {
     }
   });
 
-  it("REQ-A11Y-05 A14 every scene describes the live field only where it is drawn, so it is true on every tier", () => {
+  it("REQ-A11Y-05 every scene describes the live field only where it is drawn, so it is true on every tier", () => {
     for (const chapter of chapterOrder) {
-      expect(story.scenes[chapter].startsWith(LIVE)).toBe(true);
+      // Said once for the whole scene, first or in the same sentence.
+      expect(story.scenes[chapter]).toMatch(
+        /^If your device draws the field live, |^With the field live, |if the field is live/i,
+      );
     }
   });
 
-  it("REQ-A11Y-05 A14 the hero scene also says what a still picture shows", () => {
+  it("REQ-A11Y-05 the hero scene also says what a still picture shows", () => {
     expect(story.scenes.hero).toContain("still picture of the field");
   });
 
   it("REQ-A11Y-05 the scenes say what is drawn now", () => {
-    // The dot left the centre of the screen for the headline's side (D-066,
-    // then phase P3.5).
+    // The dot left the centre of the screen for the headline's side (D-066).
     expect(story.scenes.hero).not.toContain("centre");
     expect(story.scenes.hero).toContain("beside the headline");
-    expect(story.scenes.hero).toContain("glides to the middle of the screen");
+    expect(story.scenes.hero).toContain("moves to the middle of the screen");
     expect(story.scenes.bloom).toContain("the T7SEN mark");
     expect(story.scenes.bloom).toContain("the T7SEN wordmark");
     expect(story.scenes.bloom).toContain("flow lines");
@@ -129,36 +131,36 @@ describe("scene descriptions", () => {
     }
     expect(story.scenes["making-of"]).toContain("the T7 mark");
     expect(story.scenes["making-of"]).not.toContain("sheet");
-    expect(story.scenes.about).toContain("three thin strands");
+    expect(story.scenes.about).toContain("Three thin strands");
     expect(story.scenes.contact).toContain("stars over AlUla");
   });
 
-  it("REQ-A11Y-05 REQ-SND-03 A14 the about scene ties the strands to the sound only while sound is on", () => {
-    // The strands follow the audio only with sound on, and only where the
-    // field is live: the line keeps the live opening and names the condition.
+  it("REQ-A11Y-05 REQ-SND-03 the about scene ties the strands to the background sound, not to the interface sounds", () => {
+    // The interface sounds alone move nothing, so the line names the
+    // background.
     expect(story.scenes.about).toContain(
-      "with sound on, they follow the sound",
+      "With the background sound on, they follow it",
     );
     expect(story.scenes.about).not.toMatch(/always|music|beat/i);
   });
 });
 
 describe("making-of scene", () => {
-  it("REQ-A11Y-05 REQ-ENG-09 A14 the making-of scene says the mark forms in the middle card, whose pass is drawn live only where the device draws it", () => {
+  it("REQ-A11Y-05 REQ-ENG-09 the making-of scene says the mark forms in the middle card, whose pass is drawn live only where the device draws it", () => {
     const scene = story.scenes["making-of"];
-    expect(scene).toContain("pass card in the middle of the row");
-    // The mark pours from card to card as the row moves (D-127).
-    expect(scene).toContain("pours into the next card");
+    expect(scene).toContain("on the middle card");
+    // The light flows from card to card as the row moves (D-127).
+    expect(scene).toContain("flows into each card that reaches the middle");
     // Only the middle card can be live, and a card the tier does not draw
     // live shows a still, so the line claims a live pass only when that
     // card is drawn live.
-    expect(scene).toContain("when that card is drawn live");
-    expect(scene).not.toMatch(/each card|every card/);
+    expect(scene).toContain("A card that is drawn live shows its own pass");
+    expect(scene).not.toMatch(/every card/);
   });
 });
 
 describe("scene descriptions, both looks", () => {
-  it("REQ-A11Y-05 A14 D-076 no scene names what only the halftone draws, so each is true of the soft field too", () => {
+  it("REQ-A11Y-05 D-076 no scene names what only the halftone draws, so each is true of the soft field too", () => {
     for (const chapter of chapterOrder) {
       const scene = story.scenes[chapter];
       expect(scene).not.toMatch(

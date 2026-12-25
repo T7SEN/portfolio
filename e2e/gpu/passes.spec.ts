@@ -25,8 +25,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -60,11 +60,11 @@ const TIERS = [
 // neither inside nor outside.
 const EDGE_BAND_PX = 2;
 // The mark: in the frame without cards, at least this share of the middle
-// card's pixels is lit, and at least this share of every lit pixel of the
-// frame is inside it. Measured on 12 Nov 2026 on this PC in the calm still:
-// lit 0.162 to 0.202 of the card on both tiers, at 216 by 270 and 320 by
-// 400, and every lit pixel of the frame inside it, since every particle
-// joins the mark. The lines are about half the lowest.
+// card's pixels is lit, and at least this share of every lit pixel of the frame
+// is inside it. Measured on this PC in the calm still: lit 0.162 to 0.202 of
+// the card on both tiers, at 216 by 270 and 320 by 400, and every lit pixel of
+// the frame inside it, since every particle joins the mark. The lines are about
+// half the lowest.
 const MARK_LIT = 0.08;
 const MARK_SHARE = 0.9;
 // Inside a live card over the mark, at least this share of pixels is lit
@@ -155,7 +155,7 @@ function framesText(summary: FrameSummary) {
 }
 
 for (const { tier, count, backend } of TIERS) {
-  test(`REQ-ENG-09 REQ-ENG-05 REQ-A11Y-03 forced tier ${tier}, ${count} particles: five flat cards, the mark in the middle one; each live pass draws inside its card and nothing outside it, in the calm still`, async ({
+  test(`REQ-ENG-09 REQ-ENG-05 REQ-A11Y-03 forced tier ${tier}, ${count} particles: five flat cards, the mark in the middle one: the middle card shows its pass of the mark, every other card the void behind it, and nothing is drawn outside them, in the calm still`, async ({
     page,
     browser,
   }, testInfo) => {

@@ -195,7 +195,7 @@ describe("sendContactMail", () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  test("REQ-ENG-07 the time limit's timer is cleared after an answer", async () => {
+  test("REQ-FORM-03 the time limit's timer is cleared after an answer", async () => {
     vi.useFakeTimers();
     const { client } = clientOf(async () => OK);
     await sendContactMail({ message: MESSAGE, ...ADDRESSES, client });

@@ -263,9 +263,9 @@ export function startStory(
     return stepTriggers.map(({ start, end }) => ({ start, end }));
   }
 
-  // The stages at a scroll position: the dot and the contact panel keep
-  // their places, and the work stage is the frame of the row in view where
-  // the screen shows it. Sent only when they moved (sameStages).
+  // The stages at a scroll position: the dot keeps its place, and the work
+  // stage is the frame of the row in view where the screen shows it. Sent only
+  // when they moved (sameStages).
   function sendStages(position: number, steps: Span[] = stepSpans()) {
     if (layout === null || isStopped) return;
     const row = rowInView(position, steps);
@@ -460,8 +460,8 @@ export function startStory(
     if (plateLayer !== null) plateLayer.hidden = live !== 1 && live !== 2;
   }
 
-  // A new layout moves the dot, the frames and the page's text. The plates are laid before the veil opens, and again for
-  // each new layout.
+  // A new layout moves the dot, the frames and the page's text. The plates
+  // are laid before the veil opens, and again for each new layout.
   function remeasure() {
     if (isStopped) return;
     layout = measure();

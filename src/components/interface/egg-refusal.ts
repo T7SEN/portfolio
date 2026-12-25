@@ -8,7 +8,7 @@ import { type TierChoice, tierChoiceStore } from "@/lib/tier-choice-store";
 import type { EggId } from "@/engine/types";
 
 /**
- * Why an egg did not play, in the words the page says (REQ-NAV-05, A14). A
+ * Why an egg did not play, in the words the page says (REQ-NAV-05). A
  * still frame the visitor chose in the palette is named as their choice,
  * never as their device.
  */
@@ -31,7 +31,7 @@ export function refusalFor(
 }
 
 /** The words for a refusal as the page is now. */
-export function refusalWords(
+function refusalWords(
   outcome: Extract<EggOutcome, { played: false }>,
   pathname: string | null,
 ): Text {

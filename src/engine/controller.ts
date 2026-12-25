@@ -136,12 +136,12 @@ export function createEngine(
 
   function sendReady(tier: Tier): void {
     readySent = true;
-    // The page's tier readout states this count, so it is the live
-    // runtime's own, never a configured one (A14).
+    // The page's tier readout states this count, so it is the live runtime's
+    // own, never a configured one: the page claims only what the device draws.
     const particles = tier === 3 ? 0 : (field?.runtime.particleCount ?? 0);
     // The look the runtime really draws, which can be soft where the
     // halftone was asked for: the page draws a live pass only on the
-    // halftone (A14).
+    // halftone.
     const look = tier === 3 ? undefined : field?.runtime.look;
     emit(
       look === undefined
@@ -434,7 +434,7 @@ export function createEngine(
       // from the page a browser with its graphics turned off looks the same
       // as a broken build. Each call site tests NODE_ENV itself, so the
       // production build drops the message whole; renderer failures reach
-      // analytics at P6 (REQ-ENG-10).
+      // analytics (REQ-ENG-10).
       if (process.env.NODE_ENV !== "production") {
         console.warn(`engine: the ${backend} renderer could not start`, error);
       }

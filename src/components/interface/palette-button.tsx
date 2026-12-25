@@ -13,7 +13,7 @@ import { useShortcutKeys } from "./menu-shortcut";
 import { preloadOverlay } from "./overlays";
 
 /** A raised key cap, as the preview draws Ctrl and K. */
-export function KeyCap({ children }: { children: string }) {
+function KeyCap({ children }: { children: string }) {
   return (
     <span className="inline-flex min-w-5.5 items-center justify-center rounded-[5px] border border-edge/40 bg-raised px-1.5 py-1 font-mono text-xs leading-none text-text">
       {children}

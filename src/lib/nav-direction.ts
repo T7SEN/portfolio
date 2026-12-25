@@ -144,10 +144,10 @@ export function drawnTier(
 }
 
 /**
- * The one type of a move begun in the menu [T7SEN, 22 Nov 2026] (D-227):
- * the new page draws under the menu and the menu's own close reveals it,
- * so the pages themselves animate nothing (PAGE_MOVES), and globals.css
- * hides any picture the move still takes, which would draw over the menu.
+ * The one type of a move begun in the menu (D-227): the new page draws under
+ * the menu and the menu's own close reveals it, so the pages themselves animate
+ * nothing (PAGE_MOVES), and globals.css hides any picture the move still takes,
+ * which would draw over the menu.
  */
 export const MENU_MOVE: readonly string[] = ["menu"];
 

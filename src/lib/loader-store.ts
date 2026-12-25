@@ -3,7 +3,7 @@ import type { EngineEvent, Tier } from "@/engine/types";
 /**
  * The cover never lifts sooner than this after its first paint: the page's
  * on a full load, the cover's own first frame after a move from inside the
- * site [T7SEN, 13 Nov 2026].
+ * site (D-134).
  */
 export const MIN_COVER_MS = 2000;
 
@@ -16,9 +16,8 @@ export const READY_HOLD_MS = 700;
 
 /**
  * The longest the cover waits for the field, from its first paint; then it
- * lifts onto the page as it is. Kept by T7SEN [14 Nov 2026] from the
- * measured times to ready on this PC and on the phone profile (phase P4.5):
- * the phone profile began its lift 7.8 s after the first paint.
+ * lifts onto the page as it is. Set above the measured times to ready: the
+ * phone profile began its lift 7.8 s after the first paint.
  */
 export const LIFT_LIMIT_MS = 10_000;
 
@@ -28,7 +27,7 @@ export type LoaderStep = 1 | 2 | 3 | 4;
 /**
  * The GPU test, step 3. pending: not reached yet. running: the probe's
  * window is open. done: a test ran and has ended. skipped: the step passed
- * with no test on this device, so its label never showed (A14).
+ * with no test on this device, so its label never showed.
  */
 export type LoaderTest = "pending" | "running" | "done" | "skipped";
 
@@ -242,13 +241,13 @@ function remember(reported: Reported, heard: Heard) {
 }
 
 /**
- * The loader's progress, fed by the engine session, and the rule for when
- * the cover may lift (phase P4.5, REQ-LOAD-01). Plain logic with no React,
- * read through useSyncExternalStore like the tier store. Steps only move
- * forward: a repeated signal, such as the second rendererStarted after a
- * slow probe, changes nothing. Once the lift is due the snapshot holds
- * still, so the words on the leaving cover never change; what the engine
- * reports after that is still kept for the next cover (begin).
+ * The loader's progress, fed by the engine session, and the rule for when the
+ * cover may lift (REQ-LOAD-01). Plain logic with no React, read through
+ * useSyncExternalStore like the tier store. Steps only move forward: a repeated
+ * signal, such as the second rendererStarted after a slow probe, changes
+ * nothing. Once the lift is due the snapshot holds still, so the words on the
+ * leaving cover never change; what the engine reports after that is still kept
+ * for the next cover (begin).
  */
 export function createLoaderStore(
   clock: LoaderClock = browserClock,

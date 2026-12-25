@@ -15,7 +15,7 @@ export const FLEXIBLE_MIN_PX = 300;
  * How near the screen the widget's box must come before Cloudflare's script
  * is asked for: a screen's height above or below. On the home page the form
  * is in the last chapter, so the script never shares the first seconds with
- * the engine's download [T7SEN, 18 Nov 2026] (D-199).
+ * the engine's download (D-199).
  */
 export const NEAR_MARGIN = "100% 0px";
 

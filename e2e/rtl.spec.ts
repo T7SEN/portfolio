@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { fullStudies, shortStudies, studyHref } from "../src/content";
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
 import { cardSettled, interceptAnalytics } from "./support/analytics";
 import { FORM, stubTurnstile } from "./support/contact";
@@ -43,9 +44,8 @@ type Pair = {
   wide: boolean;
 };
 
-// The message form (P6), the same on the home page and on /contact: its two
-// short fields side by side, and Send at the end of the security check's
-// row [T7SEN, 19 Nov 2026, "B · Compact"].
+// The message form, the same on the home page and on /contact: its two short
+// fields side by side, and Send at the end of the security check's row.
 const FORM_PAIRS: readonly Pair[] = [
   {
     name: "the form's name and email fields",
@@ -123,6 +123,48 @@ const PAIRS: Record<string, readonly Pair[]> = {
     },
     ...FORM_PAIRS,
   ],
+  "/privacy": [
+    {
+      name: "the contents and the first part",
+      start: (page) => page.locator('main nav a[href="#analytics"]'),
+      end: (page) => page.locator("main section#analytics"),
+      wide: true,
+    },
+  ],
+  "/v1": [
+    {
+      name: "v1 and this site",
+      start: (page) => page.locator("main #before-and-after li dl").first(),
+      end: (page) => page.locator("main #before-and-after li dl").last(),
+      wide: true,
+    },
+  ],
+  ...Object.fromEntries(
+    fullStudies.map((study) => [
+      studyHref(study.slug),
+      [
+        {
+          name: "the list of parts and the first of them",
+          start: (page) => page.locator('main nav a[href="#problem"]'),
+          end: (page) => page.locator("main section#problem"),
+          wide: true,
+        },
+      ] satisfies Pair[],
+    ]),
+  ),
+  ...Object.fromEntries(
+    shortStudies.map((study) => [
+      studyHref(study.slug),
+      [
+        {
+          name: "what it is and why it exists",
+          start: (page) => page.locator("main section#what"),
+          end: (page) => page.locator("main section#why"),
+          wide: true,
+        },
+      ] satisfies Pair[],
+    ]),
+  ),
 };
 
 type Side = { start: number; startEnd: number; end: number; endEnd: number };
@@ -146,7 +188,9 @@ async function sidesOf(page: Page, pairs: readonly Pair[]) {
 // R1 ships English only; forcing dir="rtl" shows whether the logical
 // utilities hold before Arabic arrives in R2.
 for (const route of ROUTES) {
-  test(`REQ-I18N-02 ${route.path} holds its layout with dir=rtl forced, both columns mirrored`, async ({
+  // On a phone most pairs stack, so there the test holds the layout, the
+  // logo's side and any pair that stays side by side.
+  test(`REQ-I18N-02 ${route.path} holds its layout with dir=rtl forced, and each pair of parts that stands side by side is mirrored`, async ({
     page,
   }, testInfo) => {
     // Above the wait for the field, so a slow field fails on that bound.
@@ -159,6 +203,10 @@ for (const route of ROUTES) {
     const pairs = (PAIRS[route.path] ?? []).filter(
       (pair) => !pair.wide || viewport.width >= TWO_COLUMNS_FROM_PX,
     );
+    // Every route has a pair to check on a wide screen, a new one included.
+    if (viewport.width >= TWO_COLUMNS_FROM_PX) {
+      expect(pairs.length, `${route.path} has no pair`).toBeGreaterThan(0);
+    }
     const ltr = await sidesOf(page, pairs);
     // The analytics card of a first visit, fixed at the inline end from
     // 640 px (below that it spans the screen, with no side to mirror). On

@@ -3,8 +3,19 @@
 import { useEffect, useRef } from "react";
 
 import { afterFirstContent } from "@/components/engine/after-first-content";
+import { skyMoment } from "@/components/engine/sky-moment";
 import { calmStore } from "@/lib/calm-store";
 import { storyBridge } from "@/lib/story-bridge";
+import { tierStore } from "@/lib/tier-store";
+
+// A chunk that fails to load, or a session that cannot start, leaves the sky
+// unnamed and the field running: the field draws the sky without the page's
+// view.
+function onFailure(error: unknown) {
+  if (process.env.NODE_ENV !== "production") {
+    console.warn("contact sky: no-session", error);
+  }
+}
 
 /**
  * The contact sky's easter egg on the page (D-146): the real sky over AlUla
@@ -13,15 +24,6 @@ import { storyBridge } from "@/lib/story-bridge";
  * (contact-sky-session.ts). The name is decoration, as the field is, so it
  * is hidden from screen readers; the chapter's scene line says the sky.
  */
-// A chunk that fails to load, or a session that cannot start, leaves the sky
-// unnamed and the field running (rule A11): the field draws the sky without
-// the page's view.
-function onFailure(error: unknown) {
-  if (process.env.NODE_ENV !== "production") {
-    console.warn("contact sky: no-session", error);
-  }
-}
-
 export function ContactSky() {
   const labelRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
@@ -46,43 +48,35 @@ export function ContactSky() {
         import("@/engine/sky/catalogue"),
         import("@/engine/sky/sky"),
         import("./contact-sky-session"),
+        import("./contact-sky-covers"),
         import("@/content/sky"),
         import("@/lib/sky-message"),
       ])
-        .then(([catalogue, maths, session, { sky }, { skyMessage }]) => {
-          if (isCancelled) return;
-          place.textContent = sky.place;
-          stop = session.startContactSky({
-            catalogue,
-            maths,
-            section,
-            label,
-            name,
-            names: sky.constellations,
-            // The sky band: the same horizon at every scroll (sky.ts).
-            horizon: (width, height) => maths.skyFrame(width, height).horizon,
-            covered: () => {
-              const boxes: DOMRect[] = [];
-              const panel = section.querySelector('[data-stage="contact"]');
-              if (panel !== null) boxes.push(panel.getBoundingClientRect());
-              // The story's plates behind text (story-runner.ts); none on
-              // tier 3, where the layer is hidden.
-              const plates = document.querySelector<HTMLElement>(
-                '[data-part="veil-plates"]',
-              );
-              if (plates !== null && !plates.hidden) {
-                for (const plate of plates.children) {
-                  boxes.push(plate.getBoundingClientRect());
-                }
-              }
-              return boxes;
-            },
-            story: storyBridge.getStory,
-            calm: () => calmStore.getSnapshot().calm,
-            message: skyMessage.getSnapshot,
-            send: storyBridge.setSky,
-          });
-        })
+        .then(
+          ([catalogue, maths, session, covers, { sky }, { skyMessage }]) => {
+            if (isCancelled) return;
+            place.textContent = sky.place;
+            stop = session.startContactSky({
+              catalogue,
+              maths,
+              section,
+              label,
+              name,
+              names: sky.constellations,
+              // The sky band: the same horizon at every scroll (sky.ts).
+              horizon: (width, height) => maths.skyFrame(width, height).horizon,
+              covered: () => covers.skyCovers(section),
+              story: storyBridge.getStory,
+              calm: () => calmStore.getSnapshot().calm,
+              // The tier 3 still is drawn with no turn, for the same moment
+              // (engine/tier-sky.tsx).
+              turns: () => tierStore.getSnapshot().tier !== 3,
+              moment: skyMoment,
+              message: skyMessage.getSnapshot,
+              send: storyBridge.setSky,
+            });
+          },
+        )
         // A chunk that fails to load, or a session that throws as it starts.
         .catch(onFailure);
     });

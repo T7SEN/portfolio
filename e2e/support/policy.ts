@@ -33,7 +33,7 @@ import {
   waitForHydration,
 } from "./interface";
 
-// The content security policy in use (phase P6, REQ-SEC-02): what a page
+// The content security policy in use (REQ-SEC-02): what a page
 // reports while a visitor uses everything the policy could break. Shared by
 // the gate's e2e/security.spec.ts and its headed twin on the real GPU,
 // e2e/headed/security.spec.ts.

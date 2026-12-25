@@ -7,11 +7,12 @@ import type { ClearRect, PageRect } from "./story-veil";
 
 // The making-of pass viewer as the field needs it (REQ-ENG-09). The card in
 // the middle of the sliding row has its face marked data-middle: the field
-// forms the T7 mark inside it (the making-of stage). When the field draws
-// that card's pass live, the face is also marked data-live and is a window
-// with no fill (pass-face.ts); the field draws the pass of what lies behind
-// it inside its four corners. Every other card shows a still of its pass, so
-// the field has nothing to draw there.
+// forms the T7 mark inside it (the making-of stage). A card whose pass the
+// field draws live has its face marked data-live, a window with no fill
+// (pass-face.ts); the field draws the pass of what lies behind it inside its
+// four corners. That is the middle card, and while the row glides also the
+// card the mark streams from or to. The row's other faces are empty frames,
+// open to the field; only the still grid shows a still of every pass.
 
 /** The viewer and its live faces, in page coordinates, from the layout. */
 export type PassLayout = {
@@ -36,9 +37,9 @@ function isPassId(value: string | undefined): value is PassId {
 
 /**
  * The marks to read for a card's corners in the order the engine takes them:
- * top left, top right, bottom right, bottom left of the face as it stands
- * unturned. The marks are named by reading direction, so on a right to left
- * page the face's left corners are its end corners.
+ * top left, top right, bottom right, bottom left of the face. The marks are
+ * named by reading direction, so on a right to left page the face's left
+ * corners are its end corners.
  */
 export function cornerOrder(isRtl: boolean): readonly FaceCorner[] {
   const [topStart, topEnd, bottomEnd, bottomStart] = FACE_CORNERS;
@@ -64,7 +65,7 @@ function liveFaces(root: ParentNode): HTMLElement[] {
 
 /**
  * The viewer's box and the live faces' boxes, read with the rest of the
- * layout. A turned face's box is the box round it as the screen draws it.
+ * layout.
  */
 export function measurePassLayout(
   root: ParentNode,
@@ -100,11 +101,10 @@ export function innerRadius(
 }
 
 /**
- * Every live card as the screen shows it now: its pass, the four corners of
- * its face, read from the marks in them, the face's own size inside its
- * border, which no turn changes, and its corner radius there. Read on every
- * scroll frame while the viewer is near, since a card's face can change
- * without a new layout (its turn, a border). A card whose pass or corners
+ * Every live card as the screen shows it now: its pass, the four corners of its
+ * face, read from the marks in them, the face's own size inside its border, and
+ * its corner radius there. Read on every scroll frame while the viewer is near,
+ * since the row slides without a new layout. A card whose pass or corners
  * cannot be read is left out, and a screen with no size gives none.
  */
 export function measurePassCards(

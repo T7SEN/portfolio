@@ -34,6 +34,7 @@ import type { FieldLook } from "../types";
 import { rainLight } from "./eggs";
 import {
   BACKDROP_GAIN,
+  HERO_FADE,
   LINE_GAIN,
   RIM_WEIGHT,
   SPEED_FOR_GLOW,
@@ -78,15 +79,13 @@ const POINTER_FORCE = 0.15;
 // DOT_LIGHT of full violet: additive sprites that overlap past 1 would burn
 // it to white. The halftone look draws the dot as a disc of its own
 // (halftone.ts) and keeps every parked particle out of the splat.
-export const DOT_PARTICLES = 400;
+const DOT_PARTICLES = 400;
 const DOT_SPRITE_SIZE = 0.022;
 const DOT_LIGHT = 0.7;
 const DOT_OPACITY =
   (DOT_LIGHT * Math.PI * DOT_RADIUS * DOT_RADIUS) /
   (DOT_PARTICLES * DOT_SPRITE_SIZE * DOT_SPRITE_SIZE * DISC_FILL);
 const DOT_PULSE_LIGHT = 0.25;
-// The dot's own light is gone by this point of the release.
-const DOT_FADE = 0.5;
 // While the bloom runs, a particle's light grows with the square of how far
 // it has come from the dot toward its home. Particles a share g of the way
 // out are packed into g squared of the area their homes cover, so the light
@@ -218,7 +217,7 @@ export function createField(
   const seen = max(released, eggShown, rainLit, carry.shown);
   const isDot = step(float(instanceIndex), DOT_PARTICLES - 0.5);
   const dotness = isDot
-    .mul(smoothstep(0, DOT_FADE, release).oneMinus())
+    .mul(smoothstep(0, HERO_FADE, release).oneMinus())
     .mul(eggShown.oneMinus())
     // Held too: a scatter's end is dark, the dot's own sprites with it.
     .mul(carry.on.oneMinus());
@@ -369,7 +368,8 @@ export function createField(
     material.sizeAttenuation = false;
     material.fragmentNode = channels;
     // Parked particles, the dot's own among them, are drawn only while an
-    // egg shows them: the halftone pass draws the dot as one disc.
+    // egg, the rain or a carry shows them: the halftone pass draws the dot as
+    // one disc.
     material.scaleNode = splatScale.mul(step(1e-3, seen));
   } else {
     const fieldAlpha = spriteOpacity.mul(weight).mul(rim.mul(RIM_GAIN).add(1));

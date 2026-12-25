@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { analyticsConfig } from "@/lib/analytics/load-analytics";
+
 import { consentCopy } from "./consent";
 import { pages } from "./pages";
 import { privacy } from "./privacy";
@@ -58,7 +60,7 @@ describe("privacy page words", () => {
     expect(analytics).toContain("PostHog");
     expect(analytics).toMatch(/EU/);
     expect(analytics).toMatch(/session replays/);
-    expect(analytics).toMatch(/first load/);
+    expect(analytics).toMatch(/starts on your first visit/);
     expect(analytics).toMatch(/typed into a field is hidden/);
 
     const stored: readonly string[] = privacy.storage.keys.map(
@@ -128,6 +130,24 @@ describe("privacy page words", () => {
     expect(analytics).toMatch(/never holds the name of a graphics card/);
   });
 
+  it("REQ-PRIV-07 while PostHog may capture presses, the page and its first card say so, and name what an event leaves out", () => {
+    // autocapture is on in the library unless the config turns it off.
+    const captures =
+      analyticsConfig("https://eu.i.posthog.com").autocapture !== false;
+    const analytics = privacy.analytics.paragraphs.join(" ");
+    expect(
+      /an event each time you press a link or a button/.test(analytics),
+    ).toBe(captures);
+    expect(/clicks/.test(privacy.summary.cards[0].lead)).toBe(captures);
+    expect(analytics).toMatch(/names the control, never what you typed/);
+  });
+
+  it("REQ-PRIV-02 REQ-LOAD-01 the page says when analytics starts, with the home page's own wait for its loader", () => {
+    expect(privacy.analytics.paragraphs[0]).toMatch(
+      /soon after the page's first content, or on the home page once its loading screen has gone/,
+    );
+  });
+
   it("REQ-PRIV-07 it gives no retention period and makes no legal claim, and says it is not legal advice", () => {
     expect(privacy.note).toMatch(/not legal advice/);
     expect(everyText).not.toMatch(
@@ -135,11 +155,11 @@ describe("privacy page words", () => {
     );
   });
 
-  it("REQ-PRIV-07 the page is dated 24 December 2026, and its route has a title, a label, a heading and an intro", () => {
+  it("REQ-PRIV-07 the page is dated 25 December 2026, and its route has a title, a label, a heading and an intro", () => {
     expect(privacy.updated).toEqual({
       label: "Last updated",
-      date: "24 December 2026",
-      iso: "2026-12-24",
+      date: "25 December 2026",
+      iso: "2026-12-25",
     });
     expect(pages.privacy).toEqual({
       title: "Privacy",

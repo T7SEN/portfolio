@@ -5,8 +5,6 @@ import type { Text, Tier } from "./types";
 // This file imports nothing at run time, so a client island may read it
 // without bringing every study's text into the client bundle.
 
-export type { TierLines } from "./types";
-
 /** The six chapters of the home page's scroll story, in page order (REQ-SCR-01). */
 export const chapterOrder = [
   "hero",
@@ -49,16 +47,16 @@ export type Story = {
 
 export const story = {
   scenes: {
-    hero: "Where your device draws the field live, a bright dot of violet light pulses beside the headline, or above it on a narrow screen, and as the page scrolls it glides to the middle of the screen, growing as it goes. Otherwise one still picture of the field stays behind the page.",
+    hero: "If your device draws the field live, a bright violet dot pulses beside the headline, or above it on a narrow screen. As the page scrolls it moves to the middle of the screen and grows. On other devices one still picture of the field stays behind the page.",
     bloom:
-      "Where your device draws the field live, the dot opens into a field of violet and lavender light; the light gathers into the T7SEN mark, the mark turns into the T7SEN wordmark, and the wordmark dissolves into flow lines that curve across the screen.",
-    work: "Where your device draws the field live, each full study's shape forms inside its frame as its row comes into view: layered sheets for the making-of, five fanned cards for Coup Online and a chat bubble with three lines for ArcheLab.",
+      "With the field live, the dot opens into violet and lavender light. The light forms the T7SEN mark, then the T7SEN wordmark, and ends as flow lines that curve across the screen.",
+    work: "Each full study has a shape that forms inside its frame as its row comes into view, if the field is live: layered sheets for the making-of, five fanned cards for Coup Online and a chat bubble with three lines for ArcheLab.",
     "making-of":
-      "Where your device draws the field live, all of its light gathers into the T7 mark inside the pass card in the middle of the row, moves with the row and pours into the next card as that card reaches the middle; when that card is drawn live, it shows its pass of the mark as it is drawn.",
+      "If the field is live, its light forms the T7 mark on the middle card. The light moves with the row and flows into each card that reaches the middle. A card that is drawn live shows its own pass of the mark.",
     about:
-      "Where your device draws the field live, three thin strands of light, one bright and two faint, wave slowly across the full width of the screen; with sound on, they follow the sound.",
+      "Three thin strands of light, one bright and two faint, wave slowly across the full width of the screen if the field is live. With the background sound on, they follow it.",
     contact:
-      "Where your device draws the field live, the light becomes the stars over AlUla as they stand now, real stars behind the contact panel.",
+      "If the field is live, its light becomes the stars over AlUla as they stand now, behind the contact panel.",
   },
   labels: {
     bloom: { number: "01", name: "Field" },
@@ -69,7 +67,7 @@ export const story = {
   },
   field: {
     notes: {
-      pointer: "Move the cursor to stir the field",
+      pointer: "Move the cursor to stir the field.",
       touch: "Drag a finger to stir the field.",
       still: "Still frame on this device",
     },
@@ -88,7 +86,7 @@ export type FieldState = {
 /**
  * The field chapter's note for the visitor's state. Calm mode shows none.
  * Tier 3 says it is a still. The stir hint shows only while a tier 1 or 2
- * field is on screen, and nothing shows before the tier is ready (A14).
+ * field is on screen, and nothing shows before the tier is ready.
  */
 export function fieldNote({
   tier,

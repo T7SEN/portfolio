@@ -221,7 +221,7 @@ describe("the easter eggs' timelines", () => {
     expect(EGG_CHUNK.gg).toBe(GG_CHUNK);
   });
 
-  test("REQ-NAV-05 a fallen piece rests just below the screen, so the story calls it back from there", () => {
+  test("REQ-NAV-05 the floor a fallen piece rests on lies just below the screen's edge", () => {
     expect(FALL_FLOOR).toBeGreaterThan(1);
     expect(FALL_FLOOR).toBeLessThan(1.3);
   });
@@ -497,6 +497,8 @@ describe("the strands and the sound", () => {
   });
 
   test("REQ-SND-03 the levels rise over about 60 ms and fall over about 300 ms, so a frame without new levels never jumps", () => {
+    expect(AUDIO_ATTACK_SECONDS).toBe(0.06);
+    expect(AUDIO_RELEASE_SECONDS).toBe(0.3);
     const risen = easeLevels([0, 0, 0], [1, 1, 1], AUDIO_ATTACK_SECONDS);
     expect(risen[0]).toBeCloseTo(1 - Math.exp(-1), 9);
     const fallen = easeLevels([1, 1, 1], [0, 0, 0], AUDIO_RELEASE_SECONDS);

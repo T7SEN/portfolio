@@ -14,7 +14,7 @@ import { bandOrder, useSpectrumBars } from "./spectrum-bars";
 type Tone = "bright" | "mid" | "dim";
 
 /** The twelve bars of the /about artboard: drawn height in px and tone. */
-export const WAVE_BARS: readonly { height: number; tone: Tone }[] = [
+const WAVE_BARS: readonly { height: number; tone: Tone }[] = [
   { height: 30, tone: "dim" },
   { height: 70, tone: "mid" },
   { height: 100, tone: "bright" },

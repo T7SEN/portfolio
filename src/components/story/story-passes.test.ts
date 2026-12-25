@@ -336,7 +336,7 @@ describe("the making-of stage", () => {
     });
   });
 
-  it("REQ-ENG-09 A14 the stage comes from the middle card alone, live or on its still, so the mark keeps its place as the row passes a still", () => {
+  it("REQ-ENG-09 the stage comes from the middle card alone, live or on its still, so the mark keeps its place as the row passes a still", () => {
     place(face("velocity"), { top: 200, bottom: 600, left: 480, right: 800 });
     // glow is live but not in the middle: never the stage.
     place(face("glow"), { top: 0, bottom: 800, left: 0, right: 640 });

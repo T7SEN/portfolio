@@ -25,37 +25,34 @@ const CLS_LIMIT = 0.05; // REQ-PERF-03
 // Time after the load event for late shifts, such as a font swap, to land.
 const SETTLE_MS = 1000;
 // The latest the hero may be uncovered on a load of the home page: the time
-// limit plus the ripple plus 500 ms (REQ-PERF-01). The 500 ms is T7SEN's
-// [18 Nov 2026, "Move the line +0.5 s"], after P6's first load (the form, the
-// card) put the field's first draw at the limit on this profile (D-199); it
-// was 100 ms, for the timer and the frame the ripple ends on.
+// limit plus the ripple plus 500 ms (REQ-PERF-01). The 500 ms is for a first
+// load that puts the field's first draw at the limit on this profile (D-199),
+// with the timer and the frame the ripple ends on.
 const UNCOVERED_LIMIT_MS = LIFT_LIMIT_MS + RIPPLE_MS + 500;
 
 const title = (subject: string) =>
   `REQ-PERF-01 REQ-PERF-03 ${subject} keeps LCP and CLS in budget on Slow 4G with a 4x CPU slowdown`;
-// The phone gets tier 2 by itself; the tier 3 case forces the tier 3 still,
-// the one path that puts a full-screen picture on the page. Every full
-// study is measured, since each carries a screenshot. The home page is
-// measured as every load of it shows it, with the loader's cover [T7SEN,
-// 14 Nov 2026, D-144]. Chrome's LCP does not see the cover, so that run is
-// held to REQ-PERF-01 as rewritten for the cover [T7SEN, 14 Nov 2026]: the
-// cover paints with the first frame (first contentful paint within the 2 s
-// line) and the hero is uncovered no later than the time limit plus the
-// ripple, both from the first contentful paint; its LCP is recorded, and it
-// keeps the CLS line every load is held to. The home page is measured once
-// more with no cover, as calm mode, reduced motion or a blocked script show
-// it, held to the 2 s LCP line, and so on tier 3: the test makes the inline
-// script fail (withLoaderScriptError), which keeps the document on the
-// emulated network, where withoutLoader would fetch it outside.
-// From P6 every case is a first visit with analytics running, as it runs for
-// a new visitor: the library loads after first content, its requests are
-// answered by the test, and the analytics card is in the page. On the home
-// page the card gives way to the hero and is unseen at the top; on every
-// other route it shows, and it must be neither the largest paint nor a
-// shift (REQ-PRIV-01). /privacy, the page the card links to, is measured for
-// it, and /contact for the message form with Cloudflare's own security
-// check, whose script arrives late and whose box is kept from the first
-// paint (REQ-FORM-02). That one case needs the network.
+// The phone gets tier 2 by itself; the tier 3 case forces the tier 3 still, the
+// one path that puts a full-screen picture on the page. Every full study is
+// measured, since each carries a screenshot. The home page is measured as every
+// load of it shows it, with the loader's cover (D-144). Chrome's LCP does not
+// see the cover, so that run is held to REQ-PERF-01's own words for the cover:
+// the cover paints with the first frame (first contentful paint within the 2 s
+// line) and the hero is uncovered no later than the time limit plus the ripple
+// plus 0.5 s (D-199), both from the first contentful paint; its LCP is
+// recorded, and it keeps the CLS line every load is held to. The home page is
+// measured once more with no cover, as calm mode, reduced motion or a blocked
+// script show it, held to the 2 s LCP line, and so on tier 3: the test makes
+// the inline script fail (withLoaderScriptError), which keeps the document on
+// the emulated network, where withoutLoader would fetch it outside. Every case
+// is a first visit with analytics running, as it runs for a new visitor: the
+// library loads after first content, its requests are answered by the test, and
+// the analytics card is in the page. On the home page the card gives way to the
+// hero and is unseen at the top; on every other route it shows, and it must be
+// neither the largest paint nor a shift (REQ-PRIV-01). /privacy, the page the
+// card links to, is measured for it, and /contact for the message form with
+// Cloudflare's own security check, whose script arrives late and whose box is
+// kept from the first paint (REQ-FORM-02). That one case needs the network.
 const NO_COVER =
   "with no cover, as calm mode, reduced motion or a blocked script give it,";
 const VITALS_CASES = [

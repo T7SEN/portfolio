@@ -30,9 +30,10 @@ describe("the privacy page", () => {
     expect(host.textContent).toContain(privacy.note);
 
     const time = host.querySelector("time");
-    expect(time?.getAttribute("datetime")).toBe("2026-12-24");
-    expect(time?.textContent).toBe("24 December 2026");
-    expect(textOf(time?.parentElement)).toBe("Last updated: 24 December 2026");
+    const { label, date, iso } = privacy.updated;
+    expect(time?.getAttribute("datetime")).toBe(iso);
+    expect(time?.textContent).toBe(date);
+    expect(textOf(time?.parentElement)).toBe(`${label}: ${date}`);
   });
 
   it("REQ-PRIV-07 REQ-A11Y-02 each part is a section named by its own heading, in order, ending in the common questions and the address", () => {
@@ -81,7 +82,7 @@ describe("the privacy page", () => {
       expect(link.className).toContain("min-h-11");
     }
     // The part being read is marked once the page's script runs, never
-    // before, and no part looks chosen by default [T7SEN, 19 Nov 2026].
+    // before, and no part looks chosen by default.
     for (const link of links) {
       expect(link.getAttribute("aria-current")).toBeNull();
       expect(link.className).toBe(links[0]?.className);

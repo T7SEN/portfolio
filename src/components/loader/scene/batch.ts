@@ -27,10 +27,6 @@ export class Batch {
     this.counts = new Uint32Array(keys + 1);
   }
 
-  get size(): number {
-    return this.n;
-  }
-
   /** LINE: x0, y0, x1, y1. ARC: cx, cy, rx, ry, from, to. DOT: x, y, radius. */
   add(key: number, a: number, b: number, c: number, d = 0, e = 0, f = 0): void {
     if (this.n >= this.capacity || key < 0 || key >= this.keys) return;
@@ -93,10 +89,6 @@ export class Batch {
       if (this.kind === DOT) ctx.fill();
       else ctx.stroke();
     }
-    this.n = 0;
-  }
-
-  clear(): void {
     this.n = 0;
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { WORK_SHAPES, type ShapeId } from "../../story";
+import { ATLAS_SHAPES, RIM_DEPTH } from "../atlas";
 import {
   distanceInside,
   edgeWeights,
@@ -76,18 +76,22 @@ describe("edge weights for the rim light", () => {
     expect(weights[2]).toBe(0);
   });
 
-  test("REQ-SCR-07 every shape's samples get weights from 0 to 1, with a lit rim and a darker inside", () => {
-    const ids: ShapeId[] = ["logo", "wordmark", ...WORK_SHAPES];
-    for (const id of ids) {
+  test("REQ-SCR-07 every shape of the atlas gets weights from 0 to 1 at its own rim depth, with a lit rim and a darker inside", () => {
+    for (const id of ATLAS_SHAPES) {
       const { points, layer } = sampleLayers(id, 4096);
-      const weights = layerEdgeWeights(layers(id), points, layer, 0.04);
+      const weights = layerEdgeWeights(
+        layers(id),
+        points,
+        layer,
+        RIM_DEPTH[id],
+      );
       expect(weights).toHaveLength(4096);
       const lit = weights.filter((weight) => weight > 0.5).length;
       expect(Math.min(...weights)).toBeGreaterThanOrEqual(0);
       expect(Math.max(...weights)).toBeLessThanOrEqual(1);
       // A rim, not the whole shape and not nothing.
-      expect(lit / weights.length).toBeGreaterThan(0.05);
-      expect(lit / weights.length).toBeLessThan(0.9);
+      expect(lit / weights.length, id).toBeGreaterThan(0.05);
+      expect(lit / weights.length, id).toBeLessThan(0.9);
     }
   });
 });

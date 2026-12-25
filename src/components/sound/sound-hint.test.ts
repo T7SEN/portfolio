@@ -56,11 +56,17 @@ describe("placeHint", () => {
     expect(pointer.style.getPropertyValue("inset-inline-end")).toBe("auto");
   });
 
-  it("REQ-SND-02 a hint inside the screen stays where it hangs, and moves back from the end edge when it would cross it", () => {
+  it("REQ-SND-02 a hint inside the screen stays where it hangs, its pointer measured from its start in either direction, and moves back from the end edge when it would cross it", () => {
     const inside = place(1280, rectAt(900, 272), rectAt(1100, 160));
     expect(inside.element.style.getPropertyValue("translate")).toBe("");
     expect(inside.pointer.style.getPropertyValue("inset-inline-start")).toBe(
       `${1180 - 900 - 6}px`,
+    );
+
+    // In right-to-left text the start is the box's right edge.
+    const rtl = place(1280, rectAt(900, 272), rectAt(900, 160), "rtl");
+    expect(rtl.pointer.style.getPropertyValue("inset-inline-start")).toBe(
+      `${900 + 272 - 980 - 6}px`,
     );
 
     const past = place(375, rectAt(200, 272), rectAt(300, 44));

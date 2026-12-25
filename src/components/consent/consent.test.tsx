@@ -474,7 +474,7 @@ describe("AnalyticsControl", () => {
     ["dnt", consentCopy.footer.dnt.status],
     ["storage", consentCopy.footer.storage.status],
   ] as const)(
-    "REQ-PRIV-06 rule A11 with analytics off by %s it is a plain line saying why, never a control that could change nothing",
+    "REQ-PRIV-06 with analytics off by %s it is a plain line saying why, never a control that could change nothing",
     async (reason, words) => {
       fakes.set({ analytics: "off", reason, cardSeen: true });
       await mount(<AnalyticsControl />);

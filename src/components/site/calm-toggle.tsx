@@ -8,9 +8,9 @@ import { cx } from "./class-names";
 import { pillClassName } from "./pill";
 
 /**
- * pill: the hero's corner switch. words: the footer's pill, which says its
- * state in words. The bar's switch left the bar at P5, for Sound, Ctrl K and
- * Menu; calm stays in the hero's corner, the footer and the palette.
+ * pill: the switch in the hero's corner and in the menu. words: the footer's
+ * pill, which says its state in words. The bar has none; the palette has its
+ * own row.
  */
 export type CalmToggleVariant = "pill" | "words";
 

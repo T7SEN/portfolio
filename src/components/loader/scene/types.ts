@@ -6,7 +6,8 @@
 /**
  * Where loading stands. Each finished step sends its wave of matter in and
  * deepens the well; nothing moves between steps except during the GPU test,
- * the only step with a known length (pillar 6, rule A14).
+ * the only step with a known length, so the scene never shows progress it
+ * does not know.
  */
 export interface SceneProgress {
   /** Steps finished, 0 to 4. A step skipped on this device counts once passed. */
@@ -33,9 +34,9 @@ export interface SceneOptions {
 }
 
 /**
- * How much the scene draws. light: fewer streams and a coarser grid, used
- * while the GPU test runs if the measurement shows the full scene changes
- * the test's verdict or its median frame time.
+ * How much the scene draws. light: fewer streams and a coarser grid, for the
+ * GPU test's time; not used, since the full scene was measured to change
+ * neither the test's verdict nor its median frame time (D-142).
  */
 export type SceneEffort = "full" | "light";
 
@@ -57,7 +58,13 @@ export interface LoaderScene {
    * first.
    */
   exit(): Promise<void>;
-  resize(width: number, height: number, pixelRatio: number): void;
+  /** phone as in SceneOptions, since a turned phone can cross the breakpoint. */
+  resize(
+    width: number,
+    height: number,
+    pixelRatio: number,
+    phone: boolean,
+  ): void;
   /** Stops the frame loop and lets go of everything. Safe to call twice. */
   dispose(): void;
 }

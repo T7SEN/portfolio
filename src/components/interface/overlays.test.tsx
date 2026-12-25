@@ -15,8 +15,9 @@ const dialogs = vi.hoisted(() => ({
   mounts: { menu: 0, palette: 0 },
   failMenu: false,
   failPalette: false,
-  // Set to hold the menu's code until the test lets it arrive.
+  // Set to hold a dialog's code until the test lets it arrive.
   holdMenu: null as Promise<void> | null,
+  holdPalette: null as Promise<void> | null,
 }));
 
 function mockDialogs() {
@@ -36,6 +37,7 @@ function mockDialogs() {
   });
   vi.doMock("./palette-dialog", async () => {
     dialogs.loads.palette += 1;
+    if (dialogs.holdPalette !== null) await dialogs.holdPalette;
     if (dialogs.failPalette) throw new Error("offline");
     const { useEffect } = await import("react");
     return {
@@ -81,6 +83,7 @@ beforeEach(() => {
   dialogs.failMenu = false;
   dialogs.failPalette = false;
   dialogs.holdMenu = null;
+  dialogs.holdPalette = null;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -150,7 +153,7 @@ describe("Overlays", () => {
     expect(dialogs.loads.palette).toBe(0);
   });
 
-  it("REQ-NAV-03 A11 a menu that cannot load closes and leads to the footer's site links instead", async () => {
+  it("REQ-NAV-03 a menu that cannot load closes and leads to the footer's site links instead", async () => {
     dialogs.failMenu = true;
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const footer = document.createElement("nav");
@@ -169,7 +172,7 @@ describe("Overlays", () => {
     expect(document.activeElement).toBe(footer.querySelector("a"));
   });
 
-  it("REQ-NAV-04 A11 a palette that cannot load closes and leads to the footer's site links too, never silently", async () => {
+  it("REQ-NAV-04 a palette that cannot load closes and leads to the footer's site links too, never silently", async () => {
     dialogs.failPalette = true;
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const footer = document.createElement("nav");
@@ -215,6 +218,65 @@ describe("Overlays", () => {
     expect(html.hasAttribute(LOADING_ATTRIBUTE)).toBe(false);
   });
 
+  // Esc while the palette asked for from the open menu is still on its way.
+  // The menu goes as the palette takes over, and its own close leaves the
+  // place to return to with the palette; the stand-in menu keeps its page,
+  // so the test says where the menu left focus.
+  for (const { where, focused, back } of [
+    {
+      where: "gone with the menu, goes back to Menu",
+      focused: "body",
+      back: "opener",
+    },
+    {
+      where:
+        "still in the menu on its way out, is left for the menu to give back",
+      focused: "closing",
+      back: "menu",
+    },
+    { where: "still on the page, stays there", focused: "page", back: "page" },
+  ] as const) {
+    it(`REQ-NAV-04 REQ-A11Y-02 Esc while the palette's code loads: focus ${where}`, async () => {
+      dialogs.holdPalette = new Promise<void>(() => undefined);
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<button id="opener"></button><button id="other"></button><div role="dialog" data-state="closed"><button id="row"></button></div>',
+      );
+      const opener = document.getElementById("opener")!;
+      const other = document.getElementById("other")!;
+      const row = document.getElementById("row")!;
+      const store = await load();
+      opener.focus();
+      await act(async () => {
+        store.open("menu");
+      });
+      await flush();
+      await act(async () => {
+        store.open("palette");
+      });
+      await flush();
+      if (focused === "body") opener.blur();
+      else (focused === "closing" ? row : other).focus();
+      const giveBack = vi.spyOn(opener, "focus");
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      });
+      expect(store.getSnapshot()).toBeNull();
+      if (back === "opener") {
+        expect(document.activeElement).toBe(opener);
+        expect(giveBack).toHaveBeenCalledExactlyOnceWith({
+          preventScroll: true,
+        });
+      } else {
+        expect(document.activeElement).toBe(
+          focused === "closing" ? row : other,
+        );
+      }
+      expect(store.takeReturnFocus()).toBe(back === "menu" ? opener : null);
+    });
+  }
+
   it("REQ-NAV-03 the busy state ends once the dialog is mounted, and Esc is then the dialog's", async () => {
     const store = await load();
     const html = document.documentElement;
@@ -232,17 +294,19 @@ describe("Overlays", () => {
   });
 
   it("REQ-MOT-01 REQ-NAV-03 REQ-NAV-04 a browser back or forward closes the open dialog before the router hears it, and after unmount it listens no more", async () => {
+    // The router listens before the overlays mount, so only the capture
+    // phase can put them first.
+    let openAsRouterHears: string | null = "unheard";
+    const router = () => {
+      openAsRouterHears = store.getSnapshot();
+    };
+    window.addEventListener("popstate", router);
     const store = await load();
     await act(async () => {
       store.open("palette");
     });
     await flush();
 
-    let openAsRouterHears: string | null = "unheard";
-    const router = () => {
-      openAsRouterHears = store.getSnapshot();
-    };
-    window.addEventListener("popstate", router);
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });

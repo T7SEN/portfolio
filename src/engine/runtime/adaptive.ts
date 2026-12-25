@@ -30,10 +30,10 @@ export const RAISE_AFTER_MS = 4000;
 // A screen or a browser that holds frames back, such as a phone saving power
 // at 30 fps, reads as slow at every ratio. A ratio counts as fast as the
 // quickest one when its frames took at most this many times as long.
-export const SAME_FRAME = 1.1;
+const SAME_FRAME = 1.1;
 // The ratio gone back to is held until frames take more than this many times
 // as long as the quickest ones did.
-export const WORSE_FRAME = 1.15;
+const WORSE_FRAME = 1.15;
 
 /** How many frame times each sample's median looks back over. */
 export const FRAME_WINDOW = 90;

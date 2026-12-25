@@ -16,7 +16,6 @@ import {
   REST_SCALE,
   STRAND_BANDS,
   STRAND_REST,
-  strandLevels,
   type Spectrum,
 } from "./levels";
 
@@ -39,12 +38,14 @@ describe("band levels", () => {
       [2000, 20_000],
     ]);
     const lowOnly = spectrum((hz) => (hz < 250 ? 255 : 0));
-    const [low, mid, high] = strandLevels(lowOnly);
+    const strandsOf = (frame: Spectrum) =>
+      STRAND_BANDS.map((band) => bandLevel(frame, band));
+    const [low, mid, high] = strandsOf(lowOnly);
     expect(low).toBeGreaterThan(0.8);
     expect(mid).toBeLessThan(0.05);
     expect(high).toBe(0);
     const highOnly = spectrum((hz) => (hz >= 2000 ? 255 : 0));
-    expect(strandLevels(highOnly)).toEqual([0, 0, 1]);
+    expect(strandsOf(highOnly)).toEqual([0, 0, 1]);
   });
 
   it("REQ-SND-03 reads each band as its mean, 0 to 1, leaving out the constant bin", () => {
@@ -55,9 +56,10 @@ describe("band levels", () => {
     expect(bandLevel(half, [250, 2000])).toBeCloseTo(128 / 255, 5);
   });
 
-  it("REQ-SND-03 reads the bin a band narrower than one bin falls in, and nothing from an empty frame", () => {
-    const ramp = spectrum((hz) => Math.min(255, Math.round(hz / 100)));
-    expect(bandLevel(ramp, [1000, 1010])).toBeGreaterThan(0);
+  it("REQ-SND-03 reads the next bin up for a band with no whole bin in it, and nothing from an empty frame", () => {
+    // Each bin's level is its own number; 1,000 Hz is 21.3 bins up.
+    const numbered = spectrum((hz) => Math.min(255, hz / BIN_HZ));
+    expect(bandLevel(numbered, [1000, 1010])).toBeCloseTo(22 / 255, 5);
     expect(
       bandLevel({ bins: new Uint8Array(0), binHz: BIN_HZ }, [0, 100]),
     ).toBe(0);

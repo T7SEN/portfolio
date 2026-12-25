@@ -1,5 +1,5 @@
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { hydrateRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -478,14 +478,21 @@ describe("startCountUp", () => {
 });
 
 describe("CountUp on the page", () => {
-  it("REQ-MOT-06 REQ-PERF-04 starts nothing before first content, and hydrates with the exact value in place", async () => {
+  it("REQ-MOT-06 REQ-PERF-04 starts nothing before first content, and hydrates the server's HTML with the exact value in place", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const host = document.createElement("div");
     document.body.append(host);
-    const root = createRoot(host);
-    await act(async () => {
-      root.render(<CountUp value={213} />);
-    });
+    host.innerHTML = renderToStaticMarkup(<CountUp value={213} />);
+    const served = host.innerHTML;
+    expect(host.textContent).toContain("213");
+    const recovered = vi.fn();
+    const root = await act(async () =>
+      hydrateRoot(host, <CountUp value={213} />, {
+        onRecoverableError: recovered,
+      }),
+    );
+    expect(recovered).not.toHaveBeenCalled();
+    expect(host.innerHTML).toBe(served);
     const digits = host.querySelector<HTMLElement>('[data-part="digits"]');
     expect(mocks.scheduled).toHaveLength(1);
     expect(digits?.textContent).toBe("213");

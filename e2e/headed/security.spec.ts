@@ -28,12 +28,12 @@ import {
 } from "../support/policy";
 import { asTier2, CANVAS, waitForFieldShown } from "../support/tiers";
 
-// The content security policy on the home page of the production build,
-// headed, on this machine's GPU (phase P6, REQ-SEC-02): the twin of the
-// gate's e2e/security.spec.ts for the two live tiers. Headless, the gate
-// reaches them through whatever the browser gives it; here WebGPU and WebGL2
-// run on the real adapter, with the loader's cover, the recorder and the
-// ripple a sent message plays, and the page must report no violation.
+// The content security policy on the home page of the production build, headed,
+// on this machine's GPU (REQ-SEC-02): the twin of the gate's
+// e2e/security.spec.ts for the two live tiers. Headless, the gate reaches them
+// through whatever the browser gives it; here WebGPU and WebGL2 run on the real
+// adapter, with the loader's cover, the recorder and the ripple a sent message
+// plays, and the page must report no violation.
 //
 // It needs the e2e build (pnpm build:e2e): a build made without its public
 // test values shows no form and runs no analytics. The form's request is

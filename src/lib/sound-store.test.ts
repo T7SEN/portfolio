@@ -199,11 +199,16 @@ function pointerEvent(type: string, pointerType: string): Event {
   return event;
 }
 
-function key(name: string, target: EventTarget = document.body) {
+function key(
+  name: string,
+  target: EventTarget = document.body,
+  ctrlKey = false,
+) {
   dispatch(
     target,
     new KeyboardEvent("keydown", {
       key: name,
+      ctrlKey,
       bubbles: true,
       cancelable: true,
     }),
@@ -311,14 +316,12 @@ describe("sound store, silent on load", () => {
   });
 
   it("REQ-SND-01 the store made at import reaches for no window", () => {
-    // The real browser context: with no constructor named on the window,
-    // nothing is made until a press.
-    const AudioContextSpy = vi.fn();
-    vi.stubGlobal("AudioContext", AudioContextSpy);
-    const store = createSoundStore();
+    // The module makes its store while the server renders too, where there
+    // is no window to ask.
+    const win = vi.fn(() => undefined);
+    const store = createSoundStore({ win });
     expect(store.getSnapshot().status).toBe("off");
-    expect(AudioContextSpy).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
+    expect(win).not.toHaveBeenCalled();
   });
 });
 
@@ -368,7 +371,7 @@ describe("sound store, turning sound on", () => {
     expect(store.getSnapshot().status).toBe("on");
   });
 
-  it("REQ-SND-01 A11 a browser with no Web Audio shows the failed state and loads nothing; a press tries again", () => {
+  it("REQ-SND-01 a browser with no Web Audio shows the failed state and loads nothing; a press tries again", () => {
     const device = fakeWindow();
     const loadSession = vi.fn();
     const store = createSoundStore({
@@ -383,7 +386,7 @@ describe("sound store, turning sound on", () => {
     expect(store.getSnapshot().status).toBe("failed");
   });
 
-  it("REQ-SND-01 A11 a context that will not resume, or will not run, fails visibly", async () => {
+  it("REQ-SND-01 a context that will not resume, or will not run, fails visibly", async () => {
     const refused = setup({
       createContext: () => {
         const context = new FakeContext();
@@ -408,7 +411,7 @@ describe("sound store, turning sound on", () => {
     expect(held.store.getAnalyser()).toBeNull();
   });
 
-  it("REQ-SND-01 A11 a context the browser keeps waiting fails after the start limit", async () => {
+  it("REQ-SND-01 a context the browser keeps waiting fails after the start limit", async () => {
     vi.useFakeTimers();
     const waiting = setup({
       createContext: () => {
@@ -424,7 +427,7 @@ describe("sound store, turning sound on", () => {
     expect(waiting.store.getSnapshot().status).toBe("failed");
   });
 
-  it("REQ-SND-01 A11 sound code that will not load fails visibly, and the next press loads it again", async () => {
+  it("REQ-SND-01 sound code that will not load fails visibly, and the next press loads it again", async () => {
     let attempts = 0;
     const flaky = setup({
       loadSession: () => {
@@ -466,7 +469,7 @@ describe("sound store, turning sound on", () => {
     expect(slow.device.saved.get(SOUND_KEY)).toBe("on");
   });
 
-  it("REQ-SND-01 A11 a recording that will not load fails visibly, and the next press tries again on the same context and session (D-179)", async () => {
+  it("REQ-SND-01 a recording that will not load fails visibly, and the next press tries again on the same context and session (D-179)", async () => {
     const session = fakeSession();
     session.play
       .mockImplementationOnce(() => Promise.reject(new Error("offline")))
@@ -664,6 +667,82 @@ describe("sound store, interface sounds", () => {
     expect(contexts[0]?.resume).toHaveBeenCalledTimes(2);
   });
 
+  it("REQ-SND-01 Interface sounds turned on over a slow connection are saved once the sound's code arrives, past the start's limit", async () => {
+    vi.useFakeTimers();
+    let arrive: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const session = fakeSession();
+    const { store, device } = setup({
+      loadSession: () =>
+        slow.then(() => ({ createSoundSession: () => session })),
+    });
+    store.toggleTicks();
+    store.tick("select");
+    await vi.advanceTimersByTimeAsync(START_LIMIT_MS + 1000);
+    expect(store.getSnapshot().ticks).toBe("on");
+    expect(device.saved.has(TICKS_KEY)).toBe(false);
+
+    arrive();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(device.saved.get(TICKS_KEY)).toBe("on");
+    // The press itself is long past, so it is not heard now.
+    expect(session.tick).not.toHaveBeenCalled();
+    store.tick("move");
+    expect(session.tick).toHaveBeenCalledWith("move");
+  });
+
+  it("REQ-SND-01 the sound's code failing past the start's limit still shows Interface sounds as failed", async () => {
+    vi.useFakeTimers();
+    let refuse: (error: Error) => void = () => undefined;
+    const slow = new Promise<never>((_, reject) => {
+      refuse = reject;
+    });
+    const { store, device } = setup({ loadSession: () => slow });
+    store.toggleTicks();
+    await vi.advanceTimersByTimeAsync(START_LIMIT_MS + 1000);
+    refuse(new Error("offline"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getSnapshot().ticks).toBe("failed");
+    expect(device.saved.has(TICKS_KEY)).toBe(false);
+  });
+
+  it("REQ-SND-01 the background turned on while the context is still going to sleep wakes it", async () => {
+    vi.useFakeTimers();
+    const { store, contexts } = setup();
+    store.toggleBackground();
+    await vi.advanceTimersByTimeAsync(0);
+    const context = contexts[0];
+    if (context === undefined) throw new Error("no context was made");
+    // A browser changes the state a moment after suspend is asked for, and
+    // a resume asked for in between is carried out after it.
+    context.suspend = vi.fn(() => {
+      setTimeout(() => {
+        context.state = "suspended";
+      }, 5);
+      return Promise.resolve();
+    });
+    context.resume = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          setTimeout(() => {
+            context.state = "running";
+            resolve();
+          }, 6);
+        }),
+    );
+
+    store.toggleBackground();
+    await vi.advanceTimersByTimeAsync(SUSPEND_AFTER_MS);
+    expect(context.suspend).toHaveBeenCalledTimes(1);
+    expect(context.state).toBe("running");
+    store.toggleBackground();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(store.getSnapshot().status).toBe("on");
+    expect(context.state).toBe("running");
+  });
+
   it("REQ-SND-01 each setting is saved on its own: on once it plays, off when turned off", async () => {
     const { store, device } = setup();
     store.subscribe(() => undefined);
@@ -723,7 +802,7 @@ describe("sound store, interface sounds", () => {
     expect(store.ticksAsked()).toBe(2);
   });
 
-  it("REQ-SND-01 A11 Interface sounds with no Web Audio show the failed state and load nothing; a press tries again", () => {
+  it("REQ-SND-01 Interface sounds with no Web Audio show the failed state and load nothing; a press tries again", () => {
     const device = fakeWindow();
     const loadSession = vi.fn();
     const store = createSoundStore({
@@ -739,7 +818,7 @@ describe("sound store, interface sounds", () => {
     expect(device.setItem).not.toHaveBeenCalled();
   });
 
-  it("REQ-SND-01 A11 sound code that will not load fails Interface sounds visibly, and the next press loads it again", async () => {
+  it("REQ-SND-01 sound code that will not load fails Interface sounds visibly, and the next press loads it again", async () => {
     let attempts = 0;
     const flaky = setup({
       loadSession: () => {
@@ -759,7 +838,7 @@ describe("sound store, interface sounds", () => {
     expect(flaky.createContext).toHaveBeenCalledTimes(1);
   });
 
-  it("REQ-SND-01 A11 a context held after turning Interface sounds on fails after the start limit; one held for a returning visitor's press keeps them on", async () => {
+  it("REQ-SND-01 a context held after turning Interface sounds on fails after the start limit; one held for a returning visitor's press keeps them on", async () => {
     vi.useFakeTimers();
     const never = () => {
       const context = new FakeContext();
@@ -791,7 +870,7 @@ describe("sound store, interface sounds", () => {
     expect(returning.sessions[0]?.tick).toHaveBeenCalledWith("select");
   });
 
-  it("REQ-SND-01 A11 a returning visitor's press whose context never settles is dropped at the start limit, so the next press tries again", async () => {
+  it("REQ-SND-01 a returning visitor's press whose context never settles is dropped at the start limit, so the next press tries again", async () => {
     vi.useFakeTimers();
     const resumes: number[] = [];
     let context: FakeContext | null = null;
@@ -826,7 +905,7 @@ describe("sound store, interface sounds", () => {
     expect(store.getSnapshot().ticks).toBe("off");
   });
 
-  it("A11 REQ-SND-03 a tick that throws never breaks the control that asked for it", async () => {
+  it("REQ-SND-03 a tick that throws never breaks the control that asked for it", async () => {
     const { store, sessions } = setup();
     store.toggleTicks();
     await settle();
@@ -1019,7 +1098,10 @@ describe("sound store, a returning visitor's saved choice", () => {
 
   it("REQ-SND-01 the first key starts it the same way, Ctrl K included", async () => {
     const { store, contexts } = waiting();
-    key("k");
+    // As a keyboard sends it: Ctrl goes down alone, which starts nothing.
+    key("Control", document.body, true);
+    expect(contexts).toHaveLength(0);
+    key("k", document.body, true);
     expect(contexts).toHaveLength(1);
     expect(contexts[0]?.resume).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot().status).toBe("starting");
@@ -1213,7 +1295,7 @@ describe("sound store, a returning visitor's saved choice", () => {
     expect(device.saved.get(SOUND_KEY)).toBe("off");
   });
 
-  it("REQ-SND-01 A11 a start that fails saves nothing", async () => {
+  it("REQ-SND-01 a start that fails saves nothing", async () => {
     // No Web Audio, after a saved off.
     const device = fakeWindow({ saved: "off" });
     const store = createSoundStore({

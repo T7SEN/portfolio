@@ -11,7 +11,11 @@ import {
   type ContactCode,
   type ContactPayload,
 } from "../src/lib/contact/contact-shape";
-import { interceptAnalytics, withCardAnswered } from "./support/analytics";
+import {
+  ANALYTICS_HOSTS,
+  interceptAnalytics,
+  withCardAnswered,
+} from "./support/analytics";
 import { expectNoAxeViolations } from "./support/axe";
 import {
   blockTurnstile,
@@ -49,7 +53,7 @@ import {
   waitForFieldShown,
 } from "./support/tiers";
 
-// The contact form on the production build, at 1280 and 375 px (phase P6):
+// The contact form on the production build, at 1280 and 375 px:
 // the home page's last chapter and /contact hold the same form. The gate's
 // server can send nothing (playwright.config.ts), so each state is reached by
 // answering the form's one request in the browser (e2e/support/contact.ts);
@@ -330,6 +334,12 @@ test("REQ-FORM-04 REQ-FORM-02 each failure family shows its own words and a way 
   await expect(failure).toBeVisible({ timeout: 5_000 });
   await expectFailure(page, "check-pending");
   await expect(failure).toBeFocused();
+  // The words say where the check stands from the line that holds focus.
+  expect(copy.failures["check-pending"].text).toContain("check below");
+  const line = await failure.boundingBox();
+  const check = await page.locator(WIDGET_BOX).boundingBox();
+  if (line === null || check === null) throw new Error("no box to compare");
+  expect(check.y).toBeGreaterThanOrEqual(line.y + line.height);
   await expectNotSent(page);
   await expectTyped(page);
   expect(mock.requests).toHaveLength(0);
@@ -340,6 +350,15 @@ test("REQ-FORM-01 REQ-FORM-06 a send posts the shared payload shape once, and Se
 }) => {
   const mock = await mockContact(page, { kind: "hold" });
   const form = await openForm(page, "/contact");
+  // Every message the page posts from here on. What analytics sends to its
+  // own hosts is consent.spec.ts's.
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (request.method() === "POST" && !ANALYTICS_HOSTS.test(url)) {
+      posts.push(url);
+    }
+  });
   // Space round the ends is dropped before the send, as the handler does.
   await fillForm(page, { ...TYPED, name: `  ${TYPED.name} ` });
   const send = sendButton(page);
@@ -387,7 +406,7 @@ test("REQ-FORM-01 REQ-FORM-06 a send posts the shared payload shape once, and Se
     token: (await readStub(page)).tokens[0],
   });
   // The request went to the handler and nowhere else.
-  expect(CONTACT_PATH).toBe("/api/contact");
+  expect(posts).toEqual([new URL(CONTACT_PATH, page.url()).href]);
 });
 
 test("REQ-FORM-04 only the server's ok shows the sent state, with the name and the address; Send another message gives the empty form back", async ({
@@ -670,7 +689,7 @@ test("REQ-A11Y-02 REQ-FORM-04 focus moves to the first invalid field, each error
 
   // Nothing typed: every field is marked with its own words, focus goes to
   // the first of them, and nothing is sent. No pill chosen is no error: the
-  // message goes as Something else [T7SEN, 18 Nov 2026].
+  // message goes as Something else.
   await send.click();
   await expect(form).toHaveAttribute("data-contact-form", "invalid");
   await expect(group).toHaveAttribute("aria-invalid", "false");
@@ -750,6 +769,8 @@ test.describe("without JavaScript", () => {
       ).toBeVisible();
 
       await expect(form.locator(FIELDS)).toBeHidden();
+      // No heading stands over fields that are not there.
+      await expect(form.getByRole("heading")).toHaveCount(0);
       for (const role of ["textbox", "radio", "button"] as const) {
         await expect(form.getByRole(role)).toHaveCount(0);
       }
@@ -759,11 +780,10 @@ test.describe("without JavaScript", () => {
   }
 });
 
-// Cloudflare's own widget, at the two narrow widths a phone has. At 375 px
-// the panel's thinner padding leaves 301 px, so the form takes the flexible
-// strip [T7SEN, 18 Nov 2026]; at 320 px it is under 300 px and takes the
-// compact widget. Either way the box keeps that widget's room from the first
-// paint.
+// Cloudflare's own widget, at the two narrow widths a phone has. At 375 px the
+// panel's thinner padding leaves 301 px, so the form takes the flexible strip;
+// at 320 px it is under 300 px and takes the compact widget. Either way the box
+// keeps that widget's room from the first paint.
 for (const size of [
   { width: 375, height: 812 },
   { width: 320, height: 568 },
@@ -943,7 +963,7 @@ for (const size of [
   });
 }
 
-test("REQ-FORM-05 A14 the ripple line never shows on /contact, which has no field behind it", async ({
+test("REQ-FORM-05 the ripple line never shows on /contact, which has no field behind it", async ({
   page,
 }) => {
   await mockContact(page);
@@ -956,7 +976,7 @@ test("REQ-FORM-05 A14 the ripple line never shows on /contact, which has no fiel
   await expect(sent).not.toContainText(copy.sent.ripple);
 });
 
-test("REQ-FORM-05 A14 the ripple line never shows on tier 3, where the field is a still", async ({
+test("REQ-FORM-05 the ripple line never shows on tier 3, where the field is a still", async ({
   page,
 }) => {
   test.setTimeout(ENGINE_TIMEOUT_MS + 30_000);
@@ -972,7 +992,7 @@ test("REQ-FORM-05 A14 the ripple line never shows on tier 3, where the field is 
   await expect(sent).not.toContainText(copy.sent.ripple);
 });
 
-test("REQ-FORM-05 REQ-A11Y-04 A14 the ripple line never shows in calm mode, which holds the field still", async ({
+test("REQ-FORM-05 REQ-A11Y-04 the ripple line never shows in calm mode, which holds the field still", async ({
   page,
 }) => {
   test.setTimeout(ENGINE_TIMEOUT_MS + 30_000);

@@ -14,8 +14,8 @@ export const ROLE_LABELS: Record<ContactRole, string> = {
 
 /**
  * Lengths are counted as the browser's maxlength counts them (UTF-16 units),
- * after the ends are trimmed. bodyBytes is the whole JSON body: 4,000
- * characters at 4 bytes each, plus the other fields.
+ * after the ends are trimmed. bodyBytes is the whole JSON body: 4,000 units
+ * at 3 bytes each, the most UTF-8 takes for one, plus the other fields.
  */
 export const CONTACT_LIMITS = {
   name: 100,
@@ -36,7 +36,10 @@ export const CONTACT_FIELDS = [
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 
 export type ContactPayload = {
-  /** A UUID made once a submission; the idempotency key of the check and the mail. */
+  /**
+   * A UUID made once a submission: the mail's idempotency key and, with the
+   * token, the check's (checkKey in turnstile.ts).
+   */
   id: string;
   role: ContactRole;
   name: string;
@@ -72,9 +75,9 @@ export const SERVER_CODES = Object.keys(CONTACT_STATUS) as ServerCode[];
 
 /**
  * Codes only the form produces. unknown: the request was sent and no answer
- * came. offline: the request never left. widget-blocked: Turnstile's script
- * did not load. check-pending: Send was pressed before the security check
- * had handed over a token, so nothing left.
+ * came. offline: the request never left. widget-blocked: the security check
+ * did not load, or reported an error it cannot get past. check-pending: Send
+ * was pressed before the check had handed over a token, so nothing left.
  */
 export const CLIENT_CODES = [
   "unknown",

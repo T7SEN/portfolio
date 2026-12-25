@@ -9,7 +9,10 @@ import {
 
 import type { MeasureView } from "./carry-measure";
 
-/** The study page's title words and its picture's box (full-study.tsx, study-screenshot.tsx). */
+/**
+ * The study page's title words (full-study.tsx, short-study.tsx) and its
+ * picture's box (study-screenshot.tsx).
+ */
 export const TITLE_SELECTOR = "[data-carry-title]";
 export const PICTURE_SELECTOR = "[data-carry-picture]";
 

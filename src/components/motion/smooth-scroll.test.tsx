@@ -291,9 +291,11 @@ describe("smooth scroll session", () => {
 
     expect(fake.instances).toHaveLength(1);
     const lenis = fake.instances[0];
-    // Lenis's defaults except one: the wheel keeps its distance and
-    // syncTouch stays false (REQ-SCR-02), and a click on a link to another
-    // page stops the inertia, so the new page starts at its top.
+    // Lenis's defaults except three: a click on a link to another page stops
+    // the inertia, so the new page starts at its top; virtualScroll hands
+    // the making-of's slide its wheel steps; prevent leaves what scrolls by
+    // itself alone. The wheel keeps its distance and syncTouch stays false
+    // (REQ-SCR-02).
     expect(lenis?.args).toEqual([
       {
         stopInertiaOnNavigate: true,
@@ -1131,7 +1133,7 @@ describe("scroll to a section", () => {
       }
     });
 
-    it("REQ-NAV-01 a glide cut before it moved fires no scrollend: two still looks short of its part aim it again, and the watch ends after GLIDE_WATCH_MS", () => {
+    it("REQ-NAV-01 a glide cut before it moved fires no scrollend: two still looks short of its part aim it again, up to GLIDE_RETRIES times", () => {
       vi.useFakeTimers();
       try {
         const { scroller, work } = setUp();
@@ -1148,18 +1150,44 @@ describe("scroll to a section", () => {
         vi.advanceTimersByTime(GLIDE_CHECK_MS * 2);
         expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
 
-        // A new glide that never lands is left once the watch's time is up.
+        // A new glide that never lands is left once its retries are used.
+        work.remove();
         const again = setUp();
         placed(again.work, () => 600);
         again.scroller.scrollToSection("work");
-        vi.advanceTimersByTime(GLIDE_WATCH_MS + GLIDE_CHECK_MS);
-        const calls = vi.mocked(again.work.scrollIntoView).mock.calls.length;
-        expect(calls).toBeLessThanOrEqual(1 + GLIDE_RETRIES);
-        vi.advanceTimersByTime(GLIDE_WATCH_MS);
-        expect(vi.mocked(again.work.scrollIntoView).mock.calls.length).toBe(
-          calls,
+        vi.advanceTimersByTime(GLIDE_WATCH_MS * 2);
+        expect(again.work.scrollIntoView).toHaveBeenCalledTimes(
+          1 + GLIDE_RETRIES,
         );
       } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("REQ-NAV-01 the watch ends after GLIDE_WATCH_MS, however long the page keeps moving", () => {
+      vi.useFakeTimers();
+      let y = 0;
+      let isMoving = true;
+      Object.defineProperty(window, "scrollY", {
+        get: () => (isMoving ? (y += 1) : y),
+        configurable: true,
+      });
+      try {
+        const { scroller, work } = setUp();
+        placed(work, () => 600);
+        scroller.scrollToSection("work");
+        vi.advanceTimersByTime(GLIDE_WATCH_MS);
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+
+        // Still now, and short of its part: nothing aims it again.
+        isMoving = false;
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 4);
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+      } finally {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
         vi.useRealTimers();
       }
     });

@@ -27,6 +27,11 @@ const TIMED = /REQ-LOAD-01|@timed/;
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // Half the cores is Playwright's default, 14 on the 28 of the computer this
+  // runs on. Six take the same six minutes over the two main projects, since
+  // the browsers share one GPU, and each test runs twice as fast, so a wait
+  // has twice the room when something else uses the computer (D-254).
+  workers: 6,
   forbidOnly: true,
   retries: 0,
   reporter: [["list"]],
@@ -56,10 +61,10 @@ export default defineConfig({
       },
     },
     // The timed tests run after the main projects, two at a time each, so
-    // their measured waits are not set by the CPU fourteen other browsers
-    // take: the loader's minimum, limit and ripple, and the sound starting.
-    // Each failed only under the full parallel run of 19 Nov 2026 and passed
-    // ten in ten with two workers (D-204).
+    // their measured waits are not set by the CPU the other browsers take:
+    // the loader's minimum, limit and ripple, and the sound starting. Each
+    // failed only under the full parallel run and passed ten in ten with two
+    // workers (D-204).
     {
       name: "timed-desktop",
       testMatch: [TIMED_SPECS, /interface\.spec\.ts/],

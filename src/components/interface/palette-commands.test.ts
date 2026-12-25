@@ -49,7 +49,7 @@ describe("palette commands", () => {
       "Interface sounds",
       "Quality tier",
       "Calm mode",
-      // In Settings beside Calm mode [T7SEN, 19 Nov 2026, "B · A setting"].
+
       "Analytics",
     ]);
     expect(labels(ACTION_ROWS)).toEqual([
@@ -80,8 +80,8 @@ describe("palette commands", () => {
     ]) {
       expect(found(search), search).toEqual(["setting:analytics"]);
     }
-    // "privacy" finds the page first (Go to comes before Actions), then the
-    // action [T7SEN, 18 Nov 2026].
+    // "privacy" finds the page first (Go to comes before Settings), then the
+    // setting.
     expect(found("privacy")).toEqual([privacyPage, "setting:analytics"]);
     expect(found("cookies")).toEqual([privacyPage]);
   });
@@ -149,7 +149,7 @@ describe("palette commands", () => {
     }
   });
 
-  it("REQ-TIER-04 A14 the tier shown is the one the current choice runs, never the flow before it", () => {
+  it("REQ-TIER-04 the tier shown is the one the current choice runs, never the flow before it", () => {
     const ready = (
       tier: 1 | 2 | 3,
       reason: Parameters<typeof runningTier>[1]["reason"],

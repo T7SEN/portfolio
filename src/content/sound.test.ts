@@ -64,7 +64,7 @@ describe("sound words", () => {
     expect(soundCopy.note).toBe("Sound starts on your first click or key.");
   });
 
-  it("REQ-SND-03 A14 the waveform's caption names its condition, and in calm mode says it stays still", () => {
+  it("REQ-SND-03 the waveform's caption names its condition, and in calm mode says it stays still", () => {
     expect(soundCopy.waveform.caption).toBe(
       "With the background sound on, this waveform follows it",
     );

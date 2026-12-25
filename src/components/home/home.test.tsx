@@ -26,7 +26,6 @@ import { chapterOrder, story } from "@/content/story";
 import { BLOOM_ROOMS } from "@/engine/runtime/story";
 import type { EngineEvent } from "@/engine/types";
 import {
-  DENSE_ALPHA,
   DENSE_SOFT,
   PLATE_ALPHA,
   PLATE_SOFT,
@@ -74,6 +73,11 @@ function classesOf(element: Element | null | undefined) {
 /** A height set on an element itself: a minimum or a fixed one, at any width. */
 function heightClasses(element: Element | null | undefined) {
   return classesOf(element).filter((name) => /(?:^|:)(?:min-h|h)-/.test(name));
+}
+
+/** The room an element keeps above and below its content, at any width. */
+function roomClasses(element: Element | null | undefined) {
+  return classesOf(element).filter((name) => /(?:^|:)p[ytb]?-/.test(name));
 }
 
 function allClasses(host: Element) {
@@ -194,9 +198,7 @@ describe("Hero", () => {
     expect(rule).toContain(
       `box-shadow: 0 0 ${DENSE_SOFT}px ${DENSE_SOFT / 2}px var(--plate)`,
     );
-    expect(DENSE_ALPHA).toBeCloseTo(1 - (1 - VEIL_DENSE) / (1 - VEIL_TEXT), 12);
-    // Two void layers let through the product of what each lets through.
-    expect(1 - (1 - VEIL_TEXT) * (1 - DENSE_ALPHA)).toBeCloseTo(VEIL_DENSE, 12);
+
     expect(VEIL_DENSE).toBeGreaterThan(VEIL_TEXT);
   });
 
@@ -259,7 +261,7 @@ describe("Hero", () => {
     );
   });
 
-  it("REQ-PERF-03 A14 the static HTML text never states the tier 1 and 2 line", () => {
+  it("REQ-PERF-03 the static HTML text never states the tier 1 and 2 line", () => {
     const text = render(<Hero />).textContent ?? "";
     expect(text).not.toContain(headlineParts.second.gpu);
     expect(text).not.toContain(headlines.gpu);
@@ -334,7 +336,7 @@ describe("Hero", () => {
     expect(classesOf(arrows[1])).toContain("sm:hidden");
   });
 
-  it("REQ-NAV-01 on a phone held sideways the hero is one grid: the words, the dot's box beside them, then See the work, Send a message and Skip intro in the first three columns of one row", () => {
+  it("REQ-NAV-01 on a phone held sideways the hero is one grid: the words, the dot's box beside them, and the row under them starting at its first column with See the work", () => {
     const sideways = "sm:max-lg:[@media(max-height:30rem)]:";
     const host = render(<Hero />);
     const box = host.querySelector("section > div");
@@ -394,7 +396,9 @@ describe("Hero", () => {
     );
     expect(cue).toBeDefined();
     expect(
-      classesOf(cue).filter((name) => /animate|transition/.test(name)),
+      allClasses(cue as Element)
+        .split(/\s+/)
+        .filter((name) => /animate|transition/.test(name)),
     ).toEqual([]);
   });
 
@@ -406,7 +410,7 @@ describe("Hero", () => {
     expect(switches[0]?.textContent).toContain("Calm mode");
   });
 
-  it("REQ-CNT-10 A14 the phone readout says nothing in the static HTML", () => {
+  it("REQ-CNT-10 the phone readout says nothing in the static HTML", () => {
     const host = render(<Hero />);
     const readout = [...host.querySelectorAll("p")].find((node) =>
       classesOf(node).includes("sm:hidden"),
@@ -432,7 +436,7 @@ describe("HeroHeadline with the tier store", () => {
     await mount(<HeroHeadline id="x" />);
   });
 
-  it("REQ-CNT-10 A14 before the engine reports, the h1 holds the tier 3 line", () => {
+  it("REQ-CNT-10 before the engine reports, the h1 holds the tier 3 line", () => {
     expect(cell().text).toBe(headlines.still);
     expect(cell().reserve).toBe(
       `${headlineParts.first}\n${headlineParts.second.gpu}`,
@@ -443,7 +447,7 @@ describe("HeroHeadline with the tier store", () => {
     [1, "probe-pass"],
     [2, "no-webgpu"],
   ] as const)(
-    "REQ-CNT-10 A14 tier %i switches the h1 to the tiers 1 and 2 line once it has drawn, and reserves the tier 3 line",
+    "REQ-CNT-10 tier %i switches the h1 to the tiers 1 and 2 line once it has drawn, and reserves the tier 3 line",
     async (tier, reason) => {
       const before = cell().h1;
       await report({ type: "tierChosen", tier, reason });
@@ -458,13 +462,13 @@ describe("HeroHeadline with the tier store", () => {
     },
   );
 
-  it("REQ-CNT-10 A14 tier 3 keeps the tier 3 line", async () => {
+  it("REQ-CNT-10 tier 3 keeps the tier 3 line", async () => {
     await report({ type: "tierChosen", tier: 3, reason: "save-data" });
     await report(ready(3));
     expect(cell().text).toBe(headlines.still);
   });
 
-  it("REQ-CNT-10 A14 the tier 3 line returns when the tier drops, and while a lost tier 1 is rebuilt as tier 2", async () => {
+  it("REQ-CNT-10 the tier 3 line returns when the tier drops, and while a lost tier 1 is rebuilt as tier 2", async () => {
     await report({ type: "tierChosen", tier: 1, reason: "probe-pass" });
     await report(ready(1));
     expect(cell().text).toBe(headlines.gpu);
@@ -478,7 +482,7 @@ describe("HeroHeadline with the tier store", () => {
     expect(cell().text).toBe(headlines.still);
   });
 
-  it("REQ-CNT-01 A14 a server render keeps the tier 3 line whatever the store holds", async () => {
+  it("REQ-CNT-01 a server render keeps the tier 3 line whatever the store holds", async () => {
     await report({ type: "tierChosen", tier: 1, reason: "probe-pass" });
     await report(ready(1));
     const host = render(<Hero />);
@@ -487,9 +491,9 @@ describe("HeroHeadline with the tier store", () => {
   });
 });
 
-// T7SEN, 14 Nov 2026, "Hold the line": in calm mode and under reduced motion
-// no cover hides the swap, so the second line waits, hidden with its room
-// kept, until the tier is known, then shows once.
+// In calm mode and under reduced motion no cover hides the swap, so the
+// second line waits, hidden with its room kept, until the tier is known,
+// then shows once.
 describe("HeroHeadline holds its second line in calm mode and under reduced motion", () => {
   useLiveRoot();
 
@@ -585,7 +589,7 @@ describe("HeroHeadline holds its second line in calm mode and under reduced moti
     [2, "no-webgpu", "gpu"],
     [3, "save-data", "still"],
   ] as const)(
-    "REQ-A11Y-04 REQ-CNT-10 REQ-PERF-03 A14 in calm mode the line is hidden, its room kept and out of the h1's name, until tier %i is ready, then shows once with its words",
+    "REQ-A11Y-04 REQ-CNT-10 REQ-PERF-03 in calm mode the line is hidden, its room kept and out of the h1's name, until tier %i is ready, then shows once with its words",
     async (tier, reason, form) => {
       await setCalm(true);
       await mount(<HeroHeadline id="x" />);
@@ -612,7 +616,7 @@ describe("HeroHeadline holds its second line in calm mode and under reduced moti
     },
   );
 
-  it("REQ-A11Y-03 REQ-CNT-10 A14 under OS reduced motion the line waits the same way, with calm mode off", async () => {
+  it("REQ-A11Y-03 REQ-CNT-10 under OS reduced motion the line waits the same way, with calm mode off", async () => {
     stubReducedMotion();
     vi.resetModules();
     // Fresh stores, so the calm store reads the stubbed setting.
@@ -677,7 +681,7 @@ describe("HeroHeadline holds its second line in calm mode and under reduced moti
     expect(line().spoken).toBe(headlines.gpu);
   });
 
-  it("REQ-A11Y-04 REQ-CNT-10 A14 never stuck: with no tier LIFT_LIMIT_MS after mount the tier 3 words show, and a tier 1 or 2 field that draws later still swaps them", async () => {
+  it("REQ-A11Y-04 REQ-CNT-10 never stuck: with no tier LIFT_LIMIT_MS after mount the tier 3 words show, and a tier 1 or 2 field that draws later still swaps them", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await setCalm(true);
     await mount(<HeroHeadline id="x" />);
@@ -727,7 +731,7 @@ describe("HeroHeadline holds its second line in calm mode and under reduced moti
     expect(line().spoken).toBe(headlines.gpu);
   });
 
-  it("REQ-A11Y-04 REQ-CNT-10 A14 a move to the home page in calm mode with the tier already ready shows the line at once, with that tier's words", async () => {
+  it("REQ-A11Y-04 REQ-CNT-10 a move to the home page in calm mode with the tier already ready shows the line at once, with that tier's words", async () => {
     await setCalm(true);
     await report({ type: "tierChosen", tier: 1, reason: "probe-pass" });
     await report(ready(1));
@@ -742,7 +746,7 @@ describe("TierReadout with the tier store", () => {
 
   const text = () => container.querySelector("p")?.textContent ?? "";
 
-  it("REQ-CNT-10 A14 the phone readout names the tier and the count the field reported, once it is ready", async () => {
+  it("REQ-CNT-10 the phone readout names the tier and the count the field reported, once it is ready", async () => {
     await mount(<TierReadout variant="hero" />);
     expect(text()).toBe("");
     // Plain text, so nothing is announced at load (REQ-A11Y-05).
@@ -764,7 +768,7 @@ describe("TierReadout with the tier store", () => {
   });
 
   it.each([1, 2, 3] as const)(
-    "REQ-CNT-10 A14 REQ-A11Y-05 the field readout is plain text, not a live region, that shows tier %i only once it is ready, after a violet dot",
+    "REQ-CNT-10 REQ-A11Y-05 the field readout is plain text, not a live region, that shows tier %i only once it is ready, after a violet dot",
     async (tier) => {
       await mount(<TierReadout variant="field" />);
       expect(
@@ -786,7 +790,7 @@ describe("TierReadout with the tier store", () => {
     },
   );
 
-  it("REQ-NAV-04 A14 the field readout says where to change the tier: Ctrl K with a mouse, the search button on touch, muted after the tier", async () => {
+  it("REQ-NAV-04 the field readout says where to change the tier: Ctrl K with a mouse, the search button on touch, muted after the tier", async () => {
     stubPointer(true);
     await mount(<TierReadout variant="field" />);
     await report({ type: "tierChosen", tier: 1, reason: "probe-pass" });
@@ -820,7 +824,7 @@ describe("FieldNote", () => {
 
   const note = () => container.querySelector("p")?.textContent ?? "";
 
-  it("REQ-CNT-10 A14 says nothing before the tier is ready", async () => {
+  it("REQ-CNT-10 says nothing before the tier is ready", async () => {
     stubPointer(true);
     await mount(<FieldNote />);
     expect(note()).toBe("");
@@ -842,7 +846,7 @@ describe("FieldNote", () => {
     },
   );
 
-  it("REQ-CNT-10 A14 tier 3 says it is a still", async () => {
+  it("REQ-CNT-10 tier 3 says it is a still", async () => {
     stubPointer(true);
     await mount(<FieldNote />);
     await report({ type: "tierChosen", tier: 3, reason: "save-data" });
@@ -1002,6 +1006,17 @@ describe("PointerRing", () => {
     await setCalm(false);
     pointer(section, "pointermove", { x: 30, y: 30 });
     expect(isShown()).toBe(true);
+
+    removeArea.mockClear();
+    removeWindow.mockClear();
+    await act(async () => {
+      root.unmount();
+    });
+    expect(removeArea.mock.calls.map(([type]) => type).sort()).toEqual([
+      "pointerleave",
+      "pointermove",
+    ]);
+    expect(removeWindow.mock.calls.map(([type]) => type)).toContain("scroll");
   });
 
   it("REQ-SCR-06 a scroll that carries the chapter out from under a still cursor hides the ring", async () => {
@@ -1031,7 +1046,7 @@ describe("PointerRing", () => {
 describe("FieldStill, the wordmark on tier 3", () => {
   useLiveRoot();
 
-  it("REQ-TIER-03 A14 nothing before a tier is chosen, and nothing on tiers 1 and 2, which form the wordmark live", async () => {
+  it("REQ-TIER-03 nothing before a tier is chosen, and nothing on tiers 1 and 2, which form the wordmark live", async () => {
     await mount(<FieldStill />);
     expect(container.querySelector("img")).toBeNull();
     await report({ type: "tierChosen", tier: 1, reason: "probe-pass" });
@@ -1046,20 +1061,26 @@ describe("FieldStill, the wordmark on tier 3", () => {
     await report({ type: "tierChosen", tier: 3, reason: "save-data" });
     const image = container.querySelector("img");
     expect(image?.getAttribute("src")).toBe(FIELD_STILLS.wide);
-    expect(container.querySelector("source")?.getAttribute("srcset")).toBe(
-      FIELD_STILLS.tall,
-    );
+    const source = container.querySelector("source");
+    expect(source?.getAttribute("srcset")).toBe(FIELD_STILLS.tall);
+    // In a window a little wider than tall the wide picture's sides, and the
+    // T and the N with them, would be cut off.
+    expect(source?.getAttribute("media")).toBe("(max-aspect-ratio: 5/4)");
     expect(image?.getAttribute("alt")).toBe(
       "The T7SEN wordmark formed in the particle field",
     );
     expect(image?.getAttribute("loading")).toBe("lazy");
     const still = container.querySelector('[data-part="field-still"]');
     expect(classesOf(still)).toContain("opacity-0");
-    // Upright, the picture is as wide as the screen at its own shape, so a
-    // tall phone cuts no letter off at the sides.
+    // The tall picture is as wide as the screen at its own shape, so no
+    // letter is cut off at the sides. Its classes go by the same rule as the
+    // choice of picture.
     expect(classesOf(still)).toContain("overflow-hidden");
     expect(classesOf(image)).toEqual(
-      expect.arrayContaining(["portrait:aspect-9/16", "portrait:h-auto"]),
+      expect.arrayContaining([
+        "[@media(max-aspect-ratio:5/4)]:aspect-9/16",
+        "[@media(max-aspect-ratio:5/4)]:h-auto",
+      ]),
     );
 
     await act(async () => {
@@ -1115,7 +1136,7 @@ describe("BloomSection, the field chapter", () => {
     expect(heading?.hasAttribute("data-story-title")).toBe(false);
   });
 
-  it("REQ-CNT-10 A14 the readout and the note say nothing in the static HTML", () => {
+  it("REQ-CNT-10 the readout and the note say nothing in the static HTML", () => {
     const field = section();
     expect(
       field?.querySelector('[data-part="tier-readout"]')?.textContent,
@@ -1299,8 +1320,7 @@ describe("MakingOfSection", () => {
     expect(rest).toEqual([]);
 
     // No column round the viewer: its row runs from edge to edge. Its words
-    // head it in the page's column [T7SEN, 16 Nov 2026], so they can stay
-    // in view with the cards.
+    // head it in the page's column, so they can stay in view with the cards.
     expect(viewer?.hasAttribute("data-pass-viewer")).toBe(true);
     expect(viewer?.getAttribute("class")).toBeNull();
     expect(viewer?.querySelectorAll("a, dl")).toHaveLength(0);
@@ -1372,6 +1392,11 @@ describe("AboutSection", () => {
 
   it("REQ-CNT-05 REQ-CNT-08 every address supplied and the CV request are pills, and nothing else is a link", () => {
     const about_ = section();
+    for (const link of about_?.querySelectorAll("a") ?? []) {
+      expect(classesOf(link), linkName(link)).toEqual(
+        expect.arrayContaining(["rounded-full", "min-h-11"]),
+      );
+    }
     const links = [...(about_?.querySelectorAll("a") ?? [])].map((link) => [
       linkName(link),
       link.getAttribute("href"),
@@ -1387,7 +1412,7 @@ describe("AboutSection", () => {
 
   it("REQ-SCR-01 leaves room above the words for the field's strands, and none after them", () => {
     const inner = section()?.firstElementChild;
-    expect(classesOf(inner)).toContain("pt-[45svh]");
+    expect(roomClasses(inner)).toEqual(["pt-[45svh]", "pb-20", "lg:pb-32"]);
     expect(heightClasses(section())).toEqual([]);
     expect(heightClasses(inner)).toEqual([]);
   });
@@ -1452,6 +1477,10 @@ describe("ContactSection", () => {
     expect(heightClasses(contact)).toEqual([]);
     expect(classesOf(contact)).not.toContain("justify-end");
     expect(heightClasses(contact?.firstElementChild)).toEqual([]);
+    expect(roomClasses(contact?.firstElementChild)).toEqual([
+      "py-20",
+      "lg:py-32",
+    ]);
   });
 });
 
@@ -1558,7 +1587,7 @@ describe("HomePage", () => {
     expect(host.querySelector("#services")).toBeNull();
   });
 
-  it("REQ-CNT-01 A14 every chapter's text is in the static HTML, with nothing hidden by style and no tier 1 and 2 claim", () => {
+  it("REQ-CNT-01 every chapter's text is in the static HTML, with nothing hidden by style and no tier 1 and 2 claim", () => {
     const host = page();
     expect(host.querySelectorAll("[style]")).toHaveLength(0);
     expect(host.querySelector("h1")?.textContent).toBe(headlines.still);

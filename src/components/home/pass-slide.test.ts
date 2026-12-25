@@ -118,7 +118,7 @@ describe("the making-of slide", () => {
     expect(glideCard(Number.NaN)).toBeNull();
   });
 
-  test("REQ-SCR-02 one wheel notch from a card's rest settles on the next card on a common screen; a small nudge settles back", () => {
+  test("REQ-SCR-02 one wheel notch from a card's rest settles on the next card on a common screen; a nudge that stays on the card settles nowhere", () => {
     // A notch scrolls about 100 px; the slide's scroll is SLIDE_SCREENS
     // screens of the screen's height.
     for (const height of [600, 800, 1080, 1440]) {
@@ -126,7 +126,7 @@ describe("the making-of slide", () => {
         const step = (px: number) => px / (SLIDE_SCREENS * height);
         const rest = restProgress(card);
         expect(settleCard(slideAt(rest + step(100)), 1)).toBe(card + 1);
-        expect(settleCard(slideAt(rest + step(10)), 1)).toBeOneOf([null, card]);
+        expect(settleCard(slideAt(rest + step(10)), 1)).toBeNull();
       }
     }
   });
@@ -236,6 +236,21 @@ describe("the making-of slide", () => {
       expect(wheel(1300, 30)).toBe(1450);
     });
 
+    test("REQ-SCR-02 a trackpad's flick, large inputs too close together to be notches, gathers half a card a step too", () => {
+      now = 28_000;
+      turn = NEW_TURN;
+      expect(wheel(1150, 50)).toBe(1300);
+      while (now + 16 < 28_000 + STEP_HOLD_MS) {
+        later(16);
+        expect(wheel(1300, 50)).toBe(1300);
+      }
+      // The hold is over: half the way is 75 px, so the second input steps.
+      later(16);
+      expect(wheel(1300, 50)).toBe(1300);
+      later(16);
+      expect(wheel(1300, 50)).toBe(1450);
+    });
+
     test("REQ-SCR-02 small inputs, a trackpad's, gather until they make half the way to the next card", () => {
       now = 30_000;
       turn = NEW_TURN;
@@ -246,9 +261,13 @@ describe("the making-of slide", () => {
       expect(wheel(1150, 10)).toBe(1300);
       // A turn of the other way starts its gathering again.
       later(TURN_GAP_MS + 1);
-      expect(wheel(1300, -30)).toBe(1300);
-      expect(wheel(1300, 20)).toBe(1300);
-      expect(wheel(1300, -30)).toBe(1300);
+      expect(wheel(1300, 30)).toBe(1300);
+      later(16);
+      expect(wheel(1300, 30)).toBe(1300);
+      later(16);
+      expect(wheel(1300, -39)).toBe(1300);
+      later(16);
+      expect(wheel(1300, -39)).toBe(1150);
     });
 
     test("REQ-SCR-02 past the first card going up or the last going down the wheel scrolls as ever; coming in, it lands on the end card", () => {
@@ -295,9 +314,7 @@ describe("the making-of slide", () => {
       expect(stepRest(1151, 1, rests)).toBe(1300);
       expect(stepRest(1200, 1, rests)).toBe(1300);
       expect(stepRest(1200, -1, rests)).toBe(1150);
-      expect(stepRest(1150, 1, rests, 2)).toBe(1450);
-      expect(stepRest(1150, 1, rests, 9)).toBe(1600);
-      expect(stepRest(1300, -1, rests, 9)).toBe(1000);
+
       // On the end card that way, or away from the slide: none.
       expect(stepRest(1600, 1, rests)).toBeNull();
       expect(stepRest(1000, -1, rests)).toBeNull();
@@ -306,7 +323,6 @@ describe("the making-of slide", () => {
       expect(stepRest(1150, 0, rests)).toBeNull();
       expect(stepRest(1150, 1, [])).toBeNull();
       expect(stepRest(Number.NaN, 1, rests)).toBeNull();
-      expect(stepRest(1150, 1, rests, 0)).toBeNull();
     });
 
     test("REQ-SCR-02 REQ-A11Y-02 the scroll keys step down or up, Space with Shift up; others not at all", () => {

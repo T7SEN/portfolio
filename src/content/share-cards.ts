@@ -104,7 +104,7 @@ const v1 = pages.work.table.v1;
 /**
  * One card for each page. The words are the page's own, so a card says
  * nothing its page does not. The home title is the tier 3 headline, since a
- * card cannot know the viewer's device (A14).
+ * card cannot know the viewer's device.
  */
 export const shareCards: Readonly<Record<CardPath, ShareCard>> = {
   "/": card("/", {

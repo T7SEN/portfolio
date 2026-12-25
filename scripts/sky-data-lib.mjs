@@ -6,12 +6,12 @@
 // sky-data-lib.test.mjs; sky-data.mjs reads the files and writes the result.
 
 /** Stars this bright or brighter are kept, and every star a line uses. */
-export const MAGNITUDE_LIMIT = 5;
+const MAGNITUDE_LIMIT = 5;
 
 /**
  * Close doubles the HYG database keeps as one row under the first star's HR
- * number; the line file names the second. Checked in hyg_v44 on 14 Nov 2026:
- * the second number has no row and the pair shares the first row's place.
+ * number; the line file names the second. Checked in hyg_v44: the second number
+ * has no row and the pair shares the first row's place.
  */
 export const DOUBLES = Object.freeze({
   596: 595,

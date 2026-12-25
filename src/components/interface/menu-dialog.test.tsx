@@ -96,8 +96,22 @@ function spoken(element: Element) {
   return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+let clicks: AbortController;
+
+/**
+ * No router here, so the page itself stops the change a link's click asks
+ * for, until the test ends: Radix's Close reads a stopped click as handled.
+ */
+function stopPageChange() {
+  document.addEventListener("click", (event) => event.preventDefault(), {
+    capture: true,
+    signal: clicks.signal,
+  });
+}
+
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  clicks = new AbortController();
   stubPointer(true);
   opener = document.createElement("button");
   opener.textContent = "Menu";
@@ -107,6 +121,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  clicks.abort();
   await act(async () => {
     overlayStore.close();
     root.unmount();
@@ -179,6 +194,25 @@ describe("MenuDialog", () => {
         study.slug,
       ).toBe(isShort && study.inProgress);
     }
+  });
+
+  it("REQ-A11Y-06 the tags of a study in progress leave violet for glow in the row in hover or focus, whose raised fill violet is too dark on", async ({
+    onTestFinished,
+  }) => {
+    const spy = vi
+      .spyOn(MENU_ROWS.at(-1)!, "inProgress", "get")
+      .mockReturnValue(true);
+    onTestFinished(() => spy.mockRestore());
+    await render();
+    await openMenu();
+
+    const [inProgress, other] = [rows().at(-1), rows()[0]].map((link) =>
+      link?.lastElementChild?.className.split(" "),
+    );
+    expect(inProgress).toContain("text-violet");
+    expect(inProgress).toContain("group-data-[active=true]:text-glow");
+    expect(inProgress).not.toContain("group-data-[active=true]:text-text");
+    expect(other).toContain("group-data-[active=true]:text-text");
   });
 
   it("REQ-NAV-03 REQ-MOT-07 every link in the menu sends the menu's one move type, so the pages animate nothing under it", async () => {
@@ -410,12 +444,7 @@ describe("MenuDialog", () => {
           new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
         );
       });
-    // No router here: the parent stops the page change the click asks for.
-    host.ownerDocument.addEventListener(
-      "click",
-      (event) => event.preventDefault(),
-      { capture: true },
-    );
+    stopPageChange();
 
     await click("/about", { ctrlKey: true });
     expect(overlayStore.getSnapshot()).toBe("menu");
@@ -434,11 +463,7 @@ describe("MenuDialog", () => {
   it("REQ-NAV-03 REQ-MOT-07 a link whose page never comes closes the menu after the time limit", async () => {
     await render();
     await openMenu();
-    host.ownerDocument.addEventListener(
-      "click",
-      (event) => event.preventDefault(),
-      { capture: true },
-    );
+    stopPageChange();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       await act(async () => {
@@ -471,11 +496,7 @@ describe("MenuDialog", () => {
   ])("REQ-NAV-03 a link to %s ends the menu at once", async (_, selector) => {
     await render();
     await openMenu();
-    host.ownerDocument.addEventListener(
-      "click",
-      (event) => event.preventDefault(),
-      { capture: true },
-    );
+    stopPageChange();
     await act(async () => {
       dialog()
         ?.querySelector(selector)
@@ -657,7 +678,7 @@ describe("MenuDialog", () => {
     }
   });
 
-  it("REQ-MOT-07 REQ-NAV-04 only an open menu gives way to the palette at once; one already closing keeps its own way out", async () => {
+  it("REQ-MOT-07 REQ-NAV-04 an open menu gives way to the palette at once", async () => {
     await render();
     await openMenu();
     expect(dialog()?.hasAttribute("data-instant")).toBe(false);

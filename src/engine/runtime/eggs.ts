@@ -116,7 +116,7 @@ const SHOW_SECONDS = 0.3;
  */
 export const GG_CRUMBLE = { from: 2.7, to: 4.15 } as const;
 /** gg lets go of its pieces over this many seconds from the end of its hold. */
-export const GG_LET_GO_SECONDS = 1.1;
+const GG_LET_GO_SECONDS = 1.1;
 
 /**
  * gg's fall: gravity on the particles that have let go. Gentler than a drop
@@ -167,7 +167,7 @@ export const EGG_RECALL_DRAG = 1;
  * Each particle lets go at its own moment: its rank times LET_GO_SPREAD along
  * the let go clock, over LET_GO_SOFT of it. The two add to 1, so every
  * particle has let go once the clock reaches 1. Its rank mixes its trait
- * (story.ts TRAITS.egg, or its piece's, chunkTrait) with its height in the
+ * (story.ts TRAITS.egg, or its piece's, chunkOf) with its height in the
  * egg's shape, 0 at the bottom and 1 at the top, by LET_GO_ORDER, so a
  * formation crumbles from the bottom up with some scatter.
  */
@@ -265,14 +265,22 @@ export function letGoShare(
   return smoothstep(start, start + soft, free);
 }
 
+/** What a piece's number is hashed with, here and in simulation.ts. */
+export const CHUNK_HASH = {
+  column: 127.1,
+  row: 311.7,
+  scale: 43758.5453,
+} as const;
+
 /**
  * A piece's own number, 0 to 1, from its column and row: the fract of a
  * large multiple of a sine, as the shader hashes it. The GPU's sine is less
  * precise than this one, so the two may order the pieces differently; both
  * spread them evenly, which is all the crumble needs.
  */
-export function chunkHash(column: number, row: number): number {
-  return fract(Math.sin(column * 127.1 + row * 311.7) * 43758.5453);
+function chunkHash(column: number, row: number): number {
+  const { column: x, row: y, scale } = CHUNK_HASH;
+  return fract(Math.sin(column * x + row * y) * scale);
 }
 
 /**
@@ -524,7 +532,7 @@ export function rainLight(look: FieldLook): number {
 // speed by AUDIO_SPEED. The levels are eased inside the engine, quick to
 // rise and slower to fall, so a frame without new levels never jumps.
 export const AUDIO_LIFT = 1.2;
-export const AUDIO_SPEED = 0.6;
+const AUDIO_SPEED = 0.6;
 export const AUDIO_ATTACK_SECONDS = 0.06;
 export const AUDIO_RELEASE_SECONDS = 0.3;
 

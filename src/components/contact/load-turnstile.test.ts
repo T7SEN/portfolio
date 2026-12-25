@@ -100,7 +100,7 @@ describe("the security check's script", () => {
     expect(firstContent.waiting.size).toBe(0);
   });
 
-  it("REQ-FORM-04 M7 a script that fails to load rejects, is removed, and a later form tries again", async () => {
+  it("REQ-FORM-04 a script that fails to load rejects, is removed, and a later form tries again", async () => {
     const lease = requestTurnstile();
     firstContent.arrive();
     scripts()[0]?.dispatchEvent(new Event("error"));
@@ -114,7 +114,7 @@ describe("the security check's script", () => {
     expect(scripts()).toHaveLength(1);
   });
 
-  it("REQ-FORM-04 M7 a script that never loads within the limit rejects", async () => {
+  it("REQ-FORM-04 a script that never loads within the limit rejects", async () => {
     const lease = requestTurnstile();
     const outcome = lease.ready.then(
       () => "loaded",
@@ -129,7 +129,7 @@ describe("the security check's script", () => {
     expect(scripts()).toHaveLength(0);
   });
 
-  it("REQ-FORM-04 M7 a script that loads without its API counts as blocked", async () => {
+  it("REQ-FORM-04 a script that loads without its API counts as blocked", async () => {
     const lease = requestTurnstile();
     firstContent.arrive();
     scripts()[0]?.dispatchEvent(new Event("load"));

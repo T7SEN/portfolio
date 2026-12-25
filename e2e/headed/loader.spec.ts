@@ -18,13 +18,13 @@ import {
 import { asTier2, CANVAS, FIELD } from "../support/tiers";
 import { quietServices } from "../support/quiet";
 
-// PostHog answered here, the check a stand-in, the analytics card answered (P6).
+// PostHog answered here, the check a stand-in, the analytics card answered.
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
 
 // The home page's loader cover on the production build, headed, on this
-// machine's GPU (pnpm e2e:gpu, after pnpm build; phase P4.5, REQ-LOAD-01).
+// machine's GPU (pnpm e2e:gpu, after pnpm build:e2e; REQ-LOAD-01).
 // The GPU test judges how evenly frames arrive while the cover draws its
 // scene beside it, so the tier it chooses is compared with the cover and
 // without it, over several loads; and the cover must leave onto a field

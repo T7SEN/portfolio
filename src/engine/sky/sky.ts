@@ -25,10 +25,9 @@ export const SKY_VIEW = {
   /** Stars this close to the horizon, in degrees, are dimmed by the air. */
   horizonDimDegrees: 10,
   /**
-   * The sky band [T7SEN, 14 Nov 2026]: the horizon lies at this share of the
-   * screen's height, the contact panel in front of the sky, and the top of
-   * the screen is never more than bandAltitude degrees up, short of the
-   * zenith (skyScale).
+   * The sky band: the horizon lies at this share of the screen's height, the
+   * contact panel in front of the sky, and the top of the screen is never more
+   * than bandAltitude degrees up, short of the zenith (skyScale).
    */
   bandShare: 0.6,
   bandAltitude: 80,
@@ -58,8 +57,8 @@ export function skyGather(progress: number): number {
 }
 
 /** A constellation shows where the pointer settles within this many CSS px. */
-export const REVEAL_NEAR = 30;
-export const REVEAL_REACH = 110;
+const REVEAL_NEAR = 30;
+const REVEAL_REACH = 110;
 
 const DEG = Math.PI / 180;
 const J2000 = 2451545;
@@ -124,12 +123,16 @@ export interface ConstellationView {
   index: number;
   /** The segments wholly in view. */
   segments: number[];
-  /** The centre, top and bottom of its stars in view, in CSS pixels. */
+  /**
+   * The centre, top and bottom of its lines in view, in CSS pixels: the
+   * centre is the mean of their ends, so a star where lines meet counts once
+   * for each.
+   */
   x: number;
   y: number;
   top: number;
   bottom: number;
-  /** The summed light of its stars in view. */
+  /** The summed light of those lines' ends, counted the same way. */
   light: number;
   /** Every one of its segments is in view. */
   whole: boolean;
@@ -209,7 +212,7 @@ export function createPlaced(count: number): PlacedSky {
 }
 
 /** Whether the frame is narrow: a phone's narrower panorama. */
-export function isNarrow(frame: SkyFrame): boolean {
+function isNarrow(frame: SkyFrame): boolean {
   return frame.width < SKY_VIEW.narrowBelow;
 }
 

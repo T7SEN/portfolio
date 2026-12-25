@@ -5,14 +5,12 @@ import { Unbounded } from "next/font/google";
 // Downloaded at build time and served from this site, so visitors never
 // request Google. Preloaded because every page title on the first screen is
 // set in it.
-export const unbounded = Unbounded({
+const unbounded = Unbounded({
   subsets: ["latin"],
   weight: "variable",
   display: "swap",
   variable: "--font-unbounded",
 });
-
-export { GeistMono, GeistSans };
 
 export const fontVariables = [
   GeistSans.variable,

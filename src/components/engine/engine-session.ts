@@ -234,7 +234,7 @@ export function createEngineSession(
   // A forced tier from the palette, or null for Auto, which hands the choice
   // back to the decision table and the probe. The field on screen fades out
   // first, and the headline, the readout and the palette hear at once that
-  // no tier is drawn (A14); the new tier is built after the fade, so the old
+  // no tier is drawn; the new tier is built after the fade, so the old
   // canvas never vanishes in view, and fades in at its own ready. A second
   // choice during the fade replaces the first.
   function onChoiceChange() {

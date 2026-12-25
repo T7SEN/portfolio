@@ -70,13 +70,13 @@ export type LoaderCoverProps = {
 };
 
 /**
- * The home page's loader (phase P4.5, REQ-LOAD-01): a cover over the whole
- * site while the engine loads and the field draws, on every full load of
- * "/" [T7SEN, 14 Nov 2026], and after a move to "/" from inside the site
- * while the field has not drawn. Calm mode and OS reduced motion show none,
- * nor does a document whose inline script never ran. The root layout
- * renders it once, first in body, so the rest of the page can be made inert
- * under it. Its markup is in the static HTML of "/" alone.
+ * The home page's loader (REQ-LOAD-01): a cover over the whole site while the
+ * engine loads and the field draws, on every full load of "/" (D-144), and
+ * after a move to "/" from inside the site while the field has not drawn. Calm
+ * mode and OS reduced motion show none, nor does a document whose inline script
+ * never ran. The root layout renders it once, first in body, so the rest of the
+ * page can be made inert under it. Its markup is in the static HTML of "/"
+ * alone.
  */
 export function LoaderCover({
   loadScene = loadDefaultScene,
@@ -106,10 +106,10 @@ export function LoaderCover({
       html.hasAttribute(LOADER_ATTRIBUTE);
   }, []);
 
-  // A move to "/" from inside the site shows a cover only while the field
-  // has not drawn, never once it is up, and never in calm mode or under
-  // reduced motion [T7SEN, 14 Nov 2026]. Before the browser paints, so the
-  // page under it never shows first.
+  // A move to "/" from inside the site shows a cover only while the field has
+  // not drawn, never once it is up, and never in calm mode or under reduced
+  // motion (D-144). Before the browser paints, so the page under it never shows
+  // first.
   useLayoutEffect(() => {
     const previous = pathRef.current;
     pathRef.current = pathname;

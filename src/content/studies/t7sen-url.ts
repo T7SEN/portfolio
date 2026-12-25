@@ -8,11 +8,8 @@ export const t7senUrlSite = {
   href: "https://links.t7sen.com",
 } as const;
 
-// What, stack and links follow the project's public README as written. The
-// short stack on the card and in the table is T7SEN's own statement,
-// accepted on 11 Nov 2026 with his check still owed (phase P3.5, item 6).
-// The why is drawn from the README's own features, in the words T7SEN agreed
-// on 25 Dec 2026 (D-247).
+// What, stack and links follow the project's public README as written, and
+// the why is drawn from the README's own features (D-247).
 export const t7senUrl = {
   kind: "short",
   slug: "t7sen-url",

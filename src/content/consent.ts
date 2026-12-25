@@ -3,7 +3,7 @@ import type { Link, Text } from "./types";
 /**
  * What the analytics controls show for: on; off by the visitor's choice; off
  * because the browser sends Do Not Track or Global Privacy Control, which
- * the library honours alike, so the words name both (A14); off because this
+ * the library honours alike, so the words name both; off because this
  * browser blocks storage, so a choice could not be remembered.
  */
 export type ConsentState = "on" | "chosen" | "dnt" | "storage";
@@ -59,12 +59,11 @@ export type ConsentCopy = {
   };
 };
 
-// The analytics words (phase P6, REQ-PRIV-01, REQ-PRIV-06). T7SEN chose
-// opt-out, so analytics is already on when the card shows: the card says so
-// and offers the way out, and never asks a question it has already answered.
-// From 19 Nov 2026 the card is a small pill [T7SEN, "C · Small pill"]: the
-// state, Privacy, Turn off and a close; what is counted and how is said on
-// the privacy page.
+// The analytics words (REQ-PRIV-01, REQ-PRIV-06). The site is opt-out, so
+// analytics is already on when the card shows: the card says so and offers
+// the way out, and never asks a question it has already answered. The card is
+// a small pill: the state, Privacy, Turn off and a close; what is counted and
+// how is said on the privacy page.
 export const consentCopy = {
   card: {
     name: "Analytics notice",
@@ -99,9 +98,9 @@ export const consentCopy = {
     announce: {
       off: "Analytics off",
       on: "Analytics on",
-      dnt: "Analytics stay off while your browser sends Do Not Track or Global Privacy Control.",
+      dnt: "Analytics stays off while your browser sends Do Not Track or Global Privacy Control.",
       storage:
-        "Analytics stay off, because this browser blocks the storage a choice is kept in.",
+        "Analytics stays off, because this browser blocks the storage a choice is kept in.",
     },
   },
 } as const satisfies ConsentCopy;

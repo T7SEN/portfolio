@@ -224,6 +224,12 @@ describe("The bar during a move", () => {
     act(() => report?.([{ isIntersecting: false }]));
     expect(bar?.hasAttribute("data-in-view")).toBe(false);
 
+    // Two crossings in one report, as a busy page queues them: the newest.
+    act(() => report?.([{ isIntersecting: false }, { isIntersecting: true }]));
+    expect(bar?.hasAttribute("data-in-view")).toBe(true);
+    act(() => report?.([{ isIntersecting: true }, { isIntersecting: false }]));
+    expect(bar?.hasAttribute("data-in-view")).toBe(false);
+
     act(() => report?.([{ isIntersecting: true }]));
     await act(async () => {
       root.render(<></>);

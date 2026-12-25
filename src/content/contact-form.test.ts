@@ -111,9 +111,17 @@ describe("contact form words", () => {
         expect(line).not.toMatch(/thank|message sent|success|delivered/i);
       }
     }
-    expect(contactFormCopy.failures.unknown.text).toMatch(
-      /may not have arrived/,
-    );
+    // In these two the mail may have left, so neither says it was not sent.
+    for (const code of ["unknown", "send-unknown"] as const) {
+      expect(contactFormCopy.failures[code].text).toMatch(
+        /may not have arrived/,
+      );
+      expect(contactFormCopy.failures[code].text).not.toMatch(/was not sent/);
+    }
+    // The general refusal shows when no visible field is at fault, so it
+    // points at none.
+    expect(contactFormCopy.failures.invalid.next).not.toMatch(/marked/);
+    expect(contactFormCopy.failures.invalid.address).toBe(true);
     expect(contactFormCopy.failures.unknown.next).toContain(site.email);
     expect(contactFormCopy.failures["quota-day"].next).toMatch(/tomorrow/);
     expect(contactFormCopy.failures["quota-day"].next).toContain(site.email);
@@ -132,14 +140,12 @@ describe("contact form words", () => {
   it("REQ-FORM-04 REQ-FORM-05 the sent state thanks by name and address, and keeps the ripple line apart", () => {
     const thanks = contactFormCopy.sent.thanks("Sam", "sam@example.com");
     expect(contactFormCopy.sent.title).toBe("Message sent.");
-    expect(thanks).toBe(
-      "Thank you, Sam. I will reply to sam@example.com by email.",
-    );
+    expect(thanks).toBe("Thank you, Sam. I will reply to sam@example.com.");
     expect(contactFormCopy.sent.ripple).toBe(
-      "Behind this page, the field sent one ripple across itself.",
+      "The field behind this page just rippled once.",
     );
     // The thanks never claims a ripple: the form adds that line only when
-    // one ran (A14).
+    // one ran.
     expect(thanks).not.toMatch(/ripple|field/);
     expect(contactFormCopy.sent.again).toBe("Send another message");
   });

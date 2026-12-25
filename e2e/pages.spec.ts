@@ -37,7 +37,9 @@ import {
   withCalmKey,
   withoutLoader,
 } from "./support/loader";
+import { wholePageRevealed } from "./support/reveals";
 import { ROUTES, SHORT_STUDIES } from "./support/routes";
+import { scrollAtRest } from "./support/story";
 import { ENGINE_TIMEOUT_MS, waitForFieldShown } from "./support/tiers";
 
 const HERO = heroCopy(STATIC_TIER);
@@ -163,6 +165,15 @@ test("REQ-NAV-01 REQ-LOAD-01 on every load of the home page, See the work and Sk
         hit: true,
       });
     }
+
+    // Skip intro glides to the work chapter and brings focus with it.
+    await links[1]?.click();
+    await expect(tab).toHaveURL(/#work$/);
+    await expect(tab.locator("#work")).toBeFocused();
+    await expect(tab.locator("#work")).toBeInViewport();
+    await scrollAtRest(tab);
+
+    await tab.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await links[0]?.click();
     await expect(tab).toHaveURL(/\/work$/);
     await expect(tab.getByRole("heading", { level: 1 })).toHaveText(
@@ -248,8 +259,8 @@ test.describe("on a short phone screen", () => {
 // A home page with no cover whose motion is on exists only in a test: a
 // visitor's page either holds the cover until the field is in, or is calm
 // and shows none. So the first click a visitor can make on Skip intro is
-// checked in calm mode, where the page jumps, and after the cover's lift in
-// the test above and in e2e/story.spec.ts, where it glides.
+// checked in calm mode here, where the page jumps, and after the cover's
+// lift in the test before this block, where it glides.
 test("REQ-NAV-01 REQ-A11Y-04 on the home page in calm mode, which shows no cover, Skip intro is in view from the first frame and moves to the work section in one click", async ({
   page,
 }) => {
@@ -268,8 +279,8 @@ test("REQ-NAV-01 REQ-A11Y-04 on the home page in calm mode, which shows no cover
   await expect(page.locator("#work")).toBeInViewport();
 });
 
-// Found at P6: a click that lands after the hero has hydrated and before
-// the scroll story has started began the browser's own smooth scroll, which
+// A click that landed after the hero had hydrated and before the scroll
+// story had started once began the browser's own smooth scroll, which
 // the story's first measurement (ScrollTrigger.refresh) cut short near the
 // top. The section scroller now aims a glide cut short again at its
 // scrollend (scroll-to-section.ts, D-197).
@@ -544,7 +555,7 @@ test("REQ-CNT-08 /about offers the CV on request, and no page links to a CV file
   ).toHaveAttribute("href", about.cv.link.href);
 
   const cvLinks: string[] = [];
-  // Every route is opened in turn, eleven from P6: room for a busy machine.
+  // Every route is opened in turn, eleven of them: room for a busy machine.
   test.setTimeout(90_000);
   for (const route of ROUTES) {
     await page.goto(route.path);
@@ -574,8 +585,11 @@ for (const route of ROUTES) {
     // in one of its fades reads it at part strength.
     await withSoundHintSeen(page);
     await page.goto(route.path);
-    // The scan and the screenshot are of the page with its field in place.
+    // The scan and the screenshot are of the page with its field in place,
+    // or with every block revealed: a hidden one is not read. The home
+    // page's chapters are scanned one by one in e2e/story.spec.ts.
     if (route.hasField) await waitForFieldShown(page);
+    else await wholePageRevealed(page);
     // And of a first visit, so with the analytics card once it has faded
     // in; on the home page it gives way to the hero and is unseen at the top.
     await cardSettled(page);
@@ -718,11 +732,15 @@ test("REQ-I18N-01 the shipped CSS has no physical left or right rules", async ({
 test("REQ-A11Y-01 REQ-A11Y-02 an unknown page returns 404 with one h1, the skip link and zero axe violations", async ({
   page,
 }) => {
+  // Nothing that fades may be partway through when the scan reads it.
+  await withSoundHintSeen(page);
   const response = await page.goto("/work/no-such-study");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Page not found",
   );
+  await cardSettled(page);
+  await transitionsDone(page);
   await expectNoAxeViolations(page);
 
   await page.keyboard.press("Tab");
@@ -731,8 +749,7 @@ test("REQ-A11Y-01 REQ-A11Y-02 an unknown page returns 404 with one h1, the skip 
   ).toBeFocused();
 });
 
-// The contact address with its Copy button (T7SEN, 11 Nov 2026; a departure
-// from the brief's hidden address). "Address copied." clears after 4 s
+// The contact address with its Copy button. "Address copied." clears after 4 s
 // (COPIED_MS in src/components/pages/copy-address.tsx); "Could not copy."
 // stays until the next press.
 const CLEARED_WITHIN_MS = 10_000;

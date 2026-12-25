@@ -20,10 +20,10 @@ import { storyBridge, type StoryBridge } from "./story-bridge";
  * every load (REQ-SND-01). waiting: the visitor left the background on at an
  * earlier visit and this page has had no click, tap or key yet; still
  * silent, with no AudioContext, until the first one starts it. starting:
- * turned on, the context resuming or the sound's code still loading. on:
- * playing. failed: the browser has no Web Audio, or the context or the code
- * would not start; the pill and the panel show it and a press tries again
- * (rule A11).
+ * turned on, the context resuming, or the sound's code or the bed's
+ * recording still loading. on: playing. failed: the browser has no Web
+ * Audio, or the context, the code or the recording would not start; the pill
+ * and the panel show it and a press tries again.
  */
 export type SoundStatus = "off" | "waiting" | "starting" | "on" | "failed";
 
@@ -260,24 +260,22 @@ type Wake =
   { ctx: AudioContext; ready: Promise<SoundSession> } | { error: unknown };
 
 /**
- * The site's sound (phase P5), in two settings the visitor turns on and off
- * apart [T7SEN, 15 Nov 2026]: the background (the bed) and the interface
- * sounds (the ticks). Plain logic with no React, read through
- * useSyncExternalStore like the calm store. Silent on load: no AudioContext
- * exists before a press (REQ-SND-01), and the bed, the ticks and the output
- * chain arrive with the first press that needs them (REQ-PERF-04). Both
- * share the one context and the one session. While the background plays,
- * one frame loop reads its analyser, sends the strands their levels and
- * hands the spectrum to the bars that follow it; the ticks have a chain of
- * their own, so the strands and bars follow the background alone.
+ * The site's sound, in two settings the visitor turns on and off apart (D-165):
+ * the background (the bed) and the interface sounds (the ticks). Plain logic
+ * with no React, read through useSyncExternalStore like the calm store. Silent
+ * on load: no AudioContext exists before a press (REQ-SND-01), and the bed, the
+ * ticks and the output chain arrive with the first press that needs them
+ * (REQ-PERF-04). Both share the one context and the one session. While the
+ * background plays, one frame loop reads its analyser, sends the strands their
+ * levels and hands the spectrum to the bars that follow it; the ticks have a
+ * chain of their own, so the strands and bars follow the background alone.
  *
- * Each setting is saved in the browser (sound-choice.ts): "on" once it
- * plays, "off" when it is turned off. Both are read by the first
- * subscriber, after hydration, so the server and the first client render
- * agree (off). A visitor who left the background on finds it waiting, and
- * the first click, tap or key on the page starts it inside that event
- * [T7SEN, 15 Nov 2026]; one who left the interface sounds on hears the first
- * press that ticks, which starts the context itself.
+ * Each setting is saved in the browser (sound-choice.ts): "on" once it plays,
+ * "off" when it is turned off. Both are read by the first subscriber, after
+ * hydration, so the server and the first client render agree (off). A visitor
+ * who left the background on finds it waiting, and the first click, tap or key
+ * on the page starts it inside that event (D-164); one who left the interface
+ * sounds on hears the first press that ticks, which starts the context itself.
  */
 export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
   const getWin = options.win ?? browserWindow;
@@ -301,6 +299,9 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
   let pendingTick: { kind: TickKind; at: number } | null = null;
   let asked = 0;
   let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+  // The context has been asked to sleep. Its state says "running" until the
+  // browser has carried that out, so the state alone cannot tell.
+  let isSleeping = false;
   let startTimer: ReturnType<typeof setTimeout> | null = null;
   let ticksTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -456,6 +457,7 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
     suspendTimer = setTimeout(() => {
       suspendTimer = null;
       if (isWanted()) return;
+      isSleeping = true;
       ctx.suspend().catch(() => undefined);
     }, SUSPEND_AFTER_MS);
   }
@@ -479,7 +481,7 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
   }
 
   // A context the browser would not let play. After a press that is a
-  // failure (rule A11); for a returning visitor's background it means the
+  // failure they see; for a returning visitor's background it means the
   // event did not count, so the page waits for the next one.
   function held(error: Error, fromWaiting: boolean) {
     if (!fromWaiting) {
@@ -515,7 +517,8 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
   }
 
   // Synchronously, inside the press: the browser lets a context start only
-  // within a gesture. A context already running is left as it is.
+  // within a gesture. A context running and not on its way to sleep is left
+  // as it is.
   function wake(win: Window): Wake {
     let ctx = context;
     if (ctx === null) {
@@ -530,7 +533,11 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
     clearSuspend();
     let resumed: Promise<void>;
     try {
-      resumed = ctx.state === "running" ? Promise.resolve() : ctx.resume();
+      resumed =
+        ctx.state === "running" && !isSleeping
+          ? Promise.resolve()
+          : ctx.resume();
+      isSleeping = false;
     } catch (error) {
       return { error };
     }
@@ -637,9 +644,8 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
   }
 
   // explicit: the visitor turned the interface sounds on, so a context the
-  // browser holds is a failure they see (rule A11). Otherwise it is a press
-  // of a returning visitor's that the browser did not count, and the next
-  // press tries again.
+  // browser holds is a failure they see. Otherwise it is a press of a returning
+  // visitor's that the browser did not count, and the next press tries again.
   function startTicks(explicit: boolean) {
     const win = getWin();
     if (win === undefined) return;
@@ -653,15 +659,18 @@ export function createSoundStore(options: SoundStoreOptions = {}): SoundStore {
     isWakingTicks = true;
     clearTicksTimer();
     const started = woken.ctx;
-    // A start that has not settled by the limit is over either way: turned
-    // on, a held context fails where the visitor sees it; for a returning
-    // visitor's press it is dropped, so the next press tries again and the
-    // interface sounds are never left silent behind a pill that says on.
+    // At the limit a start turned on by the visitor fails where they see it
+    // if the browser holds the context. If it runs and only the sound's code
+    // is still loading, the start stays open without its tick, so the load's
+    // end saves the choice or shows the failure. A returning visitor's press
+    // is dropped, so the next press tries again and the interface sounds are
+    // never left silent behind a pill that says on.
     ticksTimer = setTimeout(() => {
       ticksTimer = null;
       if (current !== ticksAttempt) return;
-      if (explicit && started.state !== "running") {
-        failTicks(new Error("context held"));
+      if (explicit) {
+        if (started.state === "running") pendingTick = null;
+        else failTicks(new Error("context held"));
         return;
       }
       ticksAttempt += 1;

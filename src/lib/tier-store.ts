@@ -22,7 +22,7 @@ export type TierStore = {
   apply(event: EngineEvent): void;
   /**
    * A new tier was asked for (the palette): the field on screen is going, so
-   * nothing reads as drawn until the new flow has chosen and drawn (A14).
+   * nothing reads as drawn until the new flow has chosen and drawn.
    * The tier stays as the last one chosen.
    */
   unready(): void;

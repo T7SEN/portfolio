@@ -20,14 +20,13 @@ type StudyRowProps = {
 };
 
 // Hover and keyboard focus anywhere in a row (REQ-MOT-04). The frame's border
-// turns glow with a soft glow under it, its lattice comes up, and it lifts
-// 4 px with the details. On tier 3 the still inside brightens. On tiers 1
-// and 2 the frame is a window onto the field: the story's runner raises the
-// shape's stage with the frame on every frame of the lift (story-runner.ts,
-// frameLift in story-stage.ts) [T7SEN, 21 Nov 2026], and a backdrop filter
-// over the frame brightens the live shape behind it. A press settles the row
-// with a brighter border. Calm and reduced motion keep the light and drop
-// the lift.
+// turns glow with a soft glow under it, its lattice comes up, and it lifts 4 px
+// with the details. On tier 3 the still inside brightens. On tiers 1 and 2 the
+// frame is a window onto the field: the story's runner raises the shape's stage
+// with the frame on every frame of the lift (story-runner.ts, frameLift in
+// story-stage.ts), and a backdrop filter over the frame brightens the live
+// shape behind it. A press settles the row with a brighter border. Calm and
+// reduced motion keep the light and drop the lift.
 const ROW_FRAME = cx(
   "group/row",
   "[&>[data-stage=frame]]:[transition:border-color_350ms_cubic-bezier(0.4,0,0.2,1),box-shadow_500ms_cubic-bezier(0.16,1,0.3,1),translate_500ms_cubic-bezier(0.16,1,0.3,1)]",
@@ -70,8 +69,8 @@ const ROW_DETAILS = cx(
 // 1024 px the frame sits above the details. Its title and its frame morph
 // into the study page's title and picture when the study opens from here
 // without the field (REQ-MOT-02). The study link's words are the same in
-// every row, so its name goes on with the title, visually hidden. A whole number among its figures counts up
-// once as it comes on screen (REQ-MOT-06).
+// every row, so its aria-label adds the title. A whole number among its
+// figures counts up once as it comes on screen (REQ-MOT-06).
 export function StudyRow({ study, readLabel }: StudyRowProps) {
   const { listing, slug } = study;
   const headingId = `study-${slug}`;

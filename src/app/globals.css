@@ -68,17 +68,16 @@
 
   /* From 1024 px the hero's dot sits beside the headline. At the scale's
      own size the second line reaches into the dot's column, and the soft
-     plate behind it dims the dot to a third of its light. The home
-     preview's headline size keeps the line clear of the dot, as the preview
-     draws it. Below 1024 px the dot sits above the words, so the scale
-     stands. The range stays within 2.5 times the minimum (WCAG 1.4.4). */
+     plate behind it dims the dot to a third of its light. This smaller size
+     keeps the line clear of the dot. Below 1024 px the dot sits above the
+     words, so the scale stands. The range stays within 2.5 times the minimum (WCAG 1.4.4). */
   @media (width >= 64rem) {
     :root {
       --text-display: clamp(2.75rem, 4.4vw, 4rem);
     }
   }
 
-  /* The preview's ring: 2 px of glow, 3 px clear of the element. An outline
+  /* The focus ring: 2 px of glow, 3 px clear of the element. An outline
      follows the element's own corners, so pills get round rings. Glow
      measures 7.39 on void, 6.92 on surface and 6.22 on raised.
      Every element holds the ring's colour at rest, with no outline drawn.
@@ -213,10 +212,12 @@
 
   /* Moves between pages (REQ-MOT-01, REQ-MOT-02). React's ViewTransition
      gives each page's content a class by the move's types
-     (lib/nav-direction.ts). The guide's numbers: the old page fades out in
-     0.15 s and the new one fades in over 0.21 s after it, while both slide
-     60 px over 0.4 s, toward the inline start going forward, so the slide
-     mirrors on a right to left page. */
+     (lib/nav-direction.ts). The old page fades out in 0.15 s and the new
+     one fades in over 0.21 s after it, while both slide 60 px over 0.4 s,
+     toward the inline start going forward, so the slide mirrors on a right
+     to left page. The veil over the live field moves with that fade in: a
+     change to its two times belongs in lib/carry.ts too (CARRY_VEIL_DELAY_MS
+     and CARRY_VEIL_IN_MS). */
   :root {
     --vt-slide: 60px;
   }
@@ -575,9 +576,10 @@
   }
 
   /* Below 64rem the page's gutter is 16 px (24 px from 40rem), less than
-     the rail's 22 px reach, so the rail draws within 16 px there: the
-     column of dots, the thumb and the cards share one centre 6 px from the
-     edge, and the ticks sit between them and the page's text. */
+     the 26 px the wide rail's ticks reach, so the rail draws within 16 px
+     there: the column of dots, the thumb and the cards share one centre
+     6 px from the edge, and the ticks sit between them and the page's
+     text. */
   @media (width < 64rem) {
     [data-part="scroll-rail"] {
       width: 16px;
@@ -620,8 +622,9 @@
     box-shadow: 0 0 10px color-mix(in srgb, var(--rail-ink) 60%, transparent);
   }
 
-  /* Calm and reduced motion keep the rail's fades and colours, never its
-     moves (REQ-A11Y-03, REQ-A11Y-04). */
+  /* Calm keeps the rail's fades and colours, never its moves (REQ-A11Y-04).
+     Under the system's reduced motion the rule for every element below
+     ends the fades at once too (REQ-A11Y-03). */
   html[data-calm] [data-part="scroll-rail"] *,
   html[data-calm] [data-part="scroll-rail"] {
     transition-property:
@@ -640,8 +643,8 @@
      mounted while a CSS animation runs: the hold changes nothing itself and
      lasts as long as the halftone takes to shrink back into Close
      (--menu-hold: MENU_CLOSE_HOLD_MS, or less for a menu closed while it
-     was still opening). Calm and reduced motion fade the menu instead,
-     0.2 s in and 0.15 s out. */
+     was still opening). Calm fades the menu instead, 0.2 s in and 0.15 s
+     out; under the system's reduced motion it comes and goes at once. */
   @keyframes menu-hold {
     to {
       opacity: 1;

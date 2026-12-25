@@ -8,8 +8,8 @@ import { quietServices } from "../support/quiet";
 
 // The development page sits in the root layout, so the analytics card would
 // show over the field being measured: it counts as answered here, and
-// PostHog's hosts and Cloudflare's script are answered in the page (P6,
-// D-204).
+// PostHog's hosts and Cloudflare's script are answered in the page
+// (D-204).
 test.beforeEach(async ({ context }) => {
   await quietServices(context);
 });
@@ -85,10 +85,13 @@ test("REQ-ENG-08 a WebGPU device lost on tier 1 rebuilds once as tier 2", async 
     .browserType()
     .launch({ channel: "chromium", headless: false });
   try {
-    const page = await own.newPage({
+    const context = await own.newContext({
       baseURL,
       viewport: { width: 1280, height: 800 },
     });
+    // The stand-ins above reach the test's own context only.
+    await quietServices(context);
+    const page = await context.newPage();
     const { errors } = watchErrors(page);
     await open(page, "tier=1");
     await expect(settled(page, 1)).toBeVisible({ timeout: 90_000 });
@@ -136,15 +139,13 @@ for (const tier of [1, 2] as const) {
     await expect(settled(page, tier)).toBeVisible({ timeout: 90_000 });
     const canvas = page.locator(CANVAS);
     await canvas.scrollIntoViewIfNeeded();
-    // The site bar carries its own Calm toggle; the development page's
+    // The site footer carries its own Calm switch; the development page's
     // engine listens only to the page's own button.
     const calm = page.locator(VIEW).getByRole("button", { name: "Calm" });
     // With no chapter sent, the development page's field is the backdrop
     // alone (lit about 0.006) for about a second after ready, and its flow
     // lines come in over the next two (to about 0.019). Calm holds the field
-    // as it is, so calm turned on that early held the backdrop: the "0.0055"
-    // of P4.5 and of 16 Nov 2026, which came and went with the moment of the
-    // click, never with the tests run before it.
+    // as it is, so calm turned on that early would hold the backdrop alone.
     await expect
       .poll(
         async () =>
@@ -253,7 +254,7 @@ for (const tier of [1, 2] as const) {
     // A client-side navigation unmounts the view, which disposes the engine.
     // What dispose frees, and in what order, is checked in the runtime's
     // unit tests; a page cannot see a renderer that was left alive.
-    // From P5 the bar's page links are in its menu.
+    // The bar's page links are in its menu.
     await goThroughMenu(page, MENU_WORK);
     await page.waitForURL("**/work");
     await expect(page.locator(VIEW)).toHaveCount(0);

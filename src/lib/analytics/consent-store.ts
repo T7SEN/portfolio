@@ -103,8 +103,8 @@ export function createConsentStore(
   // A write failed after the probe passed (a full quota, storage turned off
   // mid-visit): from then on this page treats storage as unavailable.
   let storageFailed = false;
-  // The choice as this page knows it, kept so a failed write still holds
-  // until the page reloads.
+  // The card was answered or closed on this page: it stays closed here even
+  // if another tab clears the storage.
   let dismissedHere = false;
 
   function compute(target: Window): ConsentSnapshot {
@@ -197,12 +197,14 @@ export function createConsentStore(
 
     optOut() {
       current();
-      // Whoever opts out has answered the card. If either write fails the
-      // page falls to "storage", which is off as well: an opt-out never
-      // leaves analytics running.
+      // Whoever opts out has answered the card. If either write fails the page
+      // falls to "storage", which is off as well: an opt-out never leaves
+      // analytics running. The opt-out goes first: a failed write stops the
+      // ones after it, and this is the one that has to be remembered. It is
+      // shorter than the probe, so it fits wherever the probe did.
       dismissedHere = true;
-      write(CARD_STORAGE_KEY, "seen");
       write(ANALYTICS_STORAGE_KEY, "off");
+      write(CARD_STORAGE_KEY, "seen");
       refresh();
     },
 

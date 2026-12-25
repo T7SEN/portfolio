@@ -15,6 +15,7 @@ import { pages } from "../src/content/pages";
 import { passHint, passPosition, passViewer } from "../src/content/passes";
 import { LIVE_PASSES, PASSES, type PassId } from "../src/engine/story";
 import { expectNoAxeViolations } from "./support/axe";
+import { withSoundHintSeen } from "./support/interface";
 import { withoutLoader } from "./support/loader";
 import {
   calmToggle,
@@ -48,6 +49,9 @@ import { quietServices } from "./support/quiet";
 test.beforeEach(async ({ context }) => {
   await withoutLoader(context);
   await quietServices(context);
+  // The first visit's sound hint comes and goes on its own, and a scan must
+  // not land in its fade.
+  await withSoundHintSeen(context);
 });
 
 // The making-of chapter's pass viewer (REQ-ENG-09) at 1280 and 375. Once the
@@ -77,7 +81,8 @@ const DIMMED = "0.35";
 const SETTLE_MS = 5_000;
 const STILL_LOAD_MS = 10_000;
 // How far from a whole card the row's place may be, read from the page,
-// against slideAt on the same scroll: about four pixels of scroll.
+// against slideAt on the same scroll: about two pixels of scroll where the
+// check reads it, at 0.4 of a glide.
 const AT_TOLERANCE = 0.02;
 // Long enough for a snap or a pin to move the page.
 const STILL_PAGE_MS = 1_000;
@@ -96,8 +101,9 @@ const SETUPS: readonly Setup[] = [
 ];
 
 /**
- * The progress through the slide at which the row has glided a share of the
- * way from a card to the next (pass-slide.ts).
+ * The progress through the slide a share of the way through the scroll of
+ * the glide from a card to the next. The row eases, so its own share of the
+ * way is slideAt's to say (pass-slide.ts).
  */
 function glideProgress(card: number, share: number): number {
   return (
@@ -187,10 +193,9 @@ type HeadingPlace = {
 };
 
 /**
- * The chapter's heading on the held screen [T7SEN, 16 Nov 2026]: the label
- * on the screen and the card below the title; from 1024 px the line under
- * the title shows too, the card below it, and below 1024 px that line has
- * faded, the card in its place.
+ * The chapter's heading on the held screen: the label on the screen and the
+ * card below the title; from 1024 px the line under the title shows too, the
+ * card below it, and below 1024 px that line has faded, the card in its place.
  */
 function headingPlace(page: Page, pass: PassId): Promise<HeadingPlace> {
   return page.locator(SCREEN).evaluate((screen, pass) => {
@@ -1326,6 +1331,51 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-ENG-09 the slide's Skip to About link scrolls t
   await expect(page.locator("#about")).toBeFocused();
 });
 
+test("REQ-SCR-02 a scroll key held down onto the last or the first card stops there, however long it is held, and the next press leaves the slide", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "A keyboard's scroll keys");
+  test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
+  await page.goto("/");
+  await waitForField(page);
+  await waitForStory(page);
+  await expect(page.locator(VIEWER)).toHaveAttribute("data-sliding", "");
+  const last = PASSES.length - 1;
+  for (const [key, from, to] of [
+    ["ArrowDown", last - 1, last],
+    ["PageDown", last - 1, last],
+    ["ArrowUp", 1, 0],
+  ] as const) {
+    await scrollToSlide(page, restProgress(from));
+    await expect
+      .poll(() => slideState(page))
+      .toMatchObject({ current: [passAt(from)] });
+    await page.waitForTimeout(STILL_PAGE_MS);
+    const rest = await slideTop(page, restProgress(to));
+    // The keyboard's own repeats: a second down of a key already down.
+    await page.keyboard.down(key);
+    for (let repeat = 0; repeat < 40; repeat += 1) {
+      await page.waitForTimeout(40);
+      await page.keyboard.down(key);
+    }
+    const held = await page.evaluate(() => window.scrollY);
+    await page.keyboard.up(key);
+    expect(
+      Math.abs(held - rest),
+      `${key} held: the page at ${Math.round(held)} px, ${passAt(to)}'s rest at ${rest} px`,
+    ).toBeLessThanOrEqual(TOLERANCE_PX);
+    await page.waitForTimeout(STILL_PAGE_MS);
+    await page.keyboard.press(key);
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), {
+        message: `${key} pressed again leaves ${passAt(to)}'s rest`,
+      })
+      .not.toBeCloseTo(rest, -1);
+    // The next key starts from a page at rest, not one this press still moves.
+    await scrollAtRest(page);
+  }
+});
+
 test("REQ-ENG-09 REQ-A11Y-03 under reduced motion the passes never slide: the still grid stays, with every still", async ({
   page,
 }) => {
@@ -1541,7 +1591,6 @@ test("REQ-SCR-02 REQ-ENG-09 a swipe that starts on a card's picture moves one ca
 }, testInfo) => {
   test.skip(testInfo.project.name !== "phone", "A touch screen");
   test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
-  await asTier2(page);
   await openAt(page, { width: 390, height: 844 });
   const cdp = await page.context().newCDPSession(page);
   for (const { from, way } of [

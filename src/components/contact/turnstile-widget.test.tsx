@@ -104,7 +104,7 @@ async function scriptArrives(api: TurnstileApi) {
 }
 
 describe("TurnstileWidget", () => {
-  it("REQ-PERF-03 S3 the box keeps the chosen size's room from the static HTML: compact under 300 px, flexible from it", () => {
+  it("REQ-PERF-03 the box keeps the chosen size's room from the static HTML: compact under 300 px, flexible from it", () => {
     const markup = document.createElement("div");
     markup.innerHTML = renderToStaticMarkup(
       <TurnstileWidget
@@ -133,7 +133,7 @@ describe("TurnstileWidget", () => {
     [300, "flexible"],
     [520, "flexible"],
   ] as const)(
-    "REQ-FORM-02 S3 a box %i px wide renders the %s widget, dark, with the site key",
+    "REQ-FORM-02 a box %i px wide renders the %s widget, dark, with the site key",
     async (width, size) => {
       boxWidth = width;
       const { api, rendered } = fakeApi();
@@ -156,7 +156,7 @@ describe("TurnstileWidget", () => {
     },
   );
 
-  it("REQ-FORM-02 M7 hands over the token, and clears it when it expires or the challenge times out", async () => {
+  it("REQ-FORM-02 hands over the token, and clears it when it expires or the challenge times out", async () => {
     const { api, rendered } = fakeApi();
     const { onToken, onBlocked } = mount();
     await scriptArrives(api);
@@ -172,7 +172,7 @@ describe("TurnstileWidget", () => {
     expect(onBlocked).not.toHaveBeenCalled();
   });
 
-  it("REQ-FORM-02 M7 starts again after each server answer, since a token is single use, and not before one", async () => {
+  it("REQ-FORM-02 starts again after each server answer, since a token is single use, and not before one", async () => {
     const { api } = fakeApi();
     const handlers = mount(0);
     await scriptArrives(api);
@@ -189,7 +189,7 @@ describe("TurnstileWidget", () => {
     expect(api.render).toHaveBeenCalledTimes(1);
   });
 
-  it("REQ-FORM-04 M7 a script that never loads is the blocked state", async () => {
+  it("REQ-FORM-04 a script that never loads is the blocked state", async () => {
     const { onToken, onBlocked } = mount();
     await act(async () => {
       loader.leases.at(-1)?.reject(new Error("blocked"));
@@ -200,7 +200,7 @@ describe("TurnstileWidget", () => {
     expect(onToken).not.toHaveBeenCalled();
   });
 
-  it("REQ-FORM-04 M7 the widget's own error, a browser it does not support and a render that fails are the blocked state", async () => {
+  it("REQ-FORM-04 the widget's own error, a browser it does not support and a render that fails are the blocked state", async () => {
     const { api, rendered } = fakeApi();
     const { onBlocked } = mount();
     await scriptArrives(api);
@@ -224,7 +224,7 @@ describe("TurnstileWidget", () => {
     expect(second.onBlocked).toHaveBeenCalledExactlyOnceWith(true);
   });
 
-  it("REQ-FORM-02 S3 unmounting removes the widget and gives the script's lease back", async () => {
+  it("REQ-FORM-02 unmounting removes the widget and gives the script's lease back", async () => {
     const { api } = fakeApi();
     mount();
     await scriptArrives(api);
@@ -288,7 +288,7 @@ describe("TurnstileWidget", () => {
     }
   });
 
-  it("REQ-FORM-02 S3 a script that arrives after the widget has gone renders nothing", async () => {
+  it("REQ-FORM-02 a script that arrives after the widget has gone renders nothing", async () => {
     const { api } = fakeApi();
     const { onBlocked } = mount();
     act(() => root.unmount());

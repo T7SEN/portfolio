@@ -11,7 +11,7 @@ test.beforeEach(async ({ context }) => {
 
 // Records what WebGPU and WebGL2 report in this browser, headless in the
 // desktop project and headed in playwright.gpu.config.ts. The result decides
-// whether tier 1 can be checked headless (rule D6). It asserts only a secure
+// whether tier 1 can be checked headless. It asserts only a secure
 // context, so a missing navigator.gpu is never caused by the page itself.
 test("REQ-TIER-01 WebGPU probe records what this browser reports", async ({
   page,

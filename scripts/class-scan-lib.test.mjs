@@ -279,6 +279,17 @@ describe("arbitrary properties and shorthands", () => {
     ]);
   });
 
+  it("REQ-I18N-01 flags a side value marked important", () => {
+    const css = [
+      ".a { text-align: left !important; }",
+      ".b { float: right!important; }",
+      ".c { clear: left !IMPORTANT; }",
+      ".d { text-align: start !important; }",
+    ].join("\n");
+
+    expect(findPhysicalInCss(css).map(({ line }) => line)).toEqual([1, 2, 3]);
+  });
+
   it("REQ-I18N-01 allows shorthands that mirror to themselves", () => {
     const css = [
       ".a { margin: 0 auto; }",

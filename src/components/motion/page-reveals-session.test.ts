@@ -497,9 +497,21 @@ describe("startReveals", () => {
     const fake = createFakeMotion();
     const calm = calmOf(false);
     const before = root.innerHTML;
+    // main stays across pages, so a listener left on it would pile up.
+    const added = vi.spyOn(root, "addEventListener");
+    const removed = vi.spyOn(root, "removeEventListener");
     const stop = start(fake.motion, calm);
     fake.triggerOf(byId("far-block"))?.vars.onEnter?.();
     stop();
+    expect(added.mock.calls.length).toBeGreaterThan(0);
+    for (const [type, listener] of added.mock.calls) {
+      expect(
+        removed.mock.calls.some(
+          (call) => call[0] === type && call[1] === listener,
+        ),
+        type,
+      ).toBe(true);
+    }
 
     expect(fake.triggers.every((trigger) => trigger.isKilled)).toBe(true);
     expect(fake.splits.every((split) => split.isReverted)).toBe(true);

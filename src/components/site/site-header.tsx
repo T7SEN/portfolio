@@ -67,15 +67,15 @@ export function HomeLink({ egg = true, className }: HomeLinkProps) {
   );
 }
 
-// Every control is one 44 px row on every width, so the bar's height is set
-// by its padding alone and hero.tsx allows for it exactly: 68 px below
-// 1024 px, 100 px from 1024 px (the preview's 28 px padding). Below 640 px
-// the sound, palette and menu controls are 44 px squares, so the row holds
-// beside the logo at 320 px; anything wider (larger text, more spacing)
-// wraps instead of scrolling sideways (WCAG 1.4.10). Not sticky. With scripts off, sound and the palette are hidden,
-// since neither can work, and Menu becomes a link to the footer's links.
-// The sound toggle's one-time hint is laid over the page under its pill, so
-// it never changes these heights.
+// Every control is one 44 px row on every width, so the bar's height is set by
+// its padding alone and hero.tsx allows for it exactly: 68 px below 1024 px,
+// 100 px from 1024 px. Below 640 px the sound, palette and menu controls are 44
+// px squares, so the row holds beside the logo at 320 px; anything wider
+// (larger text, more spacing) wraps instead of scrolling sideways (WCAG
+// 1.4.10). Not sticky. With scripts off, sound and the palette are hidden,
+// since neither can work, and Menu becomes a link to the footer's links. The
+// sound toggle's one-time hint is laid over the page under its pill, so it
+// never changes these heights.
 //
 // During a move between pages the bar holds still (REQ-MOT-01), but only
 // while some of it is on screen: it scrolls with the page, so a bar named
@@ -91,8 +91,10 @@ export function SiteHeader() {
     if (element === null || typeof IntersectionObserver === "undefined") {
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      element.toggleAttribute(IN_VIEW, entry?.isIntersecting ?? false);
+    const observer = new IntersectionObserver((entries) => {
+      // The newest: a busy page can queue more than one.
+      const isInView = entries.at(-1)?.isIntersecting ?? false;
+      element.toggleAttribute(IN_VIEW, isInView);
     });
     observer.observe(element);
     return () => {

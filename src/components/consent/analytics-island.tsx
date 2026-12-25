@@ -17,8 +17,7 @@ import {
  * mounted once in the root layout. The library is asked for only after first
  * content and, where the home page's loader cover is up, only once it has
  * lifted, so it never shares a slow connection with the engine's download
- * [T7SEN, 18 Nov 2026] (D-199); and only while the consent store says
- * analytics are on. An
+ * (D-199); and only while the consent store says analytics are on. An
  * opt-out, from this tab or another, stops everything the moment the store
  * reports it; an opt-in starts it, though never before first content. The
  * engine's events (REQ-ENG-10) are followed from the start: they wait for

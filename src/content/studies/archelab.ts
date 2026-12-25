@@ -2,12 +2,10 @@ import type { FullStudy, Quote } from "../types";
 
 const live = "https://arche-lab.tech" as const;
 
-// The line, the chips and the table's Built with cell are T7SEN's own
-// statements, accepted on 11 Nov 2026 (phase P3.5, items 3 and 4). The live
-// link, the figure and its source, the quote and its permission and the role
-// line are his answers of 12 Nov 2026. The rest describes the public
-// version 1.2.0 only, from its repository. There is no Code link: the code
-// is on request.
+// The line, the chips, the table's Built with cell, the figure with its
+// source, the quote with its writer's permission and the role line are
+// T7SEN's own. The rest describes the public version 1.2.0 only. There is no
+// Code link: the code is on request.
 const VISITORS = "Cloudflare, last 30 days to 12 Nov 2026";
 
 // The home row and the study show the same recorded quote.
@@ -23,14 +21,14 @@ export const archelab = {
   title: "ArcheLab",
   tag: "Product",
   leadAngle:
-    "A product for a real community: the player need, live preview in game colours, shareable links",
+    "A product for players: what they needed, the live preview in game colours, the share links",
   notice: "ArcheLab is unofficial fan work for The First Descendant.",
   listing: {
     kind: "Case study",
     studyLabel: "Full study",
     line: "An unofficial tools hub for The First Descendant players. Its first tool builds chat messages with a live preview in game colours and links you can share.",
     stack: ["Next.js", "Static", "Zero cost"],
-    what: "An unofficial tools hub for The First Descendant players, with a live preview in game colours.",
+    what: "An unofficial tools hub for The First Descendant players. Its first tool builds chat messages, previewed live in game colours.",
     builtWith: "Next.js 16, static, Vercel",
     secondary: { label: "arche-lab.tech", href: live },
     metrics: [
@@ -60,12 +58,12 @@ export const archelab = {
       "The First Descendant's chat draws rich-text tags for colours, text sizes and icons. Every character of markup counts toward a 100-character limit, in UTF-16 units, and the input box cuts a longer paste. A cut inside a closing tag leaves the run unclosed, so the game shows the markup as typed.",
     constraints: [
       "One line of chat: 100 characters, every tag included.",
-      "Zero running cost: no paid service, plan or add-on.",
+      "It has to run on free plans only.",
       "Every page prerendered and served as a static file.",
       "No guess shown as a game fact: anything unchecked is marked provisional.",
       "Game data kept no longer than the 30 days the game's API terms allow.",
     ],
-    role: "Solo project: I designed it, built it and host it. Every tag, size and icon in the builder is marked as tested in game.",
+    role: "A solo project, hosting included. Every tag, size and icon in the builder is marked as tested in game.",
   },
   approach: [
     "The builder is one prerendered page. Its editor is the preview: a ProseMirror line drawn as the in-game chat line, with a switch that puts the chat colour sampled in game behind it.",
@@ -107,14 +105,14 @@ export const archelab = {
 }`,
   },
   hardPart:
-    "Fitting a message into 100 characters when the tags count too, since a cut inside a closing tag leaves the whole run unclosed. The optimiser swaps each tag for its shortest form that looks the same, merges neighbouring runs of one style and escapes only what could open or close a tag. It keeps a candidate only if parsing it back renders the same glyphs, and property tests with fast-check hold the engine to that rule.",
+    "A message has to fit into 100 characters, and the tags count too. The optimiser swaps each tag for its shortest form that looks the same, merges neighbouring runs of one style and escapes only what could open or close a tag. It keeps a candidate only if parsing it back renders the same glyphs, and property tests with fast-check hold the engine to that rule.",
   results: [
     { label: "Unique visitors", value: "213", whole: 213, source: VISITORS },
   ],
   wouldChange: [
-    "Check the last two parser cases in game. That an unknown tag swallows the tags inside it, and that an image tag's content is ignored, are inferred, not tested in game.",
-    "Cheaper motion effects. Drawn in software by a headless browser, an idle builder keeps 1.4 cores busy in Firefox, so the end-to-end suite runs one worker per four logical cores.",
-    "The next tools the live site names: Descendant builds and weapon builds.",
+    "Check the last two parser cases in game. So far I have only inferred that an unknown tag swallows the tags inside it, and that an image tag's content is ignored.",
+    "I would make the motion effects cheaper. In a headless browser that draws in software, an idle builder keeps 1.4 cores busy in Firefox, so the end-to-end suite runs one worker per four logical cores.",
+    "Build the next two tools the live site names: Descendant builds and weapon builds.",
   ],
   links: {
     live: { label: "Live site", href: live },

@@ -79,6 +79,7 @@ import { createField, viewFor } from "./field";
 import { createHalftone, halftoneWorks } from "./halftone";
 import {
   CELL_PX,
+  FIELD_MARGIN,
   cellFor,
   gridFor,
   halftoneLight,
@@ -93,12 +94,7 @@ import { copyCards, layoutCards, sameCards, tierOf } from "./pass-rules";
 import { createPasses } from "./passes";
 import { RIPPLE_SECONDS } from "./ripple";
 import { createSkyField } from "./sky-field";
-import {
-  FIELD_MARGIN,
-  FORM_DRAG,
-  FORM_PULL,
-  createSimulation,
-} from "./simulation";
+import { FORM_DRAG, FORM_PULL, createSimulation } from "./simulation";
 import {
   AMBIENT,
   FLOW_SHARE,
@@ -232,7 +228,7 @@ function finiteStage(stage: Stage): Stage {
 
 /**
  * The contact sky's catalogue (D-146), or an empty one when its chunk fails
- * to load: the sky then has no stars, and the field still runs (rule A11).
+ * to load: the sky then has no stars, and the field still runs.
  */
 export function loadSkyCatalogue(
   load: () => Promise<typeof Catalogue> = () => import("../sky/catalogue"),
@@ -1507,14 +1503,14 @@ export const createRuntime: RuntimeFactory = async (options) => {
   try {
     if (loss.message !== null) throw new Error(loss.message);
     // The halftone needs a half-float target it can draw to and blend; a
-    // device that cannot gets the soft field, never an empty one (rule A11).
+    // device that cannot gets the soft field, never an empty one.
     const works =
       options.look === "halftone" && (await halftoneWorks(renderer));
     if (loss.message !== null) throw new Error(loss.message);
     // The contact sky's catalogue, by dynamic import: the page loads the
     // same chunk for its names (D-146), so it is downloaded once. A chunk
     // that fails to load leaves the contact chapter without stars, never
-    // the page without its field (rule A11).
+    // the page without its field.
     const catalogue = await loadSkyCatalogue();
     if (loss.message !== null) throw new Error(loss.message);
     return startRuntime(

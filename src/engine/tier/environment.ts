@@ -95,8 +95,8 @@ async function readAdapter(gpu: GPU): Promise<AdapterFacts | null> {
 
 /**
  * Reads what the tier decision needs from the device (REQ-TIER-01). It never
- * rejects: a missing API or a throw gives the value that leads to the lower
- * tier.
+ * rejects. A Save-Data or pointer signal that cannot be read counts as not
+ * given; anything about WebGPU that cannot be read gives the lower tier.
  */
 export async function readEnvironment(): Promise<Environment> {
   const saveData = connectionSavesData() || mediaMatches(SAVE_DATA_QUERY);

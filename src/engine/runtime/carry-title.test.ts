@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { TITLE_STEP_PX } from "./carry";
+import { fitLine, TITLE_STEP_PX } from "./carry";
 import { sampleTitle } from "./carry-title";
 
 const TITLE = {
@@ -13,6 +13,11 @@ const TITLE = {
   font: "700 48px sans-serif",
 };
 
+const METRICS = { fontBoundingBoxAscent: 40, fontBoundingBoxDescent: 10 };
+
+/** What the context was asked to draw, with the font it had at the time. */
+type Drawn = { text: string; at: number[]; font: string; matrix: number[] };
+
 /** A 2D context whose pixels are all lit, or whose reading is what it is told. */
 function fakeContext(
   read: (width: number, height: number) => { data: Uint8ClampedArray } = (
@@ -20,14 +25,18 @@ function fakeContext(
     height,
   ) => ({ data: new Uint8ClampedArray(width * height * 4).fill(255) }),
 ) {
+  const drawn: Drawn[] = [];
+  let matrix: number[] = [];
   return {
-    measureText: () => ({
-      width: 100,
-      fontBoundingBoxAscent: 40,
-      fontBoundingBoxDescent: 10,
-    }),
-    setTransform: () => undefined,
-    fillText: () => undefined,
+    drawn,
+    font: "10px sans-serif",
+    measureText: () => ({ width: 100, ...METRICS }),
+    setTransform: (...next: number[]) => {
+      matrix = next;
+    },
+    fillText(text: string, ...at: number[]) {
+      drawn.push({ text, at, font: this.font, matrix });
+    },
     getImageData: (_x: number, _y: number, width: number, height: number) =>
       read(width, height),
   };
@@ -59,6 +68,24 @@ describe("the title drawn for a re-form", () => {
     }
   });
 
+  test("REQ-MOT-02 each line is drawn in the page's own font, fitted to its box", () => {
+    const context = fakeContext();
+    withContext(context);
+    sampleTitle(document, TITLE, 1000, 500);
+    const { scale, x, baseline } = fitLine(
+      { advance: 100, ascent: 40, descent: 10 },
+      { width: 200, height: 50 },
+    );
+    expect(context.drawn).toEqual([
+      {
+        text: "Coup Online",
+        at: [0, 0],
+        font: TITLE.font,
+        matrix: [scale, 0, 0, scale, x, baseline],
+      },
+    ]);
+  });
+
   test.each([
     ["no 2D canvas", () => withContext(null)],
     [
@@ -75,7 +102,7 @@ describe("the title drawn for a re-form", () => {
       () => withContext(fakeContext(() => undefined as never)),
     ],
   ])(
-    "REQ-MOT-02 REQ-TIER-02 %s gives no points and throws nothing, so the tier stays",
+    "REQ-MOT-02 REQ-ENG-08 %s gives no points and throws nothing, so the tier stays",
     (_, prepare) => {
       prepare();
       expect(sampleTitle(document, TITLE, 1000, 500)).toEqual([]);

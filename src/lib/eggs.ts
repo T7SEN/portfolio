@@ -8,7 +8,7 @@ import { tierStore, type TierStore } from "./tier-store";
 
 /**
  * What became of an egg asked for (REQ-NAV-05), so whoever asked can say so
- * honestly (A14): played, or why not. no-field: no live field is on screen
+ * honestly: played, or why not. no-field: no live field is on screen
  * (a route without it, the loader's cover up, or a tier not drawn yet).
  * still: the field is tier 3's picture. calm: calm mode or reduced motion
  * holds it still.

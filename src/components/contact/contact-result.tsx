@@ -86,7 +86,7 @@ export function Failure({
 type SentProps = {
   name: string;
   email: string;
-  /** True only when a ripple ran on this device (A14). */
+  /** True only when a ripple ran on this device, since only then may the words say so. */
   rippled: boolean;
   onAgain: () => void;
   focusRef?: Ref<HTMLDivElement>;
@@ -94,10 +94,9 @@ type SentProps = {
 
 /**
  * The sent state, in the fields' place: centred, a tick in a lavender ring,
- * "Message sent." in the title face [T7SEN, 19 Nov 2026, "the state of C"].
- * It repeats what the visitor typed (the name and the address), and session
- * replays mask inputs but not text, so the whole block is kept out of them
- * (REQ-PRIV-03).
+ * "Message sent." in the title face. It repeats what the visitor typed (the
+ * name and the address), and session replays mask inputs but not text, so the
+ * whole block is kept out of them (REQ-PRIV-03).
  */
 export function Sent({ name, email, rippled, onAgain, focusRef }: SentProps) {
   const { sent } = contactFormCopy;

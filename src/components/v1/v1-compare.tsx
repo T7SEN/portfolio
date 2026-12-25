@@ -15,7 +15,7 @@ type SideProps = {
 // foot, so the two figures sit level across the pair.
 function Side({ side, figure, isNow }: SideProps) {
   return (
-    <Panel className="flex flex-1 flex-col gap-4">
+    <Panel className="flex min-w-0 flex-1 flex-col gap-4 wrap-anywhere">
       <div className="flex flex-col gap-2.5">
         <Label parts={side.label} tone={isNow ? "glow" : "muted"} />
         <h3 className="text-[1.375rem] leading-snug font-semibold">

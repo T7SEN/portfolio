@@ -1,4 +1,5 @@
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
+import { startBackPlace } from "@/lib/back-place";
 import { pageLeave } from "@/lib/page-leave";
 
 /**
@@ -13,10 +14,6 @@ export const LINE_SHARE = 0.5;
 
 /** The home page's chapters, the hero first (it has no id) (D-170). */
 const CHAPTERS = "main section[data-chapter]";
-
-export type SectionAddressOptions = {
-  doc?: Document;
-};
 
 /**
  * Keeps the home page's address on the chapter being read (REQ-NAV-06,
@@ -36,12 +33,14 @@ export type SectionAddressOptions = {
  * part (cover-session.ts); the same holds for the browser's own jump to a
  * part on a load with no cover. Nothing is written either while a move to
  * another page is under way: the router takes the new address for a move of
- * its own and drops the one the visitor asked for (D-239). Returns the
- * teardown.
+ * its own and drops the one the visitor asked for (D-239).
+ *
+ * It also takes a browser Back or Forward to the place the step was left at
+ * (back-place.ts), since Chromium goes to the chapter the address names.
+ * Returns the teardown.
  */
-export function startSectionAddress({
-  doc = document,
-}: SectionAddressOptions = {}): () => void {
+export function startSectionAddress(): () => void {
+  const doc = document;
   const view = doc.defaultView;
   if (view === null || typeof view.IntersectionObserver !== "function") {
     return () => undefined;
@@ -111,7 +110,8 @@ export function startSectionAddress({
   for (const chapter of chapters) observer.observe(chapter);
 
   const onScroll = () => {
-    if (armed || isCovered()) return;
+    if (isCovered()) return;
+    if (armed) return;
     armed = true;
     // The observer reports a chapter this scroll moved across the line after
     // the frame; two frames on, a scroll that moved none is written too.
@@ -121,6 +121,9 @@ export function startSectionAddress({
     });
   };
   win.addEventListener("scroll", onScroll, { passive: true });
+
+  const stopBackPlace = startBackPlace(win, isCovered);
+
   pageLeave.reset();
   win.addEventListener("popstate", pageLeave.reset);
   // A page the browser kept whole and shows again, after a move that ended
@@ -133,5 +136,6 @@ export function startSectionAddress({
     win.removeEventListener("popstate", pageLeave.reset);
     win.removeEventListener("pageshow", pageLeave.reset);
     win.cancelAnimationFrame(frame);
+    stopBackPlace();
   };
 }

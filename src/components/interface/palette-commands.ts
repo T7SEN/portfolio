@@ -24,8 +24,7 @@ export type PaletteRow = {
 export type GoRow = PaletteRow & { target: GoTarget };
 
 // REQ-PRIV-06: analytics is a setting beside Calm mode, On or Off, so the
-// choice stays in reach after the card has closed ([T7SEN, 14 Nov 2026] "At
-// P6, with analytics"; in Settings [T7SEN, 19 Nov 2026] "B · A setting").
+// choice stays in reach after the card has closed.
 export type SettingId = "background" | "ticks" | "tier" | "calm" | "analytics";
 export type SettingRow = PaletteRow & { id: SettingId };
 
@@ -86,8 +85,8 @@ export const GO_ROWS: readonly GoRow[] = [
 ];
 
 export const SETTING_ROWS: readonly SettingRow[] = [
-  // The two sound settings [T7SEN, 15 Nov 2026]: each found by "sound" or
-  // "mute", and by what it plays.
+  // The two sound settings: each found by "sound" or "mute", and by what it
+  // plays.
   {
     id: "background",
     value: "setting:background",
@@ -178,10 +177,9 @@ function fold(text: string): string {
 
 /**
  * The Go to rows listed before anything is typed, as artboard 7 lists them:
- * the full studies, then About and Contact [T7SEN, 15 Nov 2026] ("the
- * palette list is too long"). The short studies, the home page's chapters,
- * All work and the v1 archive show as soon as a search matches them, so
- * Settings and Actions stay in view on an empty search.
+ * the full studies, then About and Contact. Every other row shows as soon
+ * as a search matches it, so Settings and Actions stay in view on an empty
+ * search.
  */
 const GO_FIRST = new Set<string>([
   ...studies
@@ -241,7 +239,7 @@ const FALLBACK_REASONS: ReadonlySet<TierReason> = new Set([
  * changed. A forced flow reports "forced", or a fallback reason with a tier
  * below the one asked for; Auto never reports "forced". So a reading that
  * cannot come from the current choice is the old flow, and the palette shows
- * the choice alone until the new one draws (A14). The engine session marks
+ * the choice alone until the new one draws. The engine session marks
  * the store not ready the moment the choice changes, so the old flow's
  * reading is never ready by then; this check is the second line.
  */

@@ -10,6 +10,7 @@ import { MORPH_WORDS, studyMorph } from "@/lib/nav-direction";
 
 import { StudyBreadcrumb } from "./study-breadcrumb";
 import { StudyContents, type ContentsPart } from "./study-contents";
+import { StudyCredits } from "./study-credits";
 import { StudyDiagram } from "./study-diagram";
 import { StudyExcerpt } from "./study-excerpt";
 import { StudyFacts } from "./study-facts";
@@ -126,7 +127,7 @@ export function FullStudy({ study }: FullStudyProps) {
           <StudyContents label={studyPage.contents} parts={CONTENTS} />
           <div className="flex min-w-0 flex-col gap-14">
             {/* Each paragraph and sub-part rises on its own below the
-                first screen, as the mockup showed (REQ-MOT-05). */}
+                first screen (REQ-MOT-05). */}
             <StudyPart id={PART_IDS.problem} title={parts.problem}>
               <p data-reveal="" className={PROSE}>
                 {study.problem.problem}
@@ -177,8 +178,12 @@ export function FullStudy({ study }: FullStudyProps) {
             </StudyPart>
 
             <StudyPart id={PART_IDS.links} title={parts.links}>
-              <StudyLinks links={links} layout="row" />
+              <StudyLinks links={links} />
             </StudyPart>
+
+            {study.credits !== undefined && (
+              <StudyCredits credits={study.credits} />
+            )}
           </div>
         </div>
       </article>

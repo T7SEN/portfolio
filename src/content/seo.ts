@@ -14,7 +14,7 @@ const hero = heroCopy(STATIC_TIER);
 
 // Each description says what its page holds in words the page itself uses,
 // and is true on every device: none says the visitor's own device draws the
-// field (A14).
+// field.
 export const seo = {
   "/": {
     title: { whole: `${site.name}, ${hero.eyebrow}` },
@@ -24,11 +24,11 @@ export const seo = {
   "/about": {
     title: "About",
     description:
-      "T7SEN is a software architect with a pull towards security, WebGPU and three.js.",
+      "T7SEN is a software architect interested in security, WebGPU and three.js.",
   },
   "/contact": {
     title: "Contact",
-    description: `${pages.contact.intro} My CV is sent on request.`,
+    description: `Tell me what you are building, and I will reply by email. I send my CV on request.`,
   },
   "/privacy": { title: "Privacy", description: pages.privacy.intro },
   "/v1": {

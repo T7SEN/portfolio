@@ -48,8 +48,8 @@ export type StoryBridge = {
   setPasses(cards: readonly PassCard[] | null): void;
   /**
    * The contact sky as the page sees it (D-147), null when the chapter is
-   * away. A view whose moment, turn or tilt is not a finite number is
-   * dropped.
+   * away. For a view whose moment, turn or tilt is not a finite number null
+   * is sent in its place, so the sky goes back to the engine's own moment.
    */
   setSky(view: SkyView | null): void;
   /** Normalised device coordinates, -1 to 1 on both axes, y up. */

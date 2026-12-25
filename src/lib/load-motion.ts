@@ -3,7 +3,8 @@
 // module cache gives every caller the same gsap and the same ScrollTrigger,
 // so the scroll story and the smooth scroll share one ticker. The smooth
 // scroll runs on every desktop route and needs no SplitText, so it loads
-// through loadScrollTrigger; only the home page's story pays for SplitText.
+// through loadScrollTrigger; the home page's story and the other pages'
+// reveals need it, and load it through loadMotion.
 
 export async function loadScrollTrigger() {
   const [{ gsap }, { ScrollTrigger }] = await Promise.all([

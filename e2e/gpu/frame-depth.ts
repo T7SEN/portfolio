@@ -2,13 +2,13 @@ import type { Page } from "@playwright/test";
 
 import { colors } from "../../src/tokens/colors";
 
-// Gives a captured frame depth for its share card (REQ-SEO-02) [T7SEN,
-// 24 Dec 2026]. Each halftone dot of the frame is read once, with its own
-// size and colour, and drawn again as a lit bead in space: a shape's beads
-// stand in front of rows of darker ones, so it reads as a solid turned
-// towards the title, and the dim grid behind it becomes a back wall. The
-// shape is the frame's own: what is added is depth, the rows that make a
-// shape's sides, shading and the light round it.
+// Gives a captured frame depth for its share card (REQ-SEO-02). Each
+// halftone dot of the frame is read once, with its own size and colour, and
+// drawn again as a lit bead in space: a shape's beads stand in front of rows
+// of darker ones, so it reads as a solid turned towards the title, and the
+// dim grid behind it becomes a back wall. The shape is the frame's own: what
+// is added is depth, the rows that make a shape's sides, shading and the
+// light round it.
 
 type Point = readonly [x: number, y: number];
 
@@ -19,7 +19,10 @@ export type DepthPart = {
   forward: number;
   /** How far back its sides reach. */
   thick: number;
-  /** Only dots at least this bright, 0 to 1, belong to it. */
+  /**
+   * Of a shape's dots, only those at least this bright, 0 to 1, belong to
+   * it; the dim grid inside the outline always does.
+   */
   from?: number;
 };
 

@@ -67,7 +67,10 @@ export type SmoothScrollOptions = {
   pointer: PointerQuery | null;
   /** The menu and the palette: Lenis holds still while one is open. */
   overlay: Pick<OverlayStore, "getSnapshot" | "subscribe">;
-  /** Where the palette's scroll to a home chapter finds Lenis's glide. */
+  /**
+   * Where a glide to a part of the page (the palette, the skip links, the
+   * rail's names) finds Lenis.
+   */
   sections: Pick<SectionScroller, "setGlide">;
   /** Replaced by fakes in unit tests. */
   load?: () => Promise<SmoothScrollModules>;
@@ -135,7 +138,7 @@ function isEditable(target: EventTarget | null): boolean {
   );
 }
 
-// What the palette's scroll to a chapter marks its glide with.
+// What a glide to a part of the page marks itself with.
 const SECTION_GLIDE = "section";
 
 /**
@@ -162,7 +165,7 @@ function stopGlideBeforeNativeScroll(
     lenis.stop();
     lenis.start();
   };
-  // The palette's glide to a chapter goes on when the closing palette gives
+  // A glide to a part of the page goes on when the closing palette gives
   // focus back: that focus scrolls nothing (Radix focuses with
   // preventScroll), and a focus that does scroll is a scroll Lenis did not
   // write, which ends the glide in onScroll below.
@@ -316,8 +319,8 @@ export function createSmoothScroll({
       // a wheel outside a dialog moves nothing (lines 617 to 619). What the
       // palette does to the page, router.push to another page included,
       // happens while it holds, so no inertia carries over; start takes up
-      // the page where it then is (lines 690 to 704). The palette's glide
-      // to a chapter is marked, so a focus given back does not end it
+      // the page where it then is (lines 690 to 704). A glide to a
+      // part of the page is marked, so a focus given back does not end it
       // (scrollTo keeps userData until the glide ends, line 808).
       const hold = () => {
         const isOpen = overlay.getSnapshot() !== null;

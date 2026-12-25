@@ -102,6 +102,8 @@ export type StudyPageCopy = {
     wouldChange: Text;
     links: Text;
   };
+  /** The heading over a study's sources, after its seven parts. */
+  credits: Text;
   /** The subheads inside part 2. */
   problem: { constraints: Text; role: Text };
   /** A short study's four parts (REQ-CNT-04). */
@@ -137,7 +139,7 @@ export const pages = {
     work: {
       title: "Selected work",
       intro:
-        "Each study follows the same line: the problem, the build, the hard part, the result.",
+        "Each full study covers the problem, the build, the hard part and the result.",
       index: {
         label: "Open the full index",
         href: "/work",
@@ -147,13 +149,13 @@ export const pages = {
       readShort: "Read the short study",
       archive: {
         lead: "Looking for the old site?",
-        link: { label: "t7sen.com v1 lives in the archive", href: "/v1" },
+        link: { label: "t7sen.com v1 is in the archive", href: "/v1" },
       },
     },
     // The intro asks the visitor to do nothing, since the still grid of calm
     // mode and of a page with no script has no buttons, and it never speaks
     // of a field the visitor stirred, which tier 3 and calm do not let them
-    // do (A14). Each card's still and live face show its pass on the mark.
+    // do. Each card's still and live face show its pass on the mark.
     makingOf: {
       title: "How one frame is built",
       intro:
@@ -169,8 +171,7 @@ export const pages = {
     title: "Work",
     label: ["All work", "No 3D"],
     heading: "Work",
-    intro:
-      "Every project on one fast page. Full studies come first; short studies follow.",
+    intro: "The projects on this site, full studies first.",
     table: {
       headers: {
         number: "No.",
@@ -200,14 +201,14 @@ export const pages = {
       skills: "Tools I use",
       elsewhere: "Elsewhere",
     },
-    offerLabel: "Headline offer",
+    offerLabel: "Main service",
   },
   contact: {
     title: "Contact",
     label: ["Contact"],
     heading: "Tell me what you are building.",
     // The intro promises only a reply; the form beside it says the rest.
-    intro: "Tell me what you are building, and I will reply by email.",
+    intro: "Write to me here and I will reply by email.",
     address: {
       email: site.email,
       href: `mailto:${site.email}`,
@@ -220,7 +221,7 @@ export const pages = {
     },
     hiring: {
       title: "Hiring?",
-      text: "My CV is sent on request. Say which role it is for and I will email it.",
+      text: "I send my CV on request. Say which role it is for and I will email it.",
     },
   },
   v1: {
@@ -250,6 +251,7 @@ export const studyPage = {
     wouldChange: "What I would change",
     links: "Links",
   },
+  credits: "Credits",
   problem: { constraints: "Constraints", role: "Role" },
   shortParts: {
     what: "What it is",

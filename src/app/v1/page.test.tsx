@@ -34,11 +34,20 @@ describe("the v1 archive page", () => {
     const text = host.textContent ?? "";
     for (const words of [
       pages.v1.intro,
-      ...compare.before.facts,
-      ...compare.after.facts,
+      ...[compare.before, compare.after].flatMap((side) => [
+        side.title,
+        ...side.label,
+        ...side.facts,
+      ]),
+      gallery.views.desktop,
+      gallery.views.phone,
       compare.figure.note,
       ...gallery.notes,
-      ...gallery.shots.flatMap((shot) => [shot.caption, shot.leftOut]),
+      ...gallery.shots.flatMap((shot) => [
+        shot.title,
+        shot.caption,
+        shot.leftOut,
+      ]),
     ]) {
       expect(text).toContain(words);
     }
@@ -95,6 +104,24 @@ describe("the v1 archive page", () => {
         `${shot.caption}${shot.leftOut}`,
       );
     });
+  });
+
+  it("REQ-A11Y-01 with large text a phone picture is never wider than its column, and a long word in a side may break", () => {
+    const host = page();
+    for (const view of host.querySelectorAll("#gallery figure .w-52")) {
+      expect(view.classList.contains("max-w-full")).toBe(true);
+      expect(view.parentElement?.className).toMatch(
+        /(?:^| )grid-cols-\[minmax\(0,1fr\)\]/,
+      );
+    }
+    expect(host.querySelectorAll("#gallery figure .w-52")).toHaveLength(
+      gallery.shots.length,
+    );
+    const sides = [...host.querySelectorAll("#before-and-after li")];
+    expect(sides.length).toBeGreaterThan(0);
+    for (const side of host.querySelectorAll("#before-and-after li ul")) {
+      expect(side.parentElement?.className).toMatch(/wrap-anywhere/);
+    }
   });
 
   it("REQ-MOT-05 each side and each figure rises into view, and with scripts off nothing is hidden", () => {

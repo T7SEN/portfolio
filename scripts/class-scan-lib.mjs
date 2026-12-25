@@ -11,7 +11,7 @@ const VALUE = String.raw`(?:\d+(?:\.\d+)?|\d+/\d+|px|auto|full|\[[^\]]+\]|\([^)]
 
 // The physical utilities REQ-I18N-01 bans, as the class scan matches them.
 // inset-x, px, mx and the rest of the two-sided utilities are allowed.
-export const PHYSICAL_UTILITIES = [
+const PHYSICAL_UTILITIES = [
   new RegExp(`^(?:ml|mr|pl|pr)-${VALUE}$`),
   new RegExp(`^(?:left|right)-${VALUE}$`),
   new RegExp(`^scroll-(?:ml|mr|pl|pr)-${VALUE}$`),
@@ -27,7 +27,7 @@ const PHYSICAL_PROPERTY =
 const SIDE_VALUE_PROPERTY = /^(?:text-align|float|clear)$/;
 const SIDE_VALUE = /^(?:left|right)$/;
 
-export const SCANNED_EXTENSIONS = [
+const SCANNED_EXTENSIONS = [
   ".ts",
   ".tsx",
   ".mts",
@@ -145,7 +145,8 @@ export function isPhysicalDeclaration(property, value) {
   const name = property.trim().toLowerCase();
   if (PHYSICAL_PROPERTY.test(name)) return true;
   if (isAsymmetricShorthand(name, value)) return true;
-  return SIDE_VALUE_PROPERTY.test(name) && SIDE_VALUE.test(value.trim());
+  const side = value.replace(/!important\s*$/i, "").trim();
+  return SIDE_VALUE_PROPERTY.test(name) && SIDE_VALUE.test(side);
 }
 
 function kebab(name) {
@@ -263,13 +264,13 @@ export function findPhysicalInCss(text) {
   return hits.sort((a, b) => a.line - b.line);
 }
 
-export function scanFile(path, text = readFileSync(path, "utf8")) {
+function scanFile(path, text = readFileSync(path, "utf8")) {
   return extname(path) === ".css"
     ? findPhysicalInCss(text)
     : findPhysicalInSource(text, path);
 }
 
-export function filesUnder(dir) {
+function filesUnder(dir) {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter(
       (entry) =>

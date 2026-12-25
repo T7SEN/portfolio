@@ -90,17 +90,17 @@ import {
   type Grid,
 } from "./halftone-rules";
 
-// The halftone look (phase P3.5). The particles are splatted, one texel
-// each, into a target SPLAT_SUB texels a side per cell (field.ts, the splat
-// material); a gather pass sums each cell's tent from it; two small passes
-// blur the cells' density for the glow; one full-screen pass draws a dot
-// per cell, the glow, the backdrop lattice and the hero's dot. Every pass is
-// a plain render with additive blending or none, and reads its source with
-// textureLoad or a filtered texture read: no compute, no storage texture, no
-// atomics, so WebGL2 draws it exactly as WebGPU does (REQ-ENG-05). The
-// making-of pass viewer (passes.ts) reads the same targets after the frame.
+// The halftone look. The particles are splatted, one texel each, into a target
+// SPLAT_SUB texels a side per cell (field.ts, the splat material); a gather
+// pass sums each cell's tent from it; two small passes blur the cells' density
+// for the glow; one full-screen pass draws a dot per cell, the glow, the
+// backdrop lattice and the hero's dot. Every pass is a plain render with
+// additive blending or none, and reads its source with textureLoad or a
+// filtered texture read: no compute, no storage texture, no atomics, so WebGL2
+// draws it exactly as WebGPU does (REQ-ENG-05). The making-of pass viewer
+// (passes.ts) reads the same targets after the frame.
 
-export interface HeroDot {
+interface HeroDot {
   /** The dot's centre in CSS pixels from the canvas's top start corner. */
   x: number;
   y: number;
@@ -117,7 +117,7 @@ export interface HeroDot {
   swell: number;
 }
 
-export interface WorkFrame {
+interface WorkFrame {
   /** The frame's centre and half sizes in CSS pixels, y down. */
   x: number;
   y: number;
@@ -441,8 +441,9 @@ export function createHalftone(particleCount: number) {
       frameLight.value = frame.light;
     },
     /**
-     * How far a shape, the sheet or the contact sky has formed, 0 to 1: only
-     * their densest cells turn white (the strands never do).
+     * How far what turns white has formed, 0 to 1: a shape, the sheet, the
+     * contact sky, an easter egg's shape or a title being re-formed. Only
+     * its densest cells turn white (the strands never do).
      */
     setFormed(value: number) {
       formed.value = value;
@@ -495,7 +496,7 @@ export type Halftone = ReturnType<typeof createHalftone>;
 
 /**
  * Checks, before the first frame, that a half-float target can be drawn to
- * and blended (rule A11): two additive draws of CHECK_ALPHA must sum past 1
+ * and blended: two additive draws of CHECK_ALPHA must sum past 1
  * there. The sum less 1 is copied to an 8-bit target, which every backend
  * can read back. Any failure, or a value that says the sum was clamped or
  * not blended, means the soft field.

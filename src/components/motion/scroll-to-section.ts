@@ -213,9 +213,9 @@ export function createSectionScroller({
 const scroller = createSectionScroller();
 
 /**
- * Scrolls the page to one of its parts by id: the palette's way to a home
- * chapter while the visitor is on the home page. False when the part is not
- * on this page. See SectionScroller.
+ * Scrolls the page to one of its parts by id: the glide the palette, the skip
+ * links and the rail's names all go through, on every page. False when the part
+ * is not on this page. See SectionScroller.
  */
 export function scrollToSection(id: string): boolean {
   return scroller.scrollToSection(id);

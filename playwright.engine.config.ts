@@ -2,6 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3102;
 
+// Next.js allows one development server for each .next folder, so with one
+// already running this run cannot start its own: ENGINE_BASE_URL gives the
+// running server's address (http://localhost:3001) and none is started.
+const RUNNING = process.env.ENGINE_BASE_URL;
+
 // Local only: the engine page exists only on the development server, so this
 // run starts one and stops it when the run ends. The browser is headed, on
 // this machine's real GPU, because headless WebGL2 may render in software
@@ -16,7 +21,7 @@ export default defineConfig({
   timeout: 180_000,
   reporter: [["list"]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: RUNNING || `http://localhost:${PORT}`,
   },
   projects: [
     {
@@ -29,10 +34,12 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: `pnpm exec next dev --port ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: RUNNING
+    ? undefined
+    : {
+        command: `pnpm exec next dev --port ${PORT}`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: false,
+        timeout: 120_000,
+      },
 });

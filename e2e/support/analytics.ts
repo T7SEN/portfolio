@@ -16,12 +16,11 @@ import {
 } from "../../src/lib/analytics/consent-store";
 import { scriptsHolding } from "./tiers";
 
-// Analytics in the gate (phase P6, REQ-PRIV-01 to 06). The gate's build holds
-// a placeholder for the analytics key (scripts/build-e2e.mjs), so the site's
+// Analytics in the gate (REQ-PRIV-01 to 06). The gate's build holds a
+// placeholder for the analytics key (scripts/build-e2e.mjs), so the site's
 // analytics code runs as it does in Production. Every request it makes to the
-// service's hosts is answered here, by the test, and recorded: none leaves
-// this machine, and no test traffic can reach the one real project
-// (REQ-PRIV-05).
+// service's hosts is answered here, by the test, and recorded: none leaves this
+// machine, and no test traffic can reach the one real project (REQ-PRIV-05).
 
 /** Every host of the analytics service, whatever its region or purpose. */
 export const ANALYTICS_HOSTS =
@@ -32,7 +31,7 @@ export const ANALYTICS_HOSTS =
  * sent (posthog-js 1.447.3, lib/src/request-queue.js, DEFAULT_FLUSH_INTERVAL_MS).
  * "No request after the opt-out" means nothing once this has passed.
  */
-export const BATCH_MS = 3_000;
+const BATCH_MS = 3_000;
 
 /** Past the batch time, with room for a busy machine. */
 export const PAST_BATCH_MS = BATCH_MS + 2_000;

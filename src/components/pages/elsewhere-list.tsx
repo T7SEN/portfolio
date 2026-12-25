@@ -9,7 +9,7 @@ type ElsewhereListProps = {
   className?: string;
 };
 
-// GitHub, the stream and the CV on request. An address not supplied yet stays
+// T7SEN's other places and the CV on request. An address not supplied yet stays
 // visible text with its marker, never a link to nowhere (REQ-CNT-05); the CV
 // is never a file (REQ-CNT-08). The list rises into view as one block below
 // the first screen (REQ-MOT-05).

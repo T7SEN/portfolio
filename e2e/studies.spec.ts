@@ -13,7 +13,7 @@ test.beforeEach(async ({ context }) => {
 // The study pages in a real browser (REQ-CNT-03, REQ-CNT-04): the seven
 // parts in order, the facts row, the list of parts with the one being read,
 // the neighbours, the quotes with their permission, and the notices. The
-// short studies' one-screen fit and SystemSeven's status are in pages.spec.
+// short studies' one-screen fit and their In progress marks are in pages.spec.
 
 const PART_ORDER = [
   ["summary", studyPage.parts.summary],
@@ -304,10 +304,8 @@ for (const study of SHORT_STUDIES) {
     for (const [at, link] of study.links.entries()) {
       await expect(links.nth(at)).toHaveAttribute("href", link.href);
     }
-    if (study.inProgress) {
-      await expect(
-        article.getByText(studyPage.inProgress, { exact: true }),
-      ).toBeVisible();
-    }
+    await expect(
+      article.getByText(studyPage.inProgress, { exact: true }),
+    ).toHaveCount(study.inProgress ? 1 : 0);
   });
 }

@@ -298,8 +298,9 @@ const FRAMES: readonly Frame[] = [
   study("coup-online.png", "coup-online"),
   study("archelab.png", "archelab"),
   {
-    // The two short studies have no shape of their own, so they show the
-    // flow lines: here where the closed line opens from the start side.
+    // A short study has no shape of its own, so its card shows the flow
+    // lines. Two have their own part of them: here where the closed line
+    // opens from the start side.
     file: "t7sen-url.png",
     what: "the flow lines, the closed line's start side",
     view: { width: 1600, height: 1200 },
@@ -312,7 +313,7 @@ const FRAMES: readonly Frame[] = [
   },
   {
     // And here where it comes round at the end side, in a taller window.
-    file: "systemseven.png",
+    file: "t7ui.png",
     what: "the flow lines, the closed line's end side",
     view: { width: 1200, height: 1500 },
     at: { x: 510, y: 435 },

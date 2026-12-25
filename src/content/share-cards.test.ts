@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { headlines } from "./hero";
-import { studies, studyHref } from "./index";
+import { shortStudies, studies, studyHref } from "./index";
 import { pages } from "./pages";
 import { firstSentence, shareCards, studyShareCard } from "./share-cards";
 
@@ -13,19 +13,8 @@ import { firstSentence, shareCards, studyShareCard } from "./share-cards";
 const DASH_OR_BANG = /[\u2013\u2014!]|\x20-\x20/;
 const MARKER = /\[(?:FILL|CONFIRM)/;
 
-const PICTURES = [
-  "home.png",
-  "work.png",
-  "making-of.png",
-  "coup-online.png",
-  "archelab.png",
-  "t7sen-url.png",
-  "systemseven.png",
-  "about.png",
-  "contact.png",
-  "privacy.png",
-  "v1.png",
-];
+/** The one picture cards may share, for a short study with none of its own. */
+const SHARED = "t7sen-url.png";
 
 const entries = Object.entries(shareCards);
 
@@ -57,7 +46,7 @@ describe("share cards", () => {
         join(process.cwd(), "src/app", folder, "opengraph-image.tsx"),
         "utf8",
       );
-      // The five studies share one file, so each page names its card's alt
+      // The studies share one file, so each page names its card's alt
       // text itself (src/lib/page-metadata.ts).
       expect(source.includes("export const alt ="), folder).toBe(
         folder !== "work/[slug]",
@@ -81,14 +70,32 @@ describe("share cards", () => {
     }
   });
 
-  it("REQ-SEO-02: gives every card its own picture from the list, no two the same", () => {
-    expect(entries.map(([, card]) => card.picture)).toEqual(PICTURES);
-    const pictures = PICTURES.map((file) =>
+  it("REQ-SEO-02: gives every card its own picture, but for short studies that share the flow lines", () => {
+    const shorts = new Set<string>(
+      shortStudies.map(({ slug }) => studyHref(slug)),
+    );
+    // Named after the page, or the shared one on a short study.
+    for (const [path, { picture }] of entries) {
+      const own = path === "/" ? "home.png" : `${path.split("/").at(-1)}.png`;
+      const allowed = shorts.has(path) ? [own, SHARED] : [own];
+      expect(allowed, path).toContain(picture);
+    }
+    // No picture is unused, none is missing, and no two hold the same bytes.
+    const used = [...new Set(entries.map(([, { picture }]) => picture))];
+    const files = readdirSync(join(process.cwd(), "assets/og"));
+    expect([...files].sort()).toEqual([...used].sort());
+    const pictures = files.map((file) =>
       createHash("sha256")
         .update(readFileSync(join(process.cwd(), "assets/og", file)))
         .digest("hex"),
     );
-    expect(new Set(pictures).size).toBe(PICTURES.length);
+    expect(new Set(pictures).size).toBe(files.length);
+  });
+
+  it("REQ-SEO-02: a short study's card says its listing's line, with no entry of its own", () => {
+    for (const { slug, listing } of shortStudies) {
+      expect(shareCards[studyHref(slug)].line).toBe(listing.line);
+    }
   });
 
   it.each(entries)("REQ-SEO-02: %s has short, finished words", (path, card) => {
@@ -107,12 +114,6 @@ describe("share cards", () => {
 
   it("REQ-CNT-10: the home card claims nothing about the viewer's GPU", () => {
     expect(shareCards["/"].title).toBe(headlines.still);
-  });
-
-  it("REQ-CNT-04: SystemSeven's card says it is in progress and not running", () => {
-    const card = shareCards["/work/systemseven"];
-    expect(card.label).toEqual(["In progress", "Discord"]);
-    expect(card.line).toContain("not running yet");
   });
 
   it("REQ-SEO-02: the lines written for a card keep to their page's words", () => {

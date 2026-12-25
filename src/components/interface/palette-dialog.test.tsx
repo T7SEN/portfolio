@@ -326,8 +326,10 @@ describe("PaletteDialog", () => {
     );
     await type("url");
     expect(labels()).toContain("t7sen-url");
-    await type("systemseven");
-    expect(labels()).toContain("SystemSeven");
+    for (const study of studies.filter(({ kind }) => kind === "short")) {
+      await type(study.title.toLowerCase());
+      expect(labels()).toContain(study.title);
+    }
     await type("v1");
     expect(labels()).toContain("v1 archive");
     await type("all work");

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { studies } from "./index";
+import { shortStudies, studies } from "./index";
 import { seo, studySeo } from "./seo";
 import type { Seo } from "./seo";
+import { studyInProgress } from "./unfinished.fixture";
 
 const entries: readonly Seo[] = [
   ...Object.values(seo),
@@ -23,10 +24,9 @@ describe("titles and descriptions", () => {
       "Privacy",
       "v1 archive",
       "Making-of",
-      "Coup Online study",
-      "ArcheLab study",
-      "t7sen-url study",
-      "SystemSeven study",
+      ...studies
+        .filter(({ slug }) => slug !== "making-of")
+        .map(({ title }) => `${title} study`),
     ]);
   });
 
@@ -49,9 +49,11 @@ describe("titles and descriptions", () => {
     expect(seo["/"].description).toContain("built for your GPU.");
   });
 
-  it("REQ-CNT-04 SystemSeven's description says it is not running", () => {
-    const study = studies.find(({ slug }) => slug === "systemseven");
-    if (study === undefined) throw new Error("SystemSeven has no study");
-    expect(studySeo(study).description).toContain("not running yet");
+  it("REQ-CNT-04 a short study's description is its listing's own words, so T7UI's says beta", () => {
+    for (const study of [...shortStudies, studyInProgress]) {
+      expect(studySeo(study).description).toBe(study.listing.what);
+    }
+    const beta = shortStudies.find(({ slug }) => slug === "t7ui");
+    expect(beta && studySeo(beta).description).toContain("in beta");
   });
 });

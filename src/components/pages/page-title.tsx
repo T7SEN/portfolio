@@ -17,7 +17,10 @@ export function PageTitle({ label, id, children, className }: PageTitleProps) {
   return (
     <div className={cx("flex flex-col gap-3.5", className)}>
       <Label parts={label} />
-      <h1 id={id} className="font-display text-title font-bold wrap-anywhere">
+      <h1
+        id={id}
+        className="font-display text-title font-bold text-balance wrap-anywhere"
+      >
         {children}
       </h1>
     </div>

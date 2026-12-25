@@ -7,7 +7,10 @@ import { paletteButtonName, paletteInvite, site } from "./site";
 
 describe("menu copy", () => {
   it("REQ-NAV-03 the label over the list counts the studies in the index", () => {
-    expect(menuCopy.workLabel(studies.length)).toEqual(["Work", "5 projects"]);
+    expect(menuCopy.workLabel(studies.length)).toEqual([
+      "Work",
+      `${studies.length} projects`,
+    ]);
   });
 
   it("REQ-NAV-03 the link row is Home, About, Contact, All work no 3D, v1 archive and GitHub, each a page of this site or a full address", () => {

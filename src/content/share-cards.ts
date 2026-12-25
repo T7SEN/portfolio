@@ -2,10 +2,10 @@ import { SITE_HOST } from "@/lib/page-metadata";
 
 import { about } from "./about";
 import { heroCopy, STATIC_TIER } from "./hero";
-import { getStudy, studyHref } from "./index";
+import { getStudy, shortStudies, studyHref } from "./index";
 import { pages, studyPage } from "./pages";
 import type { seo } from "./seo";
-import type { MonoLabel, StudySlug, Text } from "./types";
+import type { MonoLabel, ShortSlug, StudySlug, Text } from "./types";
 
 /** Every page that can be shared, so a page with no card does not compile. */
 export type CardPath = keyof typeof seo | ReturnType<typeof studyHref>;
@@ -47,7 +47,12 @@ function card(path: CardPath, { shape, ...words }: CardWords): ShareCard {
   };
 }
 
-function studyCard(slug: StudySlug, line: Text, shape: Text): ShareCard {
+function studyCard(
+  slug: StudySlug,
+  line: Text,
+  shape: Text,
+  picture: ShareCard["picture"] = `${slug}.png`,
+): ShareCard {
   const study = getStudy(slug);
   if (!study) throw new Error(`No study: ${slug}`);
   // A study in progress says so here too, so its card never reads as a
@@ -60,7 +65,7 @@ function studyCard(slug: StudySlug, line: Text, shape: Text): ShareCard {
     label: [kind, study.tag],
     title: study.title,
     line,
-    picture: `${slug}.png`,
+    picture,
     shape,
   });
 }
@@ -74,6 +79,25 @@ function listed(slug: StudySlug): { line: Text; what: Text } {
 // The short studies form no shape in the field, so their cards show its
 // dotted flow lines.
 const FLOW = "dotted flow lines";
+
+/** The flow lines a short study with no picture of its own shows. */
+const SHARED_PICTURE = "t7sen-url.png";
+
+/** The short studies whose flow lines are a picture of their own. */
+const OWN_PICTURES: Partial<Record<ShortSlug, ShareCard["picture"]>> = {
+  "t7sen-url": SHARED_PICTURE,
+  t7ui: "t7ui.png",
+};
+
+// Every short study in the list gets its card here, with its listing's line,
+// so a new one needs no entry of its own. The list cannot tell the compiler
+// that it holds every short slug, so share-cards.test.ts checks the paths.
+const shortCards = Object.fromEntries(
+  shortStudies.map(({ slug, listing }) => [
+    studyHref(slug),
+    studyCard(slug, listing.line, FLOW, OWN_PICTURES[slug] ?? SHARED_PICTURE),
+  ]),
+) as Record<`/work/${ShortSlug}`, ShareCard>;
 
 const v1 = pages.work.table.v1;
 
@@ -112,12 +136,7 @@ export const shareCards: Readonly<Record<CardPath, ShareCard>> = {
     firstSentence(listed("archelab").line),
     "a chat message",
   ),
-  "/work/t7sen-url": studyCard("t7sen-url", listed("t7sen-url").line, FLOW),
-  "/work/systemseven": studyCard(
-    "systemseven",
-    listed("systemseven").what,
-    FLOW,
-  ),
+  ...shortCards,
   "/about": card("/about", {
     label: pages.about.label,
     title: pages.about.heading,

@@ -21,7 +21,7 @@ export type WorkTable = {
     builtWith: Text;
     study: Text;
   };
-  /** The last row, after the five studies. */
+  /** The last row, after the studies. */
   v1: {
     number: Text;
     title: Text;

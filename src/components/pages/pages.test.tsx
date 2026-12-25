@@ -263,13 +263,15 @@ describe("StudyTable", () => {
     }
   });
 
-  it("REQ-A11Y-06 study links are in the text colour with a glow arrow; the study in progress keeps the glow and says so", () => {
+  it("REQ-A11Y-06 study links are in the text colour with a glow arrow; a study in progress keeps the glow and says so", () => {
     for (const row of bodyRows(table())) {
       const link = row.querySelector("a");
       const arrow = link?.querySelector('[aria-hidden="true"]');
       const study = studies.find(
         (entry) => entry.slug === row.getAttribute("data-study"),
       );
+      // No real study may be in progress: study-in-progress.test.tsx draws a
+      // made-up one in this table.
       const inProgress = study?.kind === "short" && study.inProgress;
 
       expect(classesOf(link)).toEqual(
@@ -283,15 +285,14 @@ describe("StudyTable", () => {
         row.querySelector("a")?.textContent?.replace("→", ""),
       );
       expect(classesOf(arrow ?? null)).not.toContain("underline");
-      if (inProgress) {
-        expect(link?.getAttribute("data-state")).toBe("in-progress");
-        expect(classesOf(link)).toContain("text-glow");
+      expect(link?.getAttribute("data-state")).toBe(
+        inProgress ? "in-progress" : null,
+      );
+      expect(classesOf(link)).toContain(inProgress ? "text-glow" : "text-text");
+      if (study !== undefined) {
         expect(link?.textContent).toContain(study.listing.studyLabel);
-      } else {
-        expect(link?.hasAttribute("data-state")).toBe(false);
-        expect(classesOf(link)).toContain("text-text");
-        expect(classesOf(arrow)).toContain("text-glow");
       }
+      if (!inProgress) expect(classesOf(arrow)).toContain("text-glow");
     }
   });
 });
@@ -380,24 +381,23 @@ describe("/about", () => {
     expect(
       site?.querySelector('[aria-hidden="true"]')?.textContent?.trim(),
     ).toBe("↗");
-    expect(about.elsewhere.slice(0, 2)).toEqual([...about.links]);
+    expect(about.elsewhere.slice(0, about.links.length)).toEqual([
+      ...about.links,
+    ]);
   });
 
-  it("REQ-CNT-05 an address not supplied yet shows as its label and marker, never as a link", () => {
+  // An address not supplied yet: waiting-link.test.tsx, with a made-up one.
+  it("REQ-CNT-05 every address of Elsewhere is a link, and no marker shows", () => {
     const host = page();
     const hrefs = [...host.querySelectorAll("a")].map((link) =>
       link.getAttribute("href"),
     );
 
-    expect(about.links.some((link) => isMarker(link.href))).toBe(true);
-    for (const link of about.links) {
-      if (isMarker(link.href)) {
-        expect(hrefs).not.toContain(link.href);
-        expect(host.textContent).toContain(`${link.label} ${link.href}`);
-      } else {
-        expect(hrefs).toContain(link.href);
-      }
+    for (const link of about.elsewhere) {
+      expect(isMarker(link.href)).toBe(false);
+      expect(hrefs).toContain(link.href);
     }
+    expect(host.textContent).not.toMatch(/\[(?:FILL|CONFIRM)/);
   });
 
   it("REQ-CNT-11 What I build shows both headline offers as framed cards with their descriptions, then the also line", () => {
@@ -847,6 +847,7 @@ describe("Colour and direction", () => {
       "label",
       "start",
       "center",
+      "balance",
       "dashed",
       "t",
       "b",

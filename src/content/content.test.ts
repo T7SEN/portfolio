@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -27,6 +27,7 @@ import { passViewer } from "./passes";
 import { services } from "./services";
 import { copyright, site } from "./site";
 import type { FullStudy, Link, ShortStudy, Tier } from "./types";
+import { studyInProgress, waitingLink } from "./unfinished.fixture";
 
 function strings(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -68,17 +69,27 @@ const everything = {
 };
 
 describe("study index", () => {
-  it("REQ-CNT-07 lists the studies as making-of, Coup Online, ArcheLab, t7sen-url, SystemSeven", () => {
-    const order = [
-      "making-of",
-      "coup-online",
-      "archelab",
-      "t7sen-url",
-      "systemseven",
-    ];
+  it("REQ-CNT-07 lists the studies as making-of, Coup Online, ArcheLab, t7sen-url, T7UI", () => {
+    const order = ["making-of", "coup-online", "archelab", "t7sen-url", "t7ui"];
     expect(studies.map((study) => study.slug)).toEqual(order);
     expect(studySlugs).toEqual(order);
-    expect(studySlugs.map(studyNumber)).toEqual(["01", "02", "03", "04", "05"]);
+  });
+
+  it("REQ-CNT-07 numbers the studies by their place, in two digits", () => {
+    expect(studySlugs.map(studyNumber)).toEqual(
+      studySlugs.map((_slug, index) => String(index + 1).padStart(2, "0")),
+    );
+    expect(studyNumber("making-of")).toBe("01");
+  });
+
+  it("REQ-CNT-07 lists every study that has a content file, once, the file named after its slug", () => {
+    const files = readdirSync(join(process.cwd(), "src/content/studies")).map(
+      (file) => file.replace(/\.ts$/, ""),
+    );
+    expect(
+      [...studySlugs].sort(),
+      "src/content/index.ts lists a study for each file in src/content/studies",
+    ).toEqual(files.sort());
   });
 
   it("REQ-CNT-07 finds each study by slug and links it under /work", () => {
@@ -89,15 +100,14 @@ describe("study index", () => {
     expect(getStudy("v1")).toBeUndefined();
   });
 
-  it("REQ-CNT-03 three full studies lead and two short studies follow", () => {
-    expect(studies.map((study) => study.kind)).toEqual([
-      "full",
-      "full",
-      "full",
-      "short",
-      "short",
-    ]);
-    expect([...fullStudies, ...shortStudies]).toEqual([...studies]);
+  it("REQ-CNT-03 REQ-CNT-07 the full studies lead and the short studies follow", () => {
+    expect(fullStudies.length).toBeGreaterThan(0);
+    expect(shortStudies.length).toBeGreaterThan(0);
+    for (const study of fullStudies) expect(study.kind).toBe("full");
+    for (const study of shortStudies) expect(study.kind).toBe("short");
+    // The two lists keep the index's order, so a short study placed before a
+    // full one shows here.
+    expect(studies).toEqual([...fullStudies, ...shortStudies]);
   });
 
   it("REQ-CNT-03 every full study holds all seven parts with a three-line summary", () => {
@@ -141,14 +151,15 @@ describe("study listings", () => {
       expect(study.listing.studyLabel).toBe("Full study");
       expect(study.listing.metrics.length).toBeGreaterThan(0);
     }
-    expect(short("t7sen-url").listing).toMatchObject({
-      kind: "Short-form",
-      studyLabel: "Short study",
-    });
-    expect(short("systemseven").listing).toMatchObject({
-      kind: "In progress",
-      studyLabel: "In progress",
-    });
+    // The made-up study keeps the In progress half of the rule checked while
+    // no real one is in progress.
+    for (const { inProgress, listing } of [...shortStudies, studyInProgress]) {
+      expect(listing).toMatchObject(
+        inProgress
+          ? { kind: "In progress", studyLabel: "In progress" }
+          : { kind: "Short-form", studyLabel: "Short study" },
+      );
+    }
   });
 
   it("REQ-CNT-01 the rows carry the accepted lines and stacks as written", () => {
@@ -166,9 +177,11 @@ describe("study listings", () => {
       stack: ["Next.js", "Static", "Zero cost"],
       builtWith: "Next.js 16, static, Vercel",
     });
-    expect(short("systemseven").listing).toMatchObject({
-      line: "A custom Discord bot for my stream's server, starting with stream notifications.",
-      stack: ["TypeScript", "discord.js 14", "Sentry"],
+    expect(short("t7ui").listing).toMatchObject({
+      line: "A Football Manager 27 plugin that shows numbers instead of words.",
+      stack: ["C#", "BepInEx 6", "HarmonyX"],
+      what: "An unofficial Football Manager 27 plugin in beta: condition, sharpness and jadedness as coloured numbers.",
+      builtWith: "C#, BepInEx 6, HarmonyX",
     });
     expect(short("t7sen-url").listing.builtWith).toBe(
       "Next.js 16, React 19, Tailwind 4",
@@ -208,15 +221,18 @@ describe("study listings", () => {
     expect(full("archelab").listing.secondary?.href).toBe(
       full("archelab").links.live.href,
     );
-    const repo = short("t7sen-url").listing.secondary;
-    expect(repo).toEqual({
+    expect(short("t7sen-url").listing.secondary).toEqual({
       label: "Repo",
       href: "https://github.com/T7SEN/t7sen-url",
     });
-    expect(short("t7sen-url").links.map((link) => link.href)).toContain(
-      repo?.href,
-    );
-    expect(short("systemseven").listing.secondary).toBeUndefined();
+    for (const { listing, links: own } of shortStudies) {
+      if (listing.secondary === undefined) continue;
+      expect(own.map((link) => link.href)).toContain(listing.secondary.href);
+    }
+    expect(short("t7ui").listing.secondary).toEqual({
+      label: "Repo",
+      href: "https://github.com/T7SEN/fm-t7ui",
+    });
   });
 
   it("REQ-CNT-06 ArcheLab's row quote is the player's recorded quote, the same as on its study", () => {
@@ -329,37 +345,45 @@ describe("tier readout", () => {
 });
 
 describe("short studies", () => {
-  it("REQ-CNT-04 SystemSeven is in progress and says it is built, not running", () => {
-    const study = short("systemseven");
-    if (!study.inProgress) {
-      throw new Error("SystemSeven must be an in-progress short study");
+  it("REQ-CNT-04 T7UI says it is a beta wherever it says what it is, and gives no version, which would go stale", () => {
+    const study = short("t7ui");
+    expect(study.inProgress).toBe(false);
+    expect(study.what).toContain("in beta");
+    expect(study.listing.what).toContain("in beta");
+    for (const text of strings(study)) {
+      expect(text).not.toMatch(/\d+\.\d+\.\d+|beta\.\d/i);
     }
-    expect(study.status).toBe("Built, not running: no live features yet.");
-    expect(study.listing.what).toContain("Built, not running yet.");
+  });
+
+  it("REQ-CNT-04 T7UI links its repository and its releases", () => {
+    expect(short("t7ui").links).toEqual([
+      {
+        label: "github.com/T7SEN/fm-t7ui",
+        href: "https://github.com/T7SEN/fm-t7ui",
+      },
+      { label: "Releases", href: "https://github.com/T7SEN/fm-t7ui/releases" },
+    ]);
   });
 
   it("REQ-CNT-04 t7sen-url is not in progress", () => {
     expect(short("t7sen-url").inProgress).toBe(false);
   });
 
-  it("REQ-CNT-04 each short study has what, why and stack, and a shipped one its links", () => {
-    for (const study of shortStudies) {
-      expect(study.what).not.toBe("");
-      expect(study.why).not.toBe("");
+  it("REQ-CNT-04 each short study has what, why and stack; a shipped one has its links, one in progress its status", () => {
+    for (const study of [...shortStudies, studyInProgress]) {
+      expect(study.what.trim()).not.toBe("");
+      expect(study.why.trim()).not.toBe("");
       expect(study.stack.length).toBeGreaterThan(0);
-      if (!study.inProgress) expect(study.links.length).toBeGreaterThan(0);
+      if (study.inProgress) expect(study.status.trim()).not.toBe("");
+      else expect(study.links.length).toBeGreaterThan(0);
     }
-  });
-
-  it("REQ-CNT-04 SystemSeven has no links: its repository is private and nothing runs yet", () => {
-    expect(short("systemseven").links).toEqual([]);
-    expect(short("systemseven").listing.secondary).toBeUndefined();
   });
 });
 
 describe("no invented proof", () => {
   it("REQ-CNT-05 every marker names what is missing", () => {
-    const texts = strings(everything);
+    // The made-up link keeps the rule checked while no real copy waits.
+    const texts = [...strings(everything), waitingLink.href];
     const markers = texts.flatMap(
       (text) => text.match(/\[(?:FILL|CONFIRM)[^\]]*\]?/g) ?? [],
     );
@@ -637,15 +661,17 @@ describe("recorded facts", () => {
     }
   });
 
-  it("REQ-CNT-05 no marker is left in the studies, and SystemSeven's why is T7SEN's approved line", () => {
+  it("REQ-CNT-05 no marker is left in the studies, and each short study's why is T7SEN's agreed line", () => {
     const markers = strings(studies).filter((text) =>
       /\[(?:FILL|CONFIRM)/.test(text),
     );
     expect(markers).toEqual([]);
-    expect(short("systemseven").why).toBe(
-      "A bot of my own for my stream's Discord server, starting with stream notifications.",
+    expect(short("t7ui").why).toBe(
+      "To read a squad's condition at a glance, in a mod built for game updates: a feature that keeps failing switches itself off and the game carries on.",
     );
-    expect(isMarker(short("systemseven").why)).toBe(false);
+    expect(short("t7sen-url").why).toBe(
+      "My links in one place on my own domain, with short links that show what people click.",
+    );
   });
 });
 
@@ -668,20 +694,15 @@ describe("ArcheLab", () => {
 });
 
 describe("about", () => {
-  it("REQ-CNT-08 the streamer thread is told in T7SEN's accepted words", () => {
-    expect(about.heading).toBe("Real time, on and off stream.");
+  it("REQ-CNT-08 the real-time thread is told in T7SEN's agreed words", () => {
+    expect(about.heading).toBe("Real time, end to end.");
     expect(about.paragraphs).toEqual([
-      "I'm T7SEN, a software architect who also streams competitive games. Streaming is real time with an audience: every frame has to land, and people leave the moment it stalls.",
+      "I'm T7SEN, a software architect. I like software that runs in real time: every frame has to land, and people leave the moment it stalls.",
       "I build for the web the same way, with a pull towards security, WebGPU and three.js.",
     ]);
-    // Live performance, real-time systems and a sense for audiences.
-    const thread = about.paragraphs.join(" ");
-    for (const point of ["streams", "real time", "audience"]) {
-      expect(thread).toContain(point);
-    }
   });
 
-  it("REQ-CNT-08 the skills sit in four labelled groups", () => {
+  it("REQ-CNT-08 the skills sit in five labelled groups", () => {
     expect(about.skills).toEqual([
       { label: "Graphics", items: ["WebGPU", "TSL", "three.js"] },
       { label: "Motion", items: ["GSAP", "Lenis"] },
@@ -690,19 +711,18 @@ describe("about", () => {
         label: "Real-time backends",
         items: ["Cloudflare Workers", "Durable Objects"],
       },
+      { label: "Desktop", items: ["Rust", "Tauri 2", "C#"] },
     ]);
   });
 
-  it("REQ-CNT-05 GitHub links to its profile and the stream waits for its address", () => {
-    const [github, stream] = about.links;
-    expect(github).toEqual({
-      label: "GitHub",
-      href: "https://github.com/T7SEN",
-    });
-    expect(github).toEqual(site.github);
-    expect(stream.label).toBe("Stream");
-    expect(isMarker(stream.href)).toBe(true);
-    expect(stream.href).toContain("the stream channel URL");
+  it("REQ-CNT-05 the links are GitHub, then links.t7sen.com on /about, each with its address", () => {
+    const github = { label: "GitHub", href: "https://github.com/T7SEN" };
+    expect(about.links).toEqual([github]);
+    expect(site.github).toEqual(github);
+    expect(about.elsewhere).toEqual([
+      github,
+      { label: "links.t7sen.com", href: "https://links.t7sen.com" },
+    ]);
   });
 
   it("REQ-CNT-08 the CV is on request through /contact, with no file anywhere", () => {
@@ -724,7 +744,7 @@ describe("services", () => {
       "Interactive campaigns and web games",
     ]);
     expect(services.also).toBe(
-      "Also: full sites with motion, creator tools and Discord bots.",
+      "Also: full sites with motion, creator tools, desktop apps and Discord bots.",
     );
   });
 

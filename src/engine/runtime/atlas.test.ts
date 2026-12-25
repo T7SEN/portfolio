@@ -54,7 +54,7 @@ describe("the shape atlas", () => {
   test("REQ-SCR-07 REQ-SCR-01 REQ-NAV-05 holds exactly the mark, the wordmark, the three full studies' shapes and the gg egg's letters, each in its own band of rows, at a size every WebGL2 device reads", () => {
     expect(ATLAS_SHAPES).toEqual(IDS);
     expect(ATLAS_SHAPES).not.toContain("t7sen-url");
-    expect(ATLAS_SHAPES).not.toContain("systemseven");
+    expect(ATLAS_SHAPES).not.toContain("t7ui");
     expect(real.width).toBe(ATLAS_WIDTH);
     expect(real.width).toBeLessThanOrEqual(2048);
     expect(real.height).toBe(ROWS_PER_SHAPE * ATLAS_SHAPES.length);

@@ -11,6 +11,7 @@ import {
 
 import HomePage from "@/app/page";
 import { SLIDE_MOVED } from "@/components/home/pass-slide";
+import { about } from "@/content/about";
 import type { ChapterId, PassCard, Stage, Stages } from "@/engine/types";
 import type { CalmSnapshot } from "@/lib/calm-store";
 
@@ -474,7 +475,7 @@ describe("chapter title reveals", () => {
     expect(titles().map((title) => title.textContent)).toEqual([
       "Selected work",
       "How one frame is built",
-      "Real time, on and off stream.",
+      about.heading,
       "Send a message.",
     ]);
     expect(root.querySelector("h1")?.hasAttribute("data-story-title")).toBe(
@@ -602,7 +603,7 @@ describe("chapter title reveals", () => {
     const fades = titleTweens(fake).slice(4);
     expect(fades.map((tween) => tween.elements[0]?.textContent)).toEqual([
       "How one frame is built",
-      "Real time, on and off stream.",
+      about.heading,
       "Send a message.",
     ]);
     for (const tween of fades) expect(tween.from).toEqual({ opacity: 0 });

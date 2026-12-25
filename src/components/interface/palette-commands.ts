@@ -39,13 +39,13 @@ export type TierRow = PaletteRow & { choice: PaletteTierChoice };
 const SECTION_KEYWORDS: Record<PaletteSection, readonly string[]> = {
   work: ["home", "chapter", "selected work", "projects"],
   "making-of": ["home", "chapter", "passes", "render"],
-  about: ["home", "chapter", "streamer"],
+  about: ["home", "chapter"],
   contact: ["home", "chapter", "message", "email", "hire"],
 };
 
 const PAGE_KEYWORDS: Record<string, readonly string[]> = {
   "/work": ["index", "list", "projects", "studies"],
-  "/about": ["bio", "streamer", "developer", "software", "architect"],
+  "/about": ["bio", "developer", "software", "architect"],
   "/contact": ["message", "email", "hire"],
   "/v1": ["old", "previous", "version", "first site"],
   // Not "analytics", "tracking" or "posthog": those find the analytics

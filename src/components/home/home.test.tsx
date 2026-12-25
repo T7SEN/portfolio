@@ -1245,7 +1245,7 @@ describe("WorkSection", () => {
     ]);
   });
 
-  it("REQ-CNT-04 the short studies are cards after the rows, not steps, the in-progress one marked", () => {
+  it("REQ-CNT-04 the short studies are cards after the rows, not steps, and only one in progress is marked", () => {
     const work = section();
     const cards = [...(work?.querySelectorAll("ul > li > article") ?? [])];
     expect(cards.map((card) => card.querySelector("h3")?.textContent)).toEqual(
@@ -1255,7 +1255,9 @@ describe("WorkSection", () => {
       expect(card.closest("[data-work-step]")).toBeNull();
       expect(card.querySelector('[data-stage="frame"]')).toBeNull();
     }
-    expect(cards[1]?.textContent).toContain("In progress");
+    expect(
+      cards.map((card) => card.textContent?.includes("In progress")),
+    ).toEqual(shortStudies.map((study) => study.inProgress));
   });
 
   it("REQ-CNT-09 the old site is one line away", () => {
@@ -1348,7 +1350,7 @@ describe("MakingOfSection", () => {
 describe("AboutSection", () => {
   const section = () => render(<AboutSection />).querySelector("section");
 
-  it("REQ-CNT-08 REQ-SCR-05 holds the title, the streamer thread as the intro, and the skills under their labels", () => {
+  it("REQ-CNT-08 REQ-SCR-05 holds the title, the real-time thread as the intro, and the skills under their labels", () => {
     const about_ = section();
     const heading = about_?.querySelector("h2");
     expect(heading?.textContent).toBe(about.heading);
@@ -1368,19 +1370,19 @@ describe("AboutSection", () => {
     );
   });
 
-  it("REQ-CNT-05 REQ-CNT-08 GitHub and the CV request are pills; the stream address not supplied yet is text, never a link", () => {
+  it("REQ-CNT-05 REQ-CNT-08 every address supplied and the CV request are pills, and nothing else is a link", () => {
     const about_ = section();
     const links = [...(about_?.querySelectorAll("a") ?? [])].map((link) => [
       linkName(link),
       link.getAttribute("href"),
     ]);
-    const [github, stream] = about.links;
     expect(links).toEqual([
-      [github.label, github.href],
+      ...about.links
+        .filter((link) => !isMarker(link.href))
+        .map((link) => [link.label, link.href]),
       [about.cv.ask.label, "/contact"],
     ]);
-    expect(isMarker(stream.href)).toBe(true);
-    expect(about_?.textContent).toContain(`${stream.label} ${stream.href}`);
+    // An address not supplied yet: waiting-link.test.tsx.
   });
 
   it("REQ-SCR-01 leaves room above the words for the field's strands, and none after them", () => {

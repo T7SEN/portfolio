@@ -807,3 +807,18 @@ Added after the rerun (D-246). Only what it touches was tested, on a new build.
 - The seo, smoke, security and pages specs, desktop and phone: 272 passed, the icon's own test among them.
 - Not run: the full gate again, and the icon on an iPhone, which waits for P9.
 - Covers: REQ-SEO-05, REQ-PERF-04, REQ-SEC-02.
+
+## 2026-12-25 P8.5 Content change
+
+Streaming out, T7UI in SystemSeven's place, the Desktop skills, the lists and short cards made from one list, the balanced page titles (D-247). Production build rJTj04UwXCwMcmflomIxj, a game open. Only the parts touched were tested: the full gate comes with the final stage.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (522 files), the class scan (437 files), pnpm build:e2e and pnpm budget (largest first load 193.9 KB of 200, 13 routes): exit 0.
+- Unit tests of the changed files and of every file that imports them: 45 files, 1,349 passed, 1 failed. The new balanced title's class was read as a colour by the test of the pages' colours; the class joined that test's list of names that are not colours, and the pages' tests passed again, 52.
+- Before that, a made-up sixth and seventh short study in the list: 2,054 passed and 1 failed, the test of the exact order, which must. Each step left out in turn (the slug, the order, the list) failed a check that names the file. Both studies were then removed, and the three files they had changed were the same, byte for byte, as before.
+- Browser tests, desktop and phone, the 15 specs that read the change: 689 passed, 34 skipped by design, 7 failed. Each of the seven was a wait that ran out, three of them in the desktop project's first minutes. Alone, three times each on both projects: 42 passed.
+- After the home chapter titles were balanced too, on build cufU1prjJGUURVZeUEE6h: unit tests of the home, pages, site, story, study and app folders, 639 passed and 1 failed on the same kind of name, corrected (home alone, 211 passed); typecheck, lint, format, class scan, build and budget exit 0, first load still 193.9 KB. The seven browser specs that read the home page: 189 passed, 27 skipped by design, 2 failed on desktop, a 30 s limit in the overlays' axe scan and the slide's Skip to About, where Enter had not scrolled yet when it was read. Alone, four times each on both projects: 16 passed. With motion on, at 1280, 768, 375 and 320 px, the titles keep their lines and heights while their words rise.
+- After a full read of the change, line by line, comments and docs corrected: typecheck, lint, format and class scan exit 0, and the unit tests of the folders it touches, 94 files, 1,615 passed. The other eight browser specs again on build cufU1prjJGUURVZeUEE6h: 505 passed, 7 skipped by design, none failed.
+- In the built pages: no word of SystemSeven or of streaming as T7SEN's work, 11 addresses in the sitemap, the Person linking GitHub and links.t7sen.com only, 11 share cards. On the development server /work/t7ui answers 200 and /work/systemseven 404.
+- T7UI's picture has the SHA-256 that SystemSeven's had: 296b7785121a4684a2bcee416c8dc86c8c3fe59f4ce6a2fc8c245783446040f1.
+- Not run: the full gate, the timed projects, the phone vitals and every headed suite.
+- Covers: REQ-CNT-01 to REQ-CNT-05, REQ-CNT-07, REQ-CNT-08, REQ-CNT-11, REQ-SEO-01 to REQ-SEO-04, REQ-NAV-03, REQ-NAV-04, REQ-MOT-02, REQ-A11Y-01, REQ-I18N-01, REQ-PERF-04.

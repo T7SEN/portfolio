@@ -28,7 +28,7 @@ export const STUDY_ORDER = [
   "coup-online",
   "archelab",
   "t7sen-url",
-  "systemseven",
+  "t7ui",
 ] as const satisfies readonly StudySlug[];
 
 type Place = { depth: number; rank: number; study: StudySlug | null };

@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { studies, studyHref } from "@/content";
+import { studies, studyHref, studyNumber } from "@/content";
 import { menuCopy } from "@/content/menu";
 import { site } from "@/content/site";
 import { calmStore } from "@/lib/calm-store";
@@ -150,24 +150,35 @@ describe("MenuDialog", () => {
     expect(rows().map((row) => row.getAttribute("href"))).toEqual(
       studies.map((study) => studyHref(study.slug)),
     );
-    expect(rows().map(spoken)).toEqual([
+    const titles: Partial<Record<string, string>> = menuCopy.rowTitles;
+    expect(rows().map(spoken)).toEqual(
+      studies.map(({ slug, title, kind, tag, listing }) => {
+        const name = titles[slug] ?? title;
+        return kind === "full"
+          ? `${name}, ${tag} ${listing.studyLabel}`
+          : `${name}, ${listing.studyLabel}`;
+      }),
+    );
+    expect(rows().slice(0, 1).map(spoken)).toEqual([
       "Making-of, WebGPU Full study",
-      "Coup Online, Real-time Full study",
-      "ArcheLab, Product Full study",
-      "t7sen-url, Short study",
-      "SystemSeven, In progress",
     ]);
     expect(
       rows().map(
         (row) => row.querySelector('[aria-hidden="true"]')?.textContent,
       ),
-    ).toEqual(["01", "02", "03", "04", "05"]);
-    const titles = rows().map((row) => row.children[1]);
-    expect(titles[0]?.className).toContain("text-[clamp(");
-    expect(titles[3]?.className).toContain("text-muted");
-    expect(titles[3]?.className).not.toContain("text-[clamp(");
-    // SystemSeven's In progress is violet.
-    expect(rows()[4]?.lastElementChild?.className).toContain("text-violet");
+    ).toEqual(studies.map((study) => studyNumber(study.slug)));
+    // A study in progress ends in violet: study-in-progress.test.tsx, in
+    // src/components/study, draws a made-up one.
+    for (const [index, study] of studies.entries()) {
+      const title = rows()[index]?.children[1]?.className;
+      const isShort = study.kind === "short";
+      expect(title?.includes("text-[clamp("), study.slug).toBe(!isShort);
+      expect(title?.includes("text-muted"), study.slug).toBe(isShort);
+      expect(
+        rows()[index]?.lastElementChild?.className.includes("text-violet"),
+        study.slug,
+      ).toBe(isShort && study.inProgress);
+    }
   });
 
   it("REQ-NAV-03 REQ-MOT-07 every link in the menu sends the menu's one move type, so the pages animate nothing under it", async () => {

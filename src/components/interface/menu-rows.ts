@@ -7,7 +7,7 @@ import { STUDY_STILLS } from "@/components/study/study-stills";
 export type MenuRow = {
   slug: StudySlug;
   href: `/work/${StudySlug}`;
-  /** Two digits, in study order: "01" to "05". */
+  /** Two digits, in study order, from "01". */
   number: string;
   title: Text;
   /** Full studies are large and in the text colour; short ones smaller and muted. */

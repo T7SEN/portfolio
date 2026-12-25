@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 import { isMarker } from "./markers";
 import { makingOf } from "./studies/making-of";
-import { systemseven } from "./studies/systemseven";
 import type {
   ApproachDiagram,
   CodeExcerpt,
@@ -15,6 +14,7 @@ import type {
   Screenshot,
   ShortStudy,
 } from "./types";
+import { studyInProgress } from "./unfinished.fixture";
 
 function omit<T extends object, K extends keyof T>(
   value: T,
@@ -128,7 +128,7 @@ describe("study page parts", () => {
 
   it("REQ-CNT-04 a short study without its tag does not compile", () => {
     // @ts-expect-error REQ-CNT-04: the label's tag word
-    const noTag: ShortStudy = omit(systemseven, "tag");
+    const noTag: ShortStudy = omit(studyInProgress, "tag");
     expect(noTag).not.toHaveProperty("tag");
   });
 
@@ -264,18 +264,18 @@ describe("proof rules", () => {
 
   it("REQ-CNT-04 a short study in progress without its status does not compile", () => {
     // @ts-expect-error REQ-CNT-04: an unfinished project says where it stands
-    const unclear: ShortStudy = omit(systemseven, "status");
+    const unclear: ShortStudy = omit(studyInProgress, "status");
     expect(unclear).not.toHaveProperty("status");
   });
 
   it("REQ-CNT-04 a shipped short study needs a link; one in progress may have none yet", () => {
     // @ts-expect-error REQ-CNT-04: a shipped project links to where it lives
     const shipped: ShortStudy = {
-      ...omit(systemseven, "status"),
+      ...omit(studyInProgress, "status"),
       inProgress: false,
       links: [],
     };
-    const waiting: ShortStudy = { ...systemseven, links: [] };
+    const waiting: ShortStudy = { ...studyInProgress, links: [] };
     expect(shipped.links).toHaveLength(0);
     expect(waiting.links).toHaveLength(0);
   });
@@ -288,7 +288,7 @@ describe("study listings", () => {
     // @ts-expect-error REQ-CNT-01: a full study names its home row and table cells
     const noRow: FullStudy = omit(study, "listing");
     // @ts-expect-error REQ-CNT-01: so does a short study
-    const noCard: ShortStudy = omit(systemseven, "listing");
+    const noCard: ShortStudy = omit(studyInProgress, "listing");
     expect(noRow).not.toHaveProperty("listing");
     expect(noCard).not.toHaveProperty("listing");
   });

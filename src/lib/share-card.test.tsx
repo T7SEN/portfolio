@@ -144,7 +144,7 @@ describe("share card", () => {
   test("REQ-SEO-02: a short title is large; a long one, or one long word, is smaller", () => {
     expect(titleSize("Work")).toBe(80);
     expect(titleSize("Coup Online")).toBe(80);
-    expect(titleSize("SystemSeven")).toBe(56);
+    expect(titleSize("Leaderboard")).toBe(56);
     expect(titleSize("Tell me what you are building.")).toBe(56);
   });
 

@@ -46,9 +46,14 @@ describe("navDirection", () => {
       "nav-forward",
     );
     expect(navDirection("/work/archelab", "/work/making-of")).toBe("nav-back");
-    expect(navDirection("/work/t7sen-url", "/work/systemseven")).toBe(
-      "nav-forward",
-    );
+    for (const [index, slug] of studySlugs.entries()) {
+      const next = studySlugs[index + 1];
+      if (next === undefined) continue;
+      expect(navDirection(`/work/${slug}`, `/work/${next}`)).toBe(
+        "nav-forward",
+      );
+      expect(navDirection(`/work/${next}`, `/work/${slug}`)).toBe("nav-back");
+    }
   });
 
   it("REQ-MOT-01 no direction for a move that stays on the page or touches a path the site does not list", () => {
@@ -160,7 +165,10 @@ describe("navTypes", () => {
 
 describe("the names and classes the pages use", () => {
   it("REQ-MOT-01 the study order here is the site's study order", () => {
-    expect([...STUDY_ORDER]).toEqual([...studySlugs]);
+    expect(
+      [...STUDY_ORDER],
+      "STUDY_ORDER in src/lib/nav-direction.ts lists the studies of src/content/index.ts, in its order",
+    ).toEqual([...studySlugs]);
   });
 
   it("REQ-MOT-01 REQ-MOT-07 a page's content slides by the move's type, crossfades for a move with none, and animates nothing for a move from the menu", () => {

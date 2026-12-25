@@ -504,22 +504,34 @@ for (const study of fullStudies) {
   });
 }
 
-test("REQ-CNT-04 SystemSeven is marked in progress with its status", async ({
+// How a study in progress looks is checked with a made-up one, in
+// src/components/study/study-in-progress.test.tsx.
+test("REQ-CNT-04 /work and each short study's page say In progress for a study in progress and for no other", async ({
   page,
 }) => {
-  const systemseven = SHORT_STUDIES.find(
-    (study) => study.slug === "systemseven",
-  );
-  if (!systemseven?.inProgress) {
-    throw new Error("SystemSeven must stay in progress until it ships");
+  await page.goto("/work");
+  for (const study of SHORT_STUDIES) {
+    await expect(
+      page.locator(`tr[data-study="${study.slug}"]`).getByText("In progress"),
+      `${study.slug} on /work`,
+    ).toHaveCount(study.inProgress ? 1 : 0);
   }
-
-  await page.goto(studyHref(systemseven.slug));
-  const article = page.locator("main article");
-  await expect(article.getByText("In progress", { exact: true })).toBeVisible();
-  await expect(
-    article.getByText(systemseven.status, { exact: true }),
-  ).toBeVisible();
+  for (const study of SHORT_STUDIES) {
+    await page.goto(studyHref(study.slug));
+    const article = page.locator("main article");
+    await expect(
+      article.getByRole("heading", { level: 1, name: study.title }),
+    ).toBeVisible();
+    await expect(
+      article.getByText("In progress", { exact: true }),
+      `${study.slug} on its page`,
+    ).toHaveCount(study.inProgress ? 1 : 0);
+    if (study.inProgress) {
+      await expect(
+        article.getByText(study.status, { exact: true }),
+      ).toBeVisible();
+    }
+  }
 });
 
 test("REQ-CNT-08 /about offers the CV on request, and no page links to a CV file", async ({

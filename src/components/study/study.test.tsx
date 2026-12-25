@@ -11,6 +11,7 @@ import type {
   ShortStudy as ShortContent,
   Study,
 } from "@/content/types";
+import { studyInProgress } from "@/content/unfinished.fixture";
 import type { EngineEvent } from "@/engine/types";
 import { tierStore } from "@/lib/tier-store";
 
@@ -718,9 +719,15 @@ describe("StudyContents", () => {
 });
 
 describe("ShortStudy", () => {
-  it.each(shortStudies.map((study) => [study.slug, study] as const))(
+  // The made-up study in progress has no links, which no real one may do now.
+  it.each(
+    [...shortStudies, studyInProgress].map((study): [string, ShortContent] => [
+      study.title,
+      study,
+    ]),
+  )(
     "REQ-CNT-04 %s shows what, why, stack and links under their headings, Links only when there is one",
-    (_slug, study) => {
+    (_title, study) => {
       const host = render(<ShortStudy study={study} />);
       expect(host.querySelector("h1")?.textContent).toBe(study.title);
       const { links, ...withoutLinks } = SHORT_PART_TITLES;
@@ -757,30 +764,31 @@ describe("ShortStudy", () => {
     },
   );
 
-  it("REQ-CNT-04 SystemSeven, in progress with a private repository and nothing live, shows no links; t7sen-url shows its two", () => {
-    const systemseven = render(<ShortStudy study={shortOf("systemseven")} />);
-    expect(systemseven.querySelector("article a")).toBeNull();
-    const t7senUrl = shortOf("t7sen-url");
-    expect(
-      [
-        ...render(<ShortStudy study={t7senUrl} />).querySelectorAll("#links a"),
-      ].map((link) => link.getAttribute("href")),
-    ).toEqual(t7senUrl.links.map((link) => link.href));
+  it("REQ-CNT-04 a study in progress with nothing public yet shows no links; a shipped one shows each of its own", () => {
+    const unfinished = render(<ShortStudy study={studyInProgress} />);
+    expect(unfinished.querySelector("article a")).toBeNull();
+    for (const study of shortStudies) {
+      expect(
+        [
+          ...render(<ShortStudy study={study} />).querySelectorAll("#links a"),
+        ].map((link) => link.getAttribute("href")),
+      ).toEqual(study.links.map((link) => link.href));
+    }
   });
 
-  it("REQ-CNT-04 SystemSeven is marked in progress, in violet with an open circle, with its status; t7sen-url is not", () => {
-    const systemseven = shortOf("systemseven");
-    const host = render(<ShortStudy study={systemseven} />);
+  it("REQ-CNT-04 a study in progress is marked, in violet with an open circle, with its status; a shipped one is not", () => {
+    const host = render(<ShortStudy study={studyInProgress} />);
     const badge = [...host.querySelectorAll("article span")].find(
       (node) => node.textContent === studyPage.inProgress,
     );
     expect(classesOf(badge)).toContain("text-violet");
     expect(badge?.querySelector('span[aria-hidden="true"]')).not.toBeNull();
-    if (!systemseven.inProgress) throw new Error("SystemSeven is in progress");
-    expect(host.textContent).toContain(systemseven.status);
-    expect(
-      render(<ShortStudy study={shortOf("t7sen-url")} />).textContent,
-    ).not.toContain(studyPage.inProgress);
+    expect(host.textContent).toContain(studyInProgress.status);
+    for (const study of shortStudies.filter(({ inProgress }) => !inProgress)) {
+      expect(render(<ShortStudy study={study} />).textContent).not.toContain(
+        studyPage.inProgress,
+      );
+    }
   });
 
   it("REQ-CNT-04 the previous and next cards sit after the article, outside the one screen it must fit", () => {
@@ -1110,9 +1118,9 @@ describe("ShortCard", () => {
     },
   );
 
-  it("REQ-CNT-04 SystemSeven's badge and phone label say In progress in violet with an open circle; t7sen-url's are plain", () => {
+  it("REQ-CNT-04 a study in progress says so in its badge and phone label, in violet with an open circle; t7sen-url's are plain", () => {
     const inProgress = render(
-      <ShortCard study={shortOf("systemseven")} readLabel={readShort} />,
+      <ShortCard study={studyInProgress} readLabel={readShort} />,
     );
     const badge = [...inProgress.querySelectorAll("span")].find(
       (node) =>
@@ -1157,10 +1165,10 @@ describe("ShortCard", () => {
       );
     }
     expect(
-      render(<ShortCard study={shortOf("systemseven")} readLabel={readShort} />)
+      render(<ShortCard study={studyInProgress} readLabel={readShort} />)
         .querySelector('a[href^="/work/"]')
         ?.getAttribute("aria-label"),
-    ).toBe(`${readShort}, SystemSeven, in progress`);
+    ).toBe(`${readShort}, ${studyInProgress.title}, in progress`);
     expect(
       render(<ShortCard study={shortOf("t7sen-url")} readLabel={readShort} />)
         .querySelector('a[href^="/work/"]')

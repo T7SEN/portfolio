@@ -18,10 +18,10 @@ type ShortCardProps = {
 // A short study on the home page: no shape, so a framed card with its own
 // fill. Below 640 px it becomes a compact row, as the phone preview draws
 // it: the name, then the kind and an arrow, the whole row one link, on two
-// lines only where large browser text leaves no room for one. The same
-// markup serves both, so the page holds each study link once. The card lifts
-// 3 px with a glow border on hover and on keyboard focus inside it, and a
-// press on its link settles it (REQ-MOT-04).
+// lines only where a long title or large browser text leaves no room for
+// one. The same markup serves both, so the page holds each study link once.
+// The card lifts 3 px with a glow border on hover and on keyboard focus
+// inside it, and a press on its link settles it (REQ-MOT-04).
 export function ShortCard({ study, readLabel }: ShortCardProps) {
   const { listing, slug } = study;
   const headingId = `study-${slug}`;
@@ -45,7 +45,7 @@ export function ShortCard({ study, readLabel }: ShortCardProps) {
       padding="none"
       aria-labelledby={headingId}
       className={cx(
-        "relative flex h-full flex-col p-6 max-sm:min-h-14 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:gap-x-4 max-sm:gap-y-1 max-sm:rounded-xl max-sm:px-5 max-sm:py-1.5 sm:p-8",
+        "relative flex h-full flex-col p-6 max-sm:min-h-14 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between max-sm:gap-x-4 max-sm:rounded-xl max-sm:px-5 max-sm:py-1.5 sm:p-8",
         CARD_MOTION,
         CARD_LIFT,
         "has-focus-visible:-translate-y-[3px] has-focus-visible:border-glow/45 has-focus-visible:shadow-[0_20px_44px_-28px_color-mix(in_oklab,var(--color-glow)_60%,transparent)]",
@@ -53,9 +53,11 @@ export function ShortCard({ study, readLabel }: ShortCardProps) {
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 max-sm:contents">
+        {/* On a phone the padding stays inside the link's 44 px, so it shows
+            only when a long title sends the kind to a line of its own. */}
         <h3
           id={headingId}
-          className="font-display text-[1.375rem] leading-tight font-semibold max-sm:font-sans max-sm:text-base max-sm:font-medium"
+          className="font-display text-[1.375rem] leading-tight font-semibold max-sm:py-2.5 max-sm:font-sans max-sm:text-base max-sm:font-medium"
         >
           {study.title}
         </h3>

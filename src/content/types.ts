@@ -46,7 +46,7 @@ export type Tier = 1 | 2 | 3;
 export type TierLines = { gpu: Text; still: Text };
 
 export type FullSlug = "making-of" | "coup-online" | "archelab";
-export type ShortSlug = "t7sen-url" | "systemseven";
+export type ShortSlug = "t7sen-url" | "t7ui";
 export type StudySlug = FullSlug | ShortSlug;
 
 /**
@@ -141,7 +141,7 @@ export type FullStudy = {
   kind: "full";
   slug: FullSlug;
   title: Text;
-  /** One short word after the study's number in its label ("Full study 02 · Real-time"). */
+  /** One or two short words after the study's number in its label ("Full study 02 · Real-time"). */
   tag: Text;
   leadAngle: Text;
   notice?: Text;
@@ -177,7 +177,7 @@ type ShortStudyBase = {
   kind: "short";
   slug: ShortSlug;
   title: Text;
-  /** One short word after the study's number in its label, as on a full study. */
+  /** One or two short words after the study's number in its label, as on a full study. */
   tag: Text;
   listing: Listing;
   what: Text;

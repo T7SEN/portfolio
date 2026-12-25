@@ -2493,6 +2493,7 @@ describe("colour", () => {
       "sm",
       "xs",
       "start",
+      "balance",
       "center",
       "b",
       "title",

@@ -11,8 +11,9 @@ export type Services = {
 
 // The two headline offers carry the pitch; everything else fits on one line
 // (REQ-CNT-11). The descriptions are T7SEN's own statements, accepted on
-// 11 Nov 2026 with his check still owed (phase P3.5, item 9). The hiring line
-// names no form, so it holds before the form arrives and after (16 Nov 2026).
+// 11 Nov 2026 with his check still owed (phase P3.5, item 9). The also line
+// is T7SEN's wording of 25 Dec 2026 (D-247). The hiring line names no form,
+// so it holds before the form arrives and after (16 Nov 2026).
 export const services = {
   offers: [
     {
@@ -25,7 +26,7 @@ export const services = {
       description: "Playable, shareable and built to load fast.",
     },
   ],
-  also: "Also: full sites with motion, creator tools and Discord bots.",
+  also: "Also: full sites with motion, creator tools, desktop apps and Discord bots.",
   // The lead role [T7SEN, 16 Nov 2026] (D-178).
   hiring: "Hiring a software architect? Send a message the same way.",
 } satisfies Services;

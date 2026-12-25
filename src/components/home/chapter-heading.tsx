@@ -12,8 +12,9 @@ type ChapterHeadingProps = {
 // Every chapter after the hero carries its mono label ("02 / Work"). The
 // number is for sighted readers only, so a label heading reads as the
 // chapter's name alone. A chapter with a title sets it like a page's own
-// (Unbounded at the title size), where the cinematic tone belongs, and the
-// story reveals it as it scrolls into view (data-story-title).
+// (Unbounded at the title size, its lines balanced), where the cinematic tone
+// belongs, and the story reveals it as it scrolls into view
+// (data-story-title).
 export function ChapterHeading({ id, label, title }: ChapterHeadingProps) {
   if (title === undefined) {
     return <Label as="h2" id={id} number={label.number} parts={[label.name]} />;
@@ -25,7 +26,7 @@ export function ChapterHeading({ id, label, title }: ChapterHeadingProps) {
       <h2
         id={id}
         data-story-title=""
-        className="mt-4.5 font-display text-title"
+        className="mt-4.5 font-display text-title text-balance"
       >
         {title}
       </h2>

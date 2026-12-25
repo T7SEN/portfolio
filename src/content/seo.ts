@@ -24,7 +24,7 @@ export const seo = {
   "/about": {
     title: "About",
     description:
-      "T7SEN is a software architect who also streams competitive games, with a pull towards security, WebGPU and three.js.",
+      "T7SEN is a software architect with a pull towards security, WebGPU and three.js.",
   },
   "/contact": {
     title: "Contact",

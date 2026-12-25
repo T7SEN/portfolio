@@ -28,7 +28,8 @@ describe("the sitemap and robots.txt", () => {
       return [`https://t7sen.com/${folder}`];
     });
 
-    expect(expected).toHaveLength(11);
+    // Six pages beside the studies, so a folder missed here shows.
+    expect(expected).toHaveLength(6 + studies.length);
     expect(
       sitemap()
         .map(({ url }) => url)

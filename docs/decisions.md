@@ -2008,3 +2008,8 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 - Browser tests that failed in the parallel run and passed alone (P5, P6, P8.5) had two causes. Some read the page before its scripts had taken over, or before a scroll had come to rest; those tests now wait for the state itself. The rest ran out of time because Playwright's default, half the cores, starts 14 browsers here, and they share one GPU.
 - Measured on 25 Dec 2026 on the same build, desktop and phone, 746 tests: with 14 workers the tests took 4,257 s between them, with 6 they took 2,154 s. The same test is 2.0 times slower with 14 (the median), and both runs took about 6 minutes. playwright.config.ts now sets 6. The timed projects keep 2 and the phone vitals 1.
 - A warmed server was not needed: with 6 workers from a cold start every test passed.
+
+### D-255 PostHog on its paid plan, with limits
+
+- REQ-PRIV-05. D-002 and D-188 say the free plan. The account is on the paid plan, with a limit of 1 USD a month on analytics and on replays, and it stays there [T7SEN, 25 Dec 2026]. The first 1,000,000 events and 5,000 recordings a month cost nothing.
+- The account holds another project beside this one, and the free amounts are shared between the two. Nothing else changes: this site has one project, and its key is set only in Production.

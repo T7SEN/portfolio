@@ -80,6 +80,7 @@ assets/          the share cards' font, with its licence, and their pictures, re
 scripts/         budget, environment, format, class and colour token checks, the build the browser tests run against, and the script that writes the star catalogue
 e2e/             browser tests at 1280 and 375 px, with an accessibility scan; gpu/ and headed/ hold the runs on a real GPU
 docs/            decisions, the test log and dated results
+CHANGELOG.md     what is new on the site, newest version first
 ```
 
 `pnpm tokens` rewrites `src/app/tokens.css` from `src/tokens/colors.ts` after a colour change; `pnpm test` fails while the two differ.

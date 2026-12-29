@@ -67,8 +67,8 @@ export type SummaryCard = { label: Text; lead: Text; text: Text };
 export const privacy = {
   updated: {
     label: "Last updated",
-    date: "25 December 2026",
-    iso: "2026-12-25",
+    date: "29 December 2026",
+    iso: "2026-12-29",
   },
   note: "This page is not legal advice.",
   summary: {
@@ -108,6 +108,7 @@ export const privacy = {
     paragraphs: [
       "This site uses PostHog, on its EU cloud, to count visits and to record session replays. A replay shows how a visit moved through the pages. PostHog also gets an event each time you press a link or a button, change a form field or send a form. The event names the control, never what you typed. All of this starts on your first visit without asking first, soon after the page's first content, or on the home page once its loading screen has gone.",
       "In a replay, everything typed into a field is hidden. The lines that repeat what you typed, such as the thanks after a message is sent, are left out of the recording.",
+      "A replay also records the messages in your browser's console, and the address and timing of the requests the page makes, so that a fault can be traced. It leaves out what those requests carry, including any message you send.",
       "PostHog also receives a short report about the particle field: which rendering tier your device got and why, and whether the renderer failed, with the browser family. It never holds the name of a graphics card.",
       "To tell one visit from the next, PostHog keeps two cookies of its own and its own entries in your browser's local and session storage. Turning analytics off adds one more entry, which records that choice.",
     ],
@@ -203,7 +204,7 @@ export const privacy = {
       {
         question: "What does a session replay show?",
         answer:
-          "How a visit moved: the pages, the scrolling and the clicks. Everything typed into a field is hidden, and the lines that repeat it are left out.",
+          "How a visit moved: the pages, the scrolling and the clicks. It also lists the browser's console messages and the requests the page made. Everything typed into a field is hidden, and the lines that repeat it are left out.",
       },
       {
         question: "Does the site sell or share what it collects?",

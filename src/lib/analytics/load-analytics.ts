@@ -81,6 +81,11 @@ export function analyticsConfig(host: string): Partial<PostHogConfig> {
       // The field is a canvas the size of the page: recording it costs
       // frame time, so it stays off whatever the project's settings say.
       captureCanvas: { recordCanvas: false },
+      // A replay lists each request's address and timing. What a request
+      // carries, a message sent from the form included, stays out whatever
+      // the project's settings say, as the privacy page promises.
+      recordHeaders: false,
+      recordBody: false,
     },
   };
 }

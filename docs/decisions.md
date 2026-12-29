@@ -2013,3 +2013,8 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 
 - REQ-PRIV-05. D-002 and D-188 say the free plan. The account is on the paid plan, with a limit of 1 USD a month on analytics and on replays, and it stays there [T7SEN, 25 Dec 2026]. The first 1,000,000 events and 5,000 recordings a month cost nothing.
 - The account holds another project beside this one, and the free amounts are shared between the two. Nothing else changes: this site has one project, and its key is set only in Production.
+
+### D-256 What a session replay records, on the privacy page
+
+- REQ-PRIV-03, REQ-PRIV-07. The PostHog project also records the browser's console messages and each request's address and timing with a replay. Both stay on [T7SEN, 29 Dec 2026], and the privacy page now says so, in the Analytics part and in the common question on what a replay shows.
+- What a request carries is never recorded: the headers and the body are turned off in the site's own settings (src/lib/analytics/load-analytics.ts), which PostHog's project settings cannot turn back on.

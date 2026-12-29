@@ -134,6 +134,13 @@ describe("analytics loader", () => {
       );
     });
 
+    it("REQ-PRIV-03 config: what a request carries is never recorded, whatever the project's settings say", () => {
+      const { session_recording: replay } = analyticsConfig(EU_HOST);
+
+      expect(replay?.recordHeaders).toBe(false);
+      expect(replay?.recordBody).toBe(false);
+    });
+
     it("REQ-PRIV-01 config: the EU host, the dated defaults, Do Not Track honoured and the opt-out kept in local storage", () => {
       const config = analyticsConfig(EU_HOST);
 

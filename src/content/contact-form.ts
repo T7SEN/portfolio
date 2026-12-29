@@ -157,7 +157,7 @@ export const contactFormCopy = {
     },
     "rate-limited": {
       text: "The message was not sent. Too many messages arrived at once.",
-      next: `Wait a minute and send again, or ${writeInstead}.`,
+      next: `Wait ten minutes and send again, or ${writeInstead}.`,
       address: true,
     },
     "quota-day": {

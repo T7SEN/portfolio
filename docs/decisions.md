@@ -2018,3 +2018,8 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 
 - REQ-PRIV-03, REQ-PRIV-07. The PostHog project also records the browser's console messages and each request's address and timing with a replay. Both stay on [T7SEN, 29 Dec 2026], and the privacy page now says so, in the Analytics part and in the common question on what a replay shows.
 - What a request carries is never recorded: the headers and the body are turned off in the site's own settings (src/lib/analytics/load-analytics.ts), which PostHog's project settings cannot turn back on.
+
+### D-257 A rate limit on the contact form, at the host
+
+- REQ-FORM-06. A Vercel firewall rule allows 5 requests to /api/contact from one IP address every 10 minutes and answers the rest with its own 429 [T7SEN, 29 Dec 2026]. It joins the security check and the mail service's own caps (D-185).
+- REQ-FORM-04. That 429 is plain text, not the handler's answer, so the form used to say that no answer came back. It now reads as rate-limited: the message was not sent, too many arrived at once. The next step says to wait ten minutes, the longest the rule can hold a visitor. An id kept from an earlier press with no answer stays, since that message may have left.

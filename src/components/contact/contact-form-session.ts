@@ -1,5 +1,6 @@
 import {
   CONTACT_ROLES,
+  CONTACT_STATUS,
   parseContact,
   readAnswer,
   type ContactAnswer,
@@ -312,6 +313,13 @@ export function createContactFormSession({
     }
 
     const { answer, status } = result;
+    // The host's rate limit on this address answers before the handler runs,
+    // in its own words. Nothing was sent, and an id kept from an earlier press
+    // stays, since that one may have left.
+    if (answer === null && status === CONTACT_STATUS["rate-limited"]) {
+      settle({ kind: "failed", code: "rate-limited" });
+      return;
+    }
     // A body that is not one of the handler's shapes is no answer at all,
     // and an ok counts only with the handler's own 200.
     if (answer === null || (answer.ok && status !== 200)) {

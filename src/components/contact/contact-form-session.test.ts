@@ -184,6 +184,45 @@ describe("the contact form's session", () => {
     }
   });
 
+  it.each([
+    ["words", () => new Response("Too Many Requests", { status: 429 })],
+    ["another shape", () => answer({ error: { code: "429" } }, 429)],
+  ])(
+    "REQ-FORM-04 REQ-FORM-06 the host's own 429, with %s in place of the handler's codes, says too many messages arrived and that nothing was sent",
+    async (_name, response) => {
+      const fetch = vi.fn<Fetch>(async () => response());
+      const { session, sky, ripple } = setup({ fetch });
+      fill(session);
+      session.setToken(TOKEN);
+      await session.submit();
+
+      expect(session.getSnapshot().status).toEqual({
+        kind: "failed",
+        code: "rate-limited",
+      });
+      expect(session.getSnapshot().values.message).not.toBe("");
+      expect(sky.send).not.toHaveBeenCalled();
+      expect(ripple).not.toHaveBeenCalled();
+    },
+  );
+
+  it("REQ-FORM-06 a press the host's 429 stops keeps the id of a send whose outcome is unknown", async () => {
+    const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
+    fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fetch.mockResolvedValueOnce(
+      new Response("Too Many Requests", { status: 429 }),
+    );
+    const { session } = setup({ fetch });
+    fill(session);
+    for (const kind of ["unknown", "failed", "sent"]) {
+      session.setToken(TOKEN);
+      await session.submit();
+      expect(session.getSnapshot().status.kind).toBe(kind);
+    }
+
+    expect(bodyOf(fetch, 2).id).toBe(bodyOf(fetch, 0).id);
+  });
+
   it("REQ-FORM-05 the sent state says a ripple ran only when one did", async () => {
     const fetch = vi.fn<Fetch>(async () => answer({ ok: true }));
     const { session } = setup({

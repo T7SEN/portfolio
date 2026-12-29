@@ -857,3 +857,26 @@ A fresh review of the whole change found nothing that had to be fixed, four thin
 - A new clean copy of HEAD with the final change on it, its packages installed from the lockfile: pnpm typecheck, pnpm test (3,130 passed) and pnpm build:e2e exit 0.
 - Not run: Safari on an iPhone, an iPad and a Mac, and Windows Narrator, which come before the launch.
 - Covers: every requirement with a test in the gate and the headed suites.
+
+## 2026-12-26 P9 Deploy, the gate before the launch
+
+On commit d8e6f81 with the release edits on it, which touch no code of the site: CHANGELOG.md, the version 2.0.0, a line in the readme and D-255. Production build gQUdEHYCr0ZxcDkZ8Ok5j. Nothing failed and nothing was repeated.
+
+- On 25 Dec 2026, with a game open: pnpm typecheck, pnpm lint, pnpm format:check (533 files), the class scan, pnpm build, pnpm build:e2e and pnpm budget (largest first load 194.6 KB of 200): exit 0. Unit tests: 3,130 passed in 151 files. pnpm env:check found the two PostHog names missing, as they should be on this PC, and every key where it may be.
+- On 26 Dec 2026, 02:42 to 03:26, with no game open, the parts that measure time:
+  - Browser tests: 801 passed, 40 skipped by design, 0 failed, 9.9 minutes. Phone vitals on Slow 4G with a 4x CPU slowdown: LCP between 992 and 1,112 ms, the home page's cover included; CLS at most 0.039, on /work; the hero uncovered 10,204 ms after the first contentful paint.
+  - Headed on the production build: 27 passed; 15 passed, 1 skipped by design; 13 passed.
+  - Headed on the development page: 23 passed, 19 skipped by design; 12 passed; 31 passed.
+- Not run: Safari on an iPhone, an iPad and a Mac, and Windows Narrator, which come before the launch, and every check on the live site.
+- Covers: every requirement with a test in the gate and the headed suites.
+
+## 2026-12-29 P9 Deploy, the preview on an iPhone, an iPad and a Mac
+
+T7SEN opened the preview of main (commit 2cb5c22) in Safari on the three devices and reported by eye. No frame rate was measured.
+
+- Passed on all three: scrolling the home page, apart from the making-of section, and the background sound.
+- Failed on all three: the making-of slide. It feels buggy and it clings. On the iPad one scroll went from the first card to the fifth, and another from the first to the third, where each gesture should move one card (D-169, D-174, D-236).
+- Tier shown: Tier 2, WebGL2. That is right for the iPhone and the iPad (REQ-TIER-02). A Mac was expected to get tier 1; why it did not is not known yet.
+- Not reported: the icon on the iPhone's home screen, the sound after a call or another app, one tick for a tap on Menu, and Tab in Safari while the loader's cover is up.
+- Not run: Windows Narrator, dropped by T7SEN on 29 Dec 2026.
+- The launch waits: the section is to be rebuilt in a phase of its own.

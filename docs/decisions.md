@@ -53,6 +53,7 @@ Every departure from the brief, and every technical choice a later phase needs t
 - Brief: Vercel Pro on t7sen.com.
 - Now: until P9, t7sen.com serves a static holding page from the branch "holding" on Hobby. The 14-day Pro trial covers previews during the build, with no card. Pro is paid from P9, with a $20 on-demand budget that pauses production.
 - Why: Hobby forbids commercial use, so the holding page sells nothing, and nothing is paid before launch.
+- Since: the project has been on paid Pro since 23 Nov 2026, the day the trial ended, ahead of P9. The holding page stays until the launch.
 
 ### D-008 CV on request only
 

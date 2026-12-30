@@ -23,6 +23,7 @@ export function Wordmark({
 }: WordmarkProps) {
   return (
     <Tag
+      data-part="wordmark"
       className={cx(
         "font-display leading-none font-bold tracking-[0.08em]",
         SIZES[size],

@@ -52,7 +52,7 @@ export const story = {
       "With the field live, the dot opens into violet and lavender light. The light forms the T7SEN mark, then the T7SEN wordmark, and ends as flow lines that curve across the screen.",
     work: "Each full study has a shape that forms inside its frame as its row comes into view, if the field is live: layered sheets for the making-of, five fanned cards for Coup Online and a chat bubble with three lines for ArcheLab.",
     "making-of":
-      "If the field is live, its light forms the T7 mark on the middle card. The light moves with the row and flows into each card that reaches the middle. A card that is drawn live shows its own pass of the mark.",
+      "If the field is live, its light forms the T7 mark in the frame, which is cut into five strips. A strip that is drawn live shows its own pass of the mark. The others show a picture of it.",
     about:
       "Three thin strands of light, one bright and two faint, wave slowly across the full width of the screen if the field is live. With the background sound on, they follow it.",
     contact:

@@ -176,17 +176,19 @@ test("REQ-PERF-02 on the home page opening and closing the menu and the search, 
   await expect(page.locator(CARD)).toHaveCount(0);
 
   await page
-    .locator('[data-part="pass-stretch"]')
-    .evaluate((slide) => slide.scrollIntoView({ behavior: "instant" }));
+    .locator("[data-pass-stage]")
+    .evaluate((stage) =>
+      stage.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
   await page.waitForTimeout(SETTLE_MS);
-  const hint = page.locator('[data-part="pass-hint"]');
-  const before = (await hint.textContent()) ?? "";
-  await press(
-    page,
-    "making-of, Next",
-    tap(page.locator('[data-part="pass-next"]')),
-  );
-  await expect(hint).not.toHaveText(before);
+  const strip = page.locator('[data-pass-strip="density"]').getByRole("button");
+  await press(page, "making-of, a strip opened", tap(strip));
+  await expect(strip).toHaveAttribute("aria-expanded", "true");
+  await press(page, "making-of, the strip closed", tap(strip));
+  await expect(strip).toHaveAttribute("aria-expanded", "false");
+  const name = page.locator('[data-pass-name="glow"]');
+  await press(page, "making-of, a pass's name", tap(name));
+  await expect(name).toBeHidden();
 
   await formReady(page);
   await sendButton(page).scrollIntoViewIfNeeded();

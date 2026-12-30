@@ -6,9 +6,8 @@ import {
   type TestInfo,
 } from "@playwright/test";
 
-import { restProgress } from "../../src/components/home/pass-slide";
 import { PARTICLES } from "../../src/engine/config";
-import { PASSES, WORK_SHAPES, type ShapeId } from "../../src/engine/story";
+import { WORK_SHAPES, type ShapeId } from "../../src/engine/story";
 import { packAtlas } from "../../src/engine/runtime/atlas";
 import { gridFor } from "../../src/engine/runtime/halftone-rules";
 import { MARKS } from "../../src/engine/runtime/shapes/marks";
@@ -36,6 +35,7 @@ import {
   calmToggle,
   goToChapter,
   hasLenis,
+  scrollToPassStage,
   scrollToPlace,
   waitForStory,
   type StoryPlace,
@@ -268,33 +268,14 @@ async function settleAt(
   return top;
 }
 
-/**
- * A place in the story, or a pass card resting in the middle of the
- * making-of's sliding row.
- */
-type StatePlace = StoryPlace | { rest: number };
+/** A place in the story, or the making-of's frame in the screen's middle. */
+type StatePlace = StoryPlace | "pass-stage";
 
-/**
- * Jumps to a place and returns the position. A card's rest is where its own
- * button takes the page: halfway through the stretch of scroll in which it
- * rests in the middle (pass-slide.ts, restProgress).
- */
-async function scrollToState(page: Page, place: StatePlace): Promise<number> {
-  if (!("rest" in place)) return scrollToPlace(page, place);
-  const top = await page
-    .locator('main [data-part="pass-stretch"]')
-    .evaluate((stretch, share) => {
-      const box = stretch.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
-      const y = window.scrollY + box.top + share * travel;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      return Math.round(Math.min(Math.max(y, 0), max));
-    }, restProgress(place.rest));
-  await page.evaluate(
-    (y) => window.scrollTo({ top: y, behavior: "instant" }),
-    top,
-  );
-  return top;
+/** Jumps to a place and returns the position. */
+function scrollToState(page: Page, place: StatePlace): Promise<number> {
+  return place === "pass-stage"
+    ? scrollToPassStage(page)
+    : scrollToPlace(page, place);
 }
 
 // The field changes with the scroll story, and each formation packs the
@@ -350,10 +331,10 @@ const CHAPTER_STATES: ReadonlyArray<{
   { name: "work, making-of", place: { step: 0 }, chapter: "work" },
   { name: "work, archelab", place: { step: 2 }, chapter: "work" },
   {
-    // The middle card's face holds the T7 mark, its pass drawn live there
-    // on both tiers.
-    name: "making-of, the mark in the middle card, density at rest",
-    place: { rest: PASSES.indexOf("density") },
+    // The frame holds the T7 mark, every pass of the tier drawn live in its
+    // strip.
+    name: "making-of, the mark in the frame, the passes live",
+    place: "pass-stage",
     chapter: "making-of",
   },
   {
@@ -772,14 +753,14 @@ for (const setup of TIERS) {
   });
 }
 
-// Stirring (REQ-SCR-06) is measured inside the T7 mark the field chapter
-// holds at BLOOM_MARK_AT: an even, dense fill with nothing else drawn near
-// it, so a hole the pointer opens shows against the fill around it. The
-// chapter's screen is held there and the mark sits in the middle of the
-// window (BLOOM_STAGE), so it stays put while a finger scrolls the page a
-// little. The contact chapter is the sky over AlUla (D-146), points of light
-// too sparse to measure a hole in, and the making-of no longer forms its sheet: its mark
-// sits in the middle card, where the card's live pass covers it.
+// Stirring (REQ-SCR-06) is measured inside the T7 mark the field chapter holds
+// at BLOOM_MARK_AT: an even, dense fill with nothing else drawn near it, so a
+// hole the pointer opens shows against the fill around it. The chapter's
+// screen is held there and the mark sits in the middle of the window
+// (BLOOM_STAGE), so it stays put while a finger scrolls the page a little. The
+// contact chapter is the sky over AlUla (D-146), points of light too sparse to
+// measure a hole in, and the making-of no longer forms its sheet: its mark
+// sits in the frame, where the strips' live passes cover it.
 const STIR_PLACE = { chapter: "bloom", progress: BLOOM_MARK_AT } as const;
 
 // The mark's polygon (MARKS.logo, the one of public/brand/t7sen-purple.svg)

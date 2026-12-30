@@ -31,7 +31,7 @@ export function PrivacyContents({ name, parts }: PrivacyContentsProps) {
     <nav
       aria-label={name}
       data-reveal=""
-      className="lg:sticky lg:top-12 lg:self-start"
+      className="lg:sticky lg:top-[calc(var(--bar-room)+1rem)] lg:self-start"
     >
       <ul className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-1 lg:border-s lg:border-raised lg:ps-4">
         {parts.map((part) => (

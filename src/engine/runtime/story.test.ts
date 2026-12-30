@@ -39,6 +39,10 @@ import {
   calmProgress,
   chapterTargets,
   cleanStage,
+  formsMark,
+  lettingGo,
+  MARK_REACH,
+  markKept,
   dotSwell,
   dotTravel,
   fitScale,
@@ -71,10 +75,6 @@ import {
   type Frame,
   type ShapeExtent,
   type StoryTargets,
-  meanStreamShare,
-  PASS_STREAM,
-  PASS_STREAM_SECONDS,
-  streamShare,
 } from "./story";
 
 const CHAPTERS: ChapterId[] = [
@@ -656,6 +656,11 @@ describe("stages", () => {
 
   test("REQ-SCR-01 a chapter with no stage of its own forms in the middle of the whole frame", () => {
     expect(cleanStage(undefined)).toEqual(FULL_STAGE);
+    // The making-of's mark rides out of the screen with its frame.
+    const gone = { x: 0, y: 1.6, halfWidth: 0.2, halfHeight: 0.6 };
+    expect(cleanStage(gone).y).toBe(1);
+    expect(cleanStage(gone, MARK_REACH).y).toBe(1.6);
+    expect(cleanStage({ ...gone, y: 9 }, MARK_REACH).y).toBe(MARK_REACH);
     expect(stagedFrame(undefined, frame)).toEqual({
       centreX: 0,
       centreY: 0,
@@ -707,7 +712,7 @@ describe("stages", () => {
     expect(formationStage("work", {}, 1.6)).toBeUndefined();
   });
 
-  test("REQ-ENG-09 REQ-SCR-01 the making-of's mark forms inside the middle pass card's face, its stage, and no other", () => {
+  test("REQ-ENG-09 REQ-SCR-01 the making-of's mark forms inside the pass viewer's frame, its stage, and no other", () => {
     // A 320 by 400 face in the middle of a 1280 by 800 screen.
     const card = { x: 0, y: 0, halfWidth: 0.25, halfHeight: 0.5 };
     const row = { x: -0.3, y: 0.1, halfWidth: 0.35, halfHeight: 0.4 };
@@ -726,10 +731,10 @@ describe("stages", () => {
     }
   });
 
-  test("REQ-ENG-09 REQ-A11Y-03 with no card in the middle the making-of is the ambient flow; with one, and in every other chapter, the targets pass through", () => {
+  test("REQ-ENG-09 REQ-A11Y-03 with no frame sent the making-of is the ambient flow; with one, and in every other chapter, the targets pass through", () => {
     const card = { x: 0.1, y: -0.2, halfWidth: 0.25, halfHeight: 0.5 };
     const mark = chapterTargets("making-of", 0.5);
-    // The viewer away, calm mode's still grid, tier 3: no making-of stage.
+    // The viewer away, calm mode, tier 3: no making-of stage.
     expect(stagedTargets("making-of", mark, {})).toEqual({
       ...mark,
       shape: 0,
@@ -742,8 +747,15 @@ describe("stages", () => {
     expect(
       stagedTargets("making-of", mark, { work: card, contact: card }).shape,
     ).toBe(0);
-    // A card in the middle: the mark, whole.
+    // A frame sent: the mark, whole.
     expect(stagedTargets("making-of", mark, { "making-of": card })).toBe(mark);
+    // A frame on its way out or not there yet has none either.
+    const leaving = { "making-of": { ...card, leaving: true } };
+    expect(stagedTargets("making-of", mark, leaving).shape).toBe(0);
+    expect(formsMark("making-of", { "making-of": card })).toBe(true);
+    expect(formsMark("making-of", leaving)).toBe(false);
+    expect(formsMark("making-of", {})).toBe(false);
+    expect(formsMark("about", { "making-of": card })).toBe(false);
     // The calm still follows the same rule.
     const still = chapterTargets("making-of", calmProgress("making-of", 0.3));
     expect(stagedTargets("making-of", still, {}).shape).toBe(0);
@@ -784,7 +796,7 @@ describe("stages", () => {
     ).toEqual({ x: 0, y: 1, halfWidth: 1, halfHeight: 0 });
   });
 
-  test("REQ-ENG-09 REQ-SCR-01 every chapter's stage stays on the screen, the making-of's too, which the page sends only while its card's face is wholly in view", () => {
+  test("REQ-ENG-09 REQ-SCR-01 every chapter's stage stays on the screen, the making-of's too", () => {
     const below = { x: 0, y: -2, halfWidth: 0.25, halfHeight: 0.5 };
     expect(cleanStage(below).y).toBe(-1);
     expect(stagedFrame(below, frame).centreY).toBe(-2);
@@ -815,52 +827,6 @@ describe("stages", () => {
     expect(Math.hypot(1, 1.6) * scale).toBeCloseTo(1, 12);
     expect(Math.hypot(1, 0.4) * scale).toBeLessThan(1);
     expect(releaseRankScale(5, 5)).toBeCloseTo(releaseRankScale(1, 1), 12);
-  });
-});
-
-describe("the making-of's stream", () => {
-  test("REQ-ENG-09 each particle leaves its card at its own moment within the spread and arrives at the next within the stream's time, quick as it leaves and gentle as it settles", () => {
-    expect(PASS_STREAM_SECONDS).toBeCloseTo(
-      PASS_STREAM.spread + PASS_STREAM.each,
-      12,
-    );
-    expect(PASS_STREAM_SECONDS).toBeLessThanOrEqual(0.8);
-    // The first to leave, at once; the last, at the end of the spread.
-    expect(streamShare(0, 0)).toBe(0);
-    expect(streamShare(PASS_STREAM.each, 0)).toBe(1);
-    expect(streamShare(PASS_STREAM.spread, 1)).toBe(0);
-    expect(streamShare(PASS_STREAM_SECONDS, 1)).toBe(1);
-    // A cubic ease out: a quarter of the way through its time, most of the
-    // way there; at the end, barely moving.
-    expect(streamShare(PASS_STREAM.each / 2, 0)).toBeCloseTo(0.875, 12);
-    expect(streamShare(PASS_STREAM.each * 0.25, 0)).toBeGreaterThan(0.55);
-    expect(
-      streamShare(PASS_STREAM.each, 0) -
-        streamShare(PASS_STREAM.each * 0.95, 0),
-    ).toBeLessThan(0.001);
-    // Never back, never past; a trait outside 0 to 1 is held inside it.
-    let previous = 0;
-    for (let step = 0; step <= 100; step += 1) {
-      const share = streamShare((step / 100) * PASS_STREAM_SECONDS, 0.5);
-      expect(share).toBeGreaterThanOrEqual(previous);
-      expect(share).toBeLessThanOrEqual(1);
-      previous = share;
-    }
-    expect(streamShare(0.1, -3)).toBe(streamShare(0.1, 0));
-    expect(streamShare(Number.NaN, 0.5)).toBe(1);
-  });
-
-  test("REQ-ENG-09 the stream as a whole starts at the card it left and ends at the next, and never runs back", () => {
-    expect(meanStreamShare(0)).toBe(0);
-    expect(meanStreamShare(PASS_STREAM_SECONDS)).toBeCloseTo(1, 12);
-    expect(meanStreamShare(PASS_STREAM_SECONDS / 2)).toBeGreaterThan(0.5);
-    expect(meanStreamShare(PASS_STREAM_SECONDS / 2)).toBeLessThan(0.95);
-    let previous = 0;
-    for (let step = 0; step <= 50; step += 1) {
-      const share = meanStreamShare((step / 50) * PASS_STREAM_SECONDS);
-      expect(share).toBeGreaterThanOrEqual(previous);
-      previous = share;
-    }
   });
 });
 
@@ -1195,5 +1161,43 @@ describe("about strands and the contact sky", () => {
     expect(SKY_DIM).toBeGreaterThan(0.5);
     expect(SKY_DIM).toBeLessThan(1);
     expect(SKY_NOISE).toBeLessThan(AMBIENT.noise);
+  });
+});
+
+describe("the making-of's mark letting go", () => {
+  const OWN = [0, 0.25, 0.5, 0.75, 1];
+
+  test("REQ-ENG-09 REQ-SCR-05 every particle is whole in the mark at the start and out of it at the end, each at its own moment, and none ever jumps", () => {
+    for (const own of OWN) {
+      expect(markKept(0, own)).toBe(1);
+      expect(markKept(1, own)).toBe(0);
+      // A frame at 60 a second is under a sixtieth of the whole let go.
+      let last = 1;
+      for (let loose = 0; loose <= 1; loose += 1 / 66) {
+        const kept = markKept(loose, own);
+        expect(kept).toBeLessThanOrEqual(last);
+        expect(last - kept).toBeLessThan(0.05);
+        last = kept;
+      }
+    }
+    const half = OWN.map((own) => markKept(0.5, own));
+    expect(half).toEqual([...half].sort((a, b) => a - b));
+    expect(half[0]).toBeLessThan(half.at(-1) ?? 0);
+    expect(markKept(Number.NaN, 0.5)).toBe(1);
+  });
+
+  test("REQ-ENG-09 while it lets go the field forms the mark alone, whatever the next chapter forms, with that chapter's own release and noise", () => {
+    const next = chapterTargets("contact", 0.9);
+    expect(lettingGo(next)).toEqual({
+      ...next,
+      shapeFrom: "logo",
+      shapeTo: "logo",
+      shapeMix: 0,
+      shape: 1,
+      sheet: 0,
+      strands: 0,
+      sky: 0,
+      keep: 0,
+    });
   });
 });

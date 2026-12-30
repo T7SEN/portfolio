@@ -430,16 +430,15 @@ test.describe("the study stills", () => {
   }
 });
 
-// The making-of pass stills (REQ-ENG-09): one per pass, for every card the
+// The making-of pass stills (REQ-ENG-09): one per pass, for every strip the
 // field does not draw live (tier 3, before the field is ready, the soft
 // look, and velocity on tier 2). Each is the development page's ?pass=<id>
 // card on forced tier 1, the only tier that draws every pass, in the
 // making-of chapter's calm still: one flat 4:5 face of 320 by 400 CSS px in
-// the middle of a 1280 by 800 frame, the home page's middle card on a
-// desktop, with the T7 mark formed inside it and the face showing that pass
-// of it one to one. Captured at twice the pixel density, 640 by 800, so the
-// picture stays sharp on a dense screen; the phone cards, 208 by 260, show
-// it smaller.
+// the middle of a 1280 by 800 frame, with the T7 mark formed inside it and
+// the face showing that pass of it one to one. Captured at twice the pixel
+// density, 640 by 800, so the picture stays sharp on a dense screen. A strip
+// of the home page's frame shows its own part of it (pass-picture.tsx).
 const PASS_FRAME = { width: 1280, height: 800 } as const;
 const PASS_SCALE = 2;
 const PASS_FACE = { width: 320, height: 400 } as const;

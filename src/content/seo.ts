@@ -38,12 +38,20 @@ export const seo = {
   },
 } as const satisfies Record<`/${string}`, Seo>;
 
+/**
+ * A study's page by name, in its browser tab and in the bar. The making-of
+ * is already about this site, so its name alone says it.
+ */
+export function studyName(study: Study): Text {
+  return study.slug === "making-of" ? "Making-of" : `${study.title} study`;
+}
+
 /** A study's title and description. */
 export function studySeo(study: Study): Seo {
-  // The making-of is already about this site, so its name alone says it, and
-  // its row's line names the fallback for devices that draw no live field.
-  if (study.slug === "making-of") {
-    return { title: "Making-of", description: study.listing.line };
-  }
-  return { title: `${study.title} study`, description: study.listing.what };
+  const title = studyName(study);
+  // The making-of's line names the fallback for devices that draw no live
+  // field.
+  return study.slug === "making-of"
+    ? { title, description: study.listing.line }
+    : { title, description: study.listing.what };
 }

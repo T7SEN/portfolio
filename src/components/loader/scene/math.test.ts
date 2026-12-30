@@ -7,10 +7,10 @@ import {
   clamp01,
   COOL,
   easeOut,
+  fallAt,
   farthestCorner,
   GLOW,
   gridTurn,
-  matterAt,
   mix,
   MUTED,
   PAPER,
@@ -18,7 +18,6 @@ import {
   rgbOf,
   seeded,
   smooth,
-  spiral,
   TURN_MAX,
   VIOLET,
   VOID,
@@ -87,35 +86,28 @@ describe("the loader scene's numbers", () => {
     expect(gridTurn(5000)).toBeGreaterThan(gridTurn(4000));
   });
 
-  test("REQ-LOAD-01 a wave's pieces wait as dust, leave staggered and all land", () => {
-    expect(matterAt(0, 0)).toBe(0);
-    expect(matterAt(0, 1)).toBe(0);
-    expect(matterAt(0.2, 0)).toBeGreaterThan(0);
-    expect(matterAt(0.2, 1)).toBe(0);
-    expect(matterAt(1, 0)).toBe(1);
-    expect(matterAt(1, 1)).toBe(1);
-  });
-
-  test("REQ-LOAD-01 matter spirals in on a path that tightens and speeds up near the hole", () => {
+  test("REQ-LOAD-01 matter falls in freely: it never turns back, and it falls and turns faster the nearer it comes", () => {
     const at = new Float64Array(2);
     const angle = 0.7;
-    const u0 = spiral(at, 0, angle, 300, 100, 0.5, 0.26);
+    const u0 = fallAt(at, 0, angle, 300, 100, 0.5, 0.26);
     expect(u0).toBe(1);
     expect(at[0]).toBeCloseTo(Math.cos(angle) * 300, 9);
     expect(at[1]).toBeCloseTo(Math.sin(angle) * 300, 9);
 
-    expect(spiral(at, 1, angle, 300, 100, 0.5, 0.26)).toBe(0);
-    // On the disk's tilted plane at its outer edge.
+    expect(fallAt(at, 1, angle, 300, 100, 0.5, 0.26)).toBe(0);
+    // On the disk's tilted plane.
     const end = Math.hypot(at[0] as number, (at[1] as number) / 0.26);
     expect(end).toBeCloseTo(100, 6);
 
     const turned: number[] = [];
-    let last = Infinity;
+    const fallen: number[] = [];
+    let last = 300;
     let prev = angle;
     for (let i = 1; i <= 20; i++) {
-      spiral(at, i / 20, angle, 300, 100, 0.5, 1);
+      fallAt(at, i / 20, angle, 300, 100, 0.5, 1);
       const r = Math.hypot(at[0] as number, at[1] as number);
       expect(r).toBeLessThan(last);
+      fallen.push(last - r);
       last = r;
       let th = Math.atan2(at[1] as number, at[0] as number);
       while (th < prev) th += Math.PI * 2;
@@ -123,6 +115,7 @@ describe("the loader scene's numbers", () => {
       prev = th;
     }
     expect(turned.at(-1) as number).toBeGreaterThan((turned[0] as number) * 5);
+    expect(fallen).toEqual([...fallen].sort((a, b) => a - b));
   });
 
   test("REQ-LOAD-01 stars bend outward near the hole and stay put far out", () => {

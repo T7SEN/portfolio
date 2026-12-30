@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
+import { BAR_AWAY } from "@/components/site/bar-marks";
 import { overlayStore } from "@/lib/overlay-store";
 
 import {
@@ -105,6 +106,33 @@ describe("the sound hint's moment", () => {
     expect(hint.onShow).toHaveBeenCalledTimes(1);
     hint.stop();
   });
+
+  it.each(["hint", "note"] as const)(
+    "REQ-SND-02 REQ-NAV-02 the %s waits while the bar it hangs from is away, unspent, and shows once the bar is back",
+    async (notice) => {
+      const bar = document.createElement("header");
+      bar.dataset.part = "site-bar";
+      document.body.append(bar);
+      const hint = watch(() => true, notice);
+      hint.firstContent();
+      // Read downwards before the words came up.
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS - 100);
+      bar.toggleAttribute(BAR_AWAY, true);
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS * 4);
+      expect(hint.onShow).not.toHaveBeenCalled();
+      expect(window.localStorage.getItem(HINT_KEY)).toBeNull();
+
+      bar.toggleAttribute(BAR_AWAY, false);
+      await vi.advanceTimersByTimeAsync(HINT_DELAY_MS);
+      expect(hint.onShow).toHaveBeenCalledTimes(1);
+      // And they go with the bar if it leaves.
+      bar.toggleAttribute(BAR_AWAY, true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hint.onHide).toHaveBeenCalledTimes(1);
+      hint.stop();
+      bar.remove();
+    },
+  );
 
   it.each(["hint", "note"] as const)(
     "REQ-SND-02 the %s waits while the menu or the palette is open, unspent, and shows once it closes",

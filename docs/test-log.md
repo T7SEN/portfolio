@@ -880,3 +880,88 @@ T7SEN opened the preview of main (commit 2cb5c22) in Safari on the three devices
 - Not reported: the icon on the iPhone's home screen, the sound after a call or another app, one tick for a tap on Menu, and Tab in Safari while the loader's cover is up.
 - Not run: Windows Narrator, dropped by T7SEN on 29 Dec 2026.
 - The launch waits: the section is to be rebuilt in a phase of its own.
+
+## 2026-12-29 P8.6 Making-of, bar and loader, while it was built
+
+The tests of what changed, part by part, on the e2e build and on the development server, with no game open. Another program worked on this PC at times, so each time below was read beside the build of commit b829da9 where it matters. Not the gate.
+
+- The bar: its new spec on desktop and phone, and the pages, consent, motion, right to left, smoke and studies specs, 401 passed. Its muted words over white content at the ground's 94%: 6.5 to 1.
+- The making-of: its spec with the story, access and effects specs, 167 passed. Headed: 8 passed, 1 skipped by design, at a median of 4.20 ms a frame on tiers 1 and 2, 4.30 at the 95th percentile, 8.4 at the longest; the T7 mark's lit pixels all inside the frame; no dark strip in 77 pictures taken on each tier. Headed story: 11 passed. Headed contrast, five chapter cases: passed, muted text at 7.27 to 1 beside the frame. Velocity drawn live on tier 2 was tried and cost 24 to 34% of the frame rate, so it stays a picture there.
+- Skip intro: a new test cuts the glide half way. On the build of b829da9 it failed, the page 724 px short on a desktop and 60 px on a phone; it passes now (D-260). Story, pages, bar, interface and studies: 304 passed, 6 skipped by design.
+- The loader: unit tests of the whole site, 3,087 passed in 152 files; its spec 46 passed; security and consent 74 passed, 2 skipped by design; headed loader and security 6 passed. Seven faults put in on purpose, one at a time, each failed a unit test. The figures before and after are in docs/results/2026-12-29-loader.md.
+- Phone vitals: 10 passed, 1 failed. The menu opened a second time was shown after 272 ms and the search closed by Esc after 208 ms, over the line of 200 ms. The cause was new: the menu marked the whole page, so every open styled all of it again. The mark is on the bar now (D-263), and the menu opens in a median of 144 ms against 160 on the build of b829da9, and closes in 72 against 88, taken in turn. The unit tests of the menu, the palette and the keys: 258 passed; interface, motion, effects and bar: 186 passed, 10 skipped by design. The failed test itself runs again at the gate.
+- One load of the five on the slow phone profile was uncovered at 11,984 ms, over REQ-PERF-01's new 11,500: the field was ready just before the time limit, and the 0.7 s on "Field ready" still runs then, as it always did. The vitals test's own loads were at 11,084 ms.
+- Not run: Safari on an iPhone, an iPad or a Mac, on this build.
+
+## 2026-12-29 P8.6 Making-of, bar and loader, the review and gate run 1
+
+A fresh review of the whole change found one thing that had to be fixed and six that should be; all were settled before the gate. The one that had to be: with large text the bar wrapped to two or three rows and covered up to 64% of a small screen. It lets go of the screen there now (D-258). Faults were then put in on purpose for the new checks (a bar held at every size, a thinner ground, a fixed scroll room, pictures that come back a second late, an easter egg that empties the strips): 23 tests failed, on both screen sizes, and passed again with the code put back.
+
+Gate run 1, build u2W62LFU3ZRMmo_t_-lxE, no game open. Another project was open on this PC, and a game's launcher sat idle.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (542 files), the class scan, pnpm env:check, pnpm build:e2e and pnpm budget (largest first load 191.6 KB of 200, 13 routes): exit 0. Unit tests: 3,098 passed in 153 files.
+- Browser tests: 925 passed, 40 skipped by design, 2 failed, 11.8 minutes. Both failures were times on the phone profile: the menu's second open at 320 ms against 200, and the hero uncovered at 11,729 ms against 11,500. Read again beside the build of b829da9, five times each in turn: the menu 160, 168, 192, 176 and 224 ms before, 168, 200, 144, 160 and 152 now; the hero 10,956 to 11,176 ms before, 10,249 to 10,433 now. Both sit near their lines when this PC is busy, on either build. Nothing was changed for them.
+- Headed on the production build: 27 passed; 19 passed, 1 skipped by design; 13 passed.
+- Headed on the development page: 40 passed, 19 skipped by design, 26 failed. 25 had one cause: the bar, which now holds on screen, lay over that page's bare view, so every capture held it too. The view covers the bar now. No build has that page. The last was the test of ?ripple=1, which fails the same way on b829da9 (3 of 3): it waited for the ring's start with looks up to a second apart, so its clock ran late and the ring was past the last place it reads. It looks on every frame now, with its limits as they were; the ring reads at places 1, 3 and 5 of 10, 4 of 4.
+
+## 2026-12-29 P8.6 Making-of, bar and loader, the one rerun
+
+Everything once more after those two fixes, 19:51 to 20:37, build xkbP7N9y-AJ_HG2FCk-J5, no game open. Nothing failed and nothing was repeated.
+
+- pnpm typecheck, pnpm lint, pnpm format:check (542 files), the class scan, pnpm env:check, pnpm build:e2e and pnpm budget (largest first load 191.6 KB of 200, 13 routes): exit 0. Unit tests: 3,098 passed in 153 files.
+- Browser tests: 927 passed, 40 skipped by design, 0 failed, 11.2 minutes. Phone vitals on Slow 4G with a 4x CPU slowdown: LCP between 1,024 and 1,232 ms, the home page's cover included; CLS at most 0.039, on /work; the hero uncovered 9,593 ms after the first contentful paint; the slowest press 184 ms, the menu's second open.
+- Headed on the production build: 27 passed; 19 passed, 1 skipped by design; 13 passed. Every chapter, the making-of with its strips live included, at a median of 4.20 ms a frame on tiers 1 and 2, the 240 Hz screen's own rate.
+- Headed on the development page: 36 passed; 30 passed; 19 skipped by design, which only write pictures.
+- In Playwright's WebKit by hand, on the build before the review's fixes: the bar 42 of 44 and the making-of 42 of 45, the failures the tool's own (Tab stops only at buttons there, and its lost device cannot be watched); the loader 39 of 46, five of them the tool's own (no worker that can draw, no wheel, Tab again) and two a crash of that browser that the build of b829da9 has too.
+- Not run: Safari on an iPhone, an iPad and a Mac, on this build.
+- Covers: every requirement with a test in the gate and the headed suites.
+
+## 2026-12-30 P8.6 The making-of where a link lands
+
+T7SEN saw the strips stay pictures on tier 1. The field waited for the whole frame to be on screen, and a link to the chapter leaves its foot 2 to 40 px under a laptop's screen. It waits for three quarters of it now (D-259). The tests of what changed, not the gate.
+
+- pnpm typecheck, pnpm lint, pnpm format:check, the class scan, pnpm build:e2e and pnpm budget (largest first load 191.6 KB of 200): exit 0. Unit tests: 3,097 passed in 152 files. One of them, the loader's falling pieces, had failed in a run beside the typecheck and the lint, and passed alone and in the full run after it.
+- The making-of and story specs, first run: 80 passed, 19 skipped by design, 3 failed. Two were the new test itself, which used a wait that needs the page at its top. The third was Skip intro's glide cut half way (D-260), on the phone profile: where the field's start holds the page for about two seconds the glide had already landed when the test cut it, 5 times in 30. The test loads the page again when that happens: 40 of 40. The site is unchanged there.
+- With each fault put back on purpose (the whole frame asked for, Lenis's glide not watched) its test failed; with the code restored both specs passed: 83 passed, 19 skipped by design.
+- On tier 1 at 1912 by 902, 1536 by 730 and 1366 by 650 the strips went live where the link lands.
+- Not run: the headed making-of and contrast suites on this change.
+
+## 2026-12-30 P8.6 The making-of with no picture before the particles
+
+T7SEN, with a recording of tier 1: "It still showing still images before the particle goes in." A strip the field draws now shows no picture at any time (D-259). The tests of what changed, not the gate.
+
+- pnpm typecheck, pnpm lint, pnpm format:check, the class scan, pnpm build:e2e and pnpm budget (largest first load 191.6 KB of 200): exit 0. Unit tests: 3,098 passed in 152 files. In the run before, one loader test passed its 5 s limit with a browser capture beside it; it takes 3.5 s alone, and its limit is 30 s now.
+- The making-of spec, first run: 47 passed, 13 skipped by design, 2 failed, both real: calm mode or a lost context while tier 2's velocity picture was fading in let the fade go on, where the picture must be back at once. Fixed. The making-of and story specs after it: 83 passed, 19 skipped by design.
+- With the pictures put back over the live strips on purpose, the new checks failed; with the code restored they passed.
+- On tier 1 at 1912 by 902, by a link and scrolling up from below, and on tiers 1 and 2 at 1600 by 760 scrolling down: no picture over a live strip.
+- Not run: the headed making-of and contrast suites on this change.
+
+## 2026-12-30 P8.6 The making-of's mark leaving
+
+T7SEN, with a recording of tier 1: "on the exit animation, either from the bottom or the top, the particles are stuck; then they jump out like they were shot." The mark now rides out with its frame and lets go over about a second (D-259). The tests of what changed, not the gate.
+
+- pnpm typecheck, pnpm lint, pnpm format:check, the class scan, pnpm build:e2e and pnpm budget (largest first load 191.6 KB of 200): exit 0. Unit tests: 3,106 passed in 152 files.
+- The making-of and story specs: 83 passed, 19 skipped by design. After that build only comments and a unit test changed.
+- With each half of the old release put back on purpose (the mark dropped in one frame; the frame not sent once it leaves), the new unit tests failed; with the code restored they passed.
+- Looked at frame by frame at 1912 by 902, headless, on the development server: down and up past the frame on tiers 1 and 2, and on tier 1 a flick of 2,600 px and a return half way out. The mark stayed on its frame and came apart gradually, with no step back and no burst, and was whole again on the return.
+- Not run: the headed making-of and contrast suites on this change.
+
+## 2026-12-30 P8.6 Making-of, bar and loader, the full gate after the making-of's changes
+
+On T7SEN's word ("Go, run full tests and audit."), 08:41 to 09:35, build kb-MkXx0cyJ291fpbfwAr, no game open. Six tests failed in it, from four causes; none was a fault of the site.
+
+- pnpm typecheck, pnpm lint, pnpm format:check, the class scan, pnpm env:check, pnpm build:e2e and pnpm budget (largest first load 191.6 KB of 200, 13 routes): exit 0. Unit tests: 3,107 passed in 153 files.
+- Browser tests: 927 passed, 42 skipped by design, 2 failed, 13.7 minutes. Phone vitals on Slow 4G with a 4x CPU slowdown: LCP between 1,056 and 1,588 ms; CLS at most 0.039, on /work.
+- Headed on the production build: 27 passed; 16 passed, 1 skipped by design, 3 failed; 13 passed. Every chapter and the making-of at a median of 4.20 ms a frame on tiers 1 and 2.
+- Headed on the development page: 48 passed, 1 failed; 17 passed, 19 skipped by design, which only write pictures.
+
+The failures:
+
+- Three were the headed making-of spec, which had not run since the making-of changed. One still waited for a picture to be about to go on tier 1, which has none. Two, one a tier, called the point strip dark on the way out: that strip holds only the arm of the T, the first part to leave the screen, and the mark is held for longer since today's change. Each strip is now compared with the whole mark in the same part of the frame, and must show at least half of its light; at rest the line is as it was. Run again: 8 passed, 1 skipped by design. The darkest strip on the way out shows 81.9% on tier 1 and 82.3% on tier 2. With one strip covered on purpose the test failed.
+- Two were times on the phone profile: the menu's first open at 240 ms and second at 384 ms against 200, and the hero uncovered at 11,503 ms against 11,500. Alone afterwards both tests passed: 104 and 144 ms, and 9,428 ms. In turns with the build of b829da9, eight rounds each, both builds went past 200 ms while the PC was busy, and in the last three rounds the second open took 136 to 160 ms now and 128 to 168 before. The cause of the slow readings in the gate itself was not found. Nothing was changed for them.
+- One was the hero's easter egg on tier 1: the dot still held 0.0198 of the egg's light at the end. That test ran while another program held the CPU at 99.9%, the only such moment of that run. It passed 4 of 4 alone and again with its whole spec, 10 passed, at 0.0002.
+
+After the fixes, which touch one test file and comments: pnpm typecheck, pnpm lint, pnpm format:check and the class scan exit 0, unit tests 3,107 passed, and a new build whose 44 script and style files are the same as those of the build above. So the gate was not run a second time.
+
+- By hand on the development server, tier 1, headless: the window resized, and reduced motion turned on, in the middle of the mark's exit. The mark was whole again on the return, with no error.
+- Not run: Safari on an iPhone, an iPad and a Mac, on this build.

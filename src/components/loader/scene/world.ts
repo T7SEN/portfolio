@@ -33,7 +33,10 @@ interface Sizing {
   matter: readonly [number, number];
   stars: number;
   streaks: number;
-  pieces: number;
+  /** Seeded paths for the matter to fall along. */
+  paths: number;
+  /** Pieces of matter falling at every moment. */
+  falling: number;
 }
 
 const DESKTOP: Sizing = {
@@ -47,7 +50,8 @@ const DESKTOP: Sizing = {
   matter: [140, 420],
   stars: 170,
   streaks: 700,
-  pieces: 60,
+  paths: 240,
+  falling: 72,
 };
 
 const PHONE: Sizing = {
@@ -61,7 +65,8 @@ const PHONE: Sizing = {
   matter: [70, 240],
   stars: 80,
   streaks: 420,
-  pieces: 40,
+  paths: 160,
+  falling: 40,
 };
 
 export const SEED = 23;
@@ -112,18 +117,20 @@ export function sceneLayout(
 
 export const STAR = 7;
 export const STREAK = 5;
-export const PIECE = 6;
+export const PATH = 4;
 
 export interface World {
   /** Per star: x and y as shares of the screen, size, opacity, entrance delay, twinkle phase, tint. */
   stars: Float32Array;
   /** Per streak: radius in hole radii, start angle, angular speed (rad/ms), heat, arc length. */
   streaks: Float32Array;
-  /** Per piece: wave, stagger, start angle, start radius, twist, size. */
-  pieces: Float32Array;
+  /** Per path: start angle, start radius, twist, the size of what falls along it. */
+  paths: Float32Array;
   starCount: number;
   streakCount: number;
-  pieceCount: number;
+  pathCount: number;
+  /** Pieces of matter falling at every moment. */
+  falling: number;
   mesh: Mesh;
 }
 
@@ -168,25 +175,22 @@ export function buildWorld(phone: boolean): World {
     streaks[i + 4] = Math.min(0.9, 0.14 + 0.5 * (DISK_INNER / rr) ** 1.5);
   }
 
-  const count = s.pieces * 4;
-  const pieces = new Float32Array(count * PIECE);
-  for (let i = 0; i < count; i++) {
-    const o = i * PIECE;
-    pieces[o] = Math.floor(i / s.pieces);
-    pieces[o + 1] = r();
-    pieces[o + 2] = r() * 6.283;
-    pieces[o + 3] = s.matter[0] + r() * (s.matter[1] - s.matter[0]);
-    pieces[o + 4] = 0.38 + r() * 0.22;
-    pieces[o + 5] = 0.7 + r() * 0.7;
+  const paths = new Float32Array(s.paths * PATH);
+  for (let o = 0; o < paths.length; o += PATH) {
+    paths[o] = r() * 6.283;
+    paths[o + 1] = s.matter[0] + r() * (s.matter[1] - s.matter[0]);
+    paths[o + 2] = 0.38 + r() * 0.22;
+    paths[o + 3] = 0.7 + r() * 0.7;
   }
 
   return {
     stars,
     streaks,
-    pieces,
+    paths,
     starCount: s.stars,
     streakCount: s.streaks,
-    pieceCount: count,
+    pathCount: s.paths,
+    falling: s.falling,
     mesh: buildMesh(s),
   };
 }

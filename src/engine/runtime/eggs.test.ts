@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 
-import { EGGS } from "../story";
+import { EGG_SECONDS, EGGS } from "../story";
 import {
   AUDIO_ATTACK_SECONDS,
   AUDIO_LIFT,
@@ -11,7 +11,6 @@ import {
   EGG_CHUNK,
   EGG_HOLD,
   EGG_REST,
-  EGG_SECONDS,
   EGG_SHAPE,
   FALL_FLOOR,
   FALL_GRAVITY,

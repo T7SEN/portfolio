@@ -10,10 +10,7 @@ import type { MonoLabel, Text } from "./types";
 export type PassCopy = {
   /** The pass's name over its breakdown. */
   title: Text;
-  /**
-   * What a picture of the pass shows: the alt text of its still, and the
-   * card's description for assistive technology.
-   */
+  /** What the pass's picture shows, for assistive technology. */
   shows: Text;
   /** The breakdown: two short paragraphs. */
   body: readonly [Text, Text];
@@ -23,21 +20,19 @@ export type PassCopy = {
 export type TierRow = { tier: MonoLabel; value: Text };
 
 export type PassViewerCopy = {
-  /** The list of cards, for assistive technology. */
+  /** The list of strips, for assistive technology. */
   group: Text;
   /** The words round the numbers in "Pass 2 of 5". */
   count: { pass: Text; of: Text };
-  /** The buttons either side of the sliding row's ticks. */
-  previous: Text;
-  next: Text;
+  /** The panel while no strip is open: its label and its title. */
+  all: { label: Text; title: Text };
+  /** The button that closes an open strip. */
+  back: Text;
   /**
-   * The line under the sliding row's ticks (D-175), after the card's place ("1
-   * of 5"): how to reach the next card, by touch or with a mouse and keys, and
-   * on the last card that the page goes on.
+   * The tag of what is a picture and not drawn live: one strip, or the whole
+   * frame.
    */
-  hint: { touch: Text; pointer: Text; last: Text };
-  /** The sliding row's link past it, to the next chapter (D-175). */
-  skip: Text;
+  still: { strip: Text; frame: Text };
   /** What the tier table lists, for assistive technology. */
   tiersName: Text;
   tiers: readonly [TierRow, TierRow, TierRow];
@@ -47,26 +42,24 @@ export type PassViewerCopy = {
 // Each pass is a real step of the halftone frame (src/engine/runtime:
 // halftone.ts, halftone-rules.ts, field.ts and simulation.ts). The field has
 // no mesh and no lights, so there is no wireframe or lighting pass to show.
-// Each card shows its pass on the T7 mark, which the field forms in the
-// card in the middle of the row; its still shows the same.
+// The T7 mark the field forms is cut into five strips, and each strip shows
+// its own pass of it; its picture shows the same.
 export const passViewer = {
   group: "Render passes",
   count: { pass: "Pass", of: "of" },
-  previous: "Previous pass",
-  next: "Next pass",
-  hint: {
-    touch: "Swipe for the next pass",
-    pointer: "Scroll or use the arrows",
-    last: "Keep scrolling",
+  all: {
+    label: "All five passes",
+    title: "Pick a strip to read about its pass",
   },
-  skip: "Skip to About",
+  back: "Show all five",
+  still: { strip: "Still", frame: "Stills" },
   tiersName: "Frame time on each tier",
   // Measured on the production build on one PC with an RTX 4060 Ti, first with
-  // five live cards (docs/results/2026-11-12-making-of.md), then with the
-  // sliding row, which draws one: the same median, at rest and while it slides
-  // (docs/test-log.md). The row names that GPU, so no visitor reads it as their
-  // own device's figure, and it says nothing of phones. Both medians sit on the
-  // 240 Hz display's refresh, so the cap is named, not shown as the cost.
+  // five live passes (docs/results/2026-11-12-making-of.md), and again with
+  // the five strips of one frame: the same median (docs/test-log.md). The row
+  // names that GPU, so no visitor reads it as their own device's figure, and
+  // it says nothing of phones. Both medians sit on the 240 Hz display's
+  // refresh, so the cap is named, not shown as the cost.
   tiers: [
     {
       tier: ["Tier 1", "WebGPU"],
@@ -135,21 +128,4 @@ export function passNumber(pass: PassId): number {
 export function passPosition(pass: PassId): Text {
   const { count } = passViewer;
   return `${count.pass} ${passNumber(pass)} ${count.of} ${PASSES.length}`;
-}
-
-/**
- * "2 of 5 · Swipe for the next pass": the line under the sliding row's
- * ticks for the card in the middle, by its index, with the words for a fine
- * pointer or for touch, and on the last card "Keep scrolling" (D-175).
- */
-export function passHint(index: number, isFine: boolean): Text {
-  const { count, hint } = passViewer;
-  const total = PASSES.length;
-  // The card's place, counted from 1 and held to the cards.
-  const place = Number.isFinite(index)
-    ? Math.min(Math.max(Math.round(index) + 1, 1), total)
-    : 1;
-  const words =
-    place === total ? hint.last : isFine ? hint.pointer : hint.touch;
-  return `${place} ${count.of} ${total} · ${words}`;
 }

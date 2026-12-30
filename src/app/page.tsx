@@ -25,16 +25,13 @@ export const metadata: Metadata = pageMetadata({ path: "/", ...seo["/"] });
 // of the page goes by without words: the hero is the first screen below the
 // bar; work, making-of, about and contact are their words, rows and panels,
 // with the room above the about heading where the field draws its strands
-// as part of that content. Two stretches are held. In the field chapter one
+// as part of that content. One stretch is held: in the field chapter one
 // screen stays put (position sticky) with its label, tier readout and note
 // while the T7 mark and then the T7SEN wordmark form behind it. Its room,
 // 260svh on phones and 220svh from lg (BLOOM_ROOMS in
 // src/engine/runtime/story.ts), gives the field's timeline a slow
-// pace, so the mark forms well after the chapter arrives (D-118). In
-// the making-of the pass cards slide sideways through a held screen of
-// their own once the page's script runs, on a screen with room for a card
-// and with calm off (home/pass-viewer.tsx, D-119); otherwise they lie still
-// in a grid, as tall as its content.
+// pace, so the mark forms well after the chapter arrives (D-118). Nothing
+// else holds the page or steps it (REQ-SCR-02).
 //
 // Once the page scrolls, the address follows the chapter being read:
 // "/#field", "/#work", "/#making-of", "/#about", "/#contact", and the plain

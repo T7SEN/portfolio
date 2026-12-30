@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
 
 import { EXIT_LIMIT_MS } from "../../src/components/loader/loader-config";
-import { RIPPLE_MS } from "../../src/components/loader/scene/ripple";
+import { EXIT_MS } from "../../src/components/loader/scene/exit";
 import { watchErrors } from "../gpu/frame-times";
 import { pixelStats } from "../gpu/pixels";
 import {
@@ -177,7 +177,7 @@ for (const setup of SETUPS) {
 }
 
 for (const setup of SETUPS) {
-  test(`REQ-LOAD-01 REQ-ENG-01 ${setup.name}: the ripple lifts the cover onto a drawn field, and no frame sampled from the lift on shows an empty canvas`, async ({
+  test(`REQ-LOAD-01 REQ-ENG-01 ${setup.name}: the exit lifts the cover onto a drawn field, and no frame sampled from the lift on shows an empty canvas`, async ({
     page,
   }, testInfo) => {
     test.setTimeout(READY_TIMEOUT_MS + LIFT_TIMEOUT_MS + 60_000);
@@ -234,12 +234,12 @@ for (const setup of SETUPS) {
     testInfo.annotations.push({ type: "lift", description: line });
 
     expect(times.outcome, line).toBe("field");
-    expect(times.atLeaving.cover?.exit, line).toBe("ripple");
+    expect(times.atLeaving.cover?.exit, line).toBe("through");
     // The field had drawn and faded in when the cover began to leave.
     expect(times.atLeaving.field?.ready, line).toBe("true");
     expect(times.atLeaving.field?.opacity ?? 0, line).toBeGreaterThan(0.9);
     const length = times.done - times.leaving;
-    expect(length, line).toBeGreaterThanOrEqual(RIPPLE_MS - 50);
+    expect(length, line).toBeGreaterThanOrEqual(EXIT_MS - 50);
     expect(length, line).toBeLessThan(EXIT_LIMIT_MS);
 
     const field = page.locator(FIELD);
@@ -248,8 +248,8 @@ for (const setup of SETUPS) {
       reason: await field.getAttribute("data-tier-reason"),
     }).toEqual({ tier: setup.tier, reason: setup.reason });
     expect(settled.litShare, line).toBeGreaterThan(EMPTY_SHARE);
-    // The box lights once the ripple's opening reaches it, and from then
-    // on never goes dark again, during the ripple or after it.
+    // The box lights once the exit's opening reaches it, and from then
+    // on never goes dark again, during the exit or after it.
     const firstLit = litShares.findIndex((share) => share > EMPTY_SHARE);
     expect(firstLit, line).toBeGreaterThanOrEqual(0);
     expect(

@@ -42,7 +42,7 @@ export type StoryBridge = {
   /** Where the dot and the work chapter's shapes sit, from the layout. */
   setStage(stages: Stages): void;
   /**
-   * The making-of cards the field draws a pass in, null when there are
+   * The making-of strips the field draws a pass in, null when there are
    * none. A card with a corner that is not a finite number is left out.
    */
   setPasses(cards: readonly PassCard[] | null): void;
@@ -62,6 +62,11 @@ export type StoryBridge = {
    * is dropped.
    */
   playEgg(egg: EggId): void;
+  /**
+   * Calls the listener with each egg handed to the engine, after it has it.
+   * Returns the unsubscribe.
+   */
+  onEgg(listener: (egg: EggId) => void): () => void;
   /**
    * One ripple across the field (REQ-FORM-05), handed to the target
    * connected now and to no later one: a moment, as an egg is.
@@ -187,6 +192,7 @@ export function createStoryBridge(): StoryBridge {
   // Null is also the engine's own default, so only levels are replayed.
   let audio: AudioLevels | null = null;
   let target: StoryTarget | null = null;
+  const eggListeners = new Set<(egg: EggId) => void>();
 
   return {
     setStory(chapter, progress) {
@@ -220,7 +226,16 @@ export function createStoryBridge(): StoryBridge {
     },
 
     playEgg(egg) {
-      if (EGGS.includes(egg)) target?.playEgg(egg);
+      if (!EGGS.includes(egg) || target === null) return;
+      target.playEgg(egg);
+      for (const listener of [...eggListeners]) listener(egg);
+    },
+
+    onEgg(listener) {
+      eggListeners.add(listener);
+      return () => {
+        eggListeners.delete(listener);
+      };
     },
 
     ripple() {

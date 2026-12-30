@@ -17,7 +17,8 @@ import { TierReadout } from "./tier-readout";
 // One screen holds on screen through the whole chapter (position sticky), as
 // the preview shows the label, the tier and the note with the wordmark: the
 // label at the top start, the tier at the top end and the note at the bottom
-// start, clear of the formation in the middle. Each brings its own plate,
+// start, clear of the formation in the middle and of the bar, which can
+// come back over the held screen. Each brings its own plate,
 // since the veil's plates scroll with the page (held-plate.tsx). The
 // chapter is the one with a held stretch: its room is BLOOM_ROOMS screens
 // in src/engine/runtime/story.ts (260svh on phones, 220svh from lg), long
@@ -37,7 +38,7 @@ export function BloomSection() {
         <FieldStill />
         <Container
           width="full"
-          className="flex h-full flex-col justify-between gap-8 py-8 lg:py-10"
+          className="flex h-full flex-col justify-between gap-8 pt-[calc(var(--bar-h)+1.25rem)] pb-8 lg:pb-10"
         >
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <HeldPlate>

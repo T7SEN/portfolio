@@ -10,7 +10,8 @@ export const MIN_COVER_MS = 2000;
 /**
  * How long "Field ready" holds once the field has drawn. It also covers the
  * field wrapper's own 0.7 s fade in (engine-host.tsx), so the cover lifts
- * onto a field already drawn and faded in, never an empty canvas.
+ * onto a field already drawn and faded in, never an empty canvas. A field
+ * that draws in the last 0.7 s before LIFT_LIMIT_MS gets what is left of it.
  */
 export const READY_HOLD_MS = 700;
 
@@ -270,13 +271,15 @@ export function createLoaderStore(
     timer = null;
   }
 
-  // Never before the minimum. Then: on ready plus the hold; on tier 3, a
-  // lost device or a failure, at the minimum; else at the time limit.
+  // Never before the minimum. Then: on ready plus the hold, which ends at the
+  // time limit too, so nobody waits past it; on tier 3, a lost device or a
+  // failure, at the minimum; else at the time limit.
   function dueAt(start: number): number {
     const { outcome } = snapshot;
     const earliest = start + MIN_COVER_MS;
     if (outcome === "field") {
-      return Math.max(earliest, (readyAt ?? start) + READY_HOLD_MS);
+      const held = (readyAt ?? start) + READY_HOLD_MS;
+      return Math.max(earliest, Math.min(held, start + LIFT_LIMIT_MS));
     }
     if (outcome === "still" || outcome === "lost") return earliest;
     return start + LIFT_LIMIT_MS;

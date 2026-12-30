@@ -78,7 +78,7 @@ describe("the privacy page", () => {
       const id = link.getAttribute("href")?.slice(1) ?? "";
       const part = host.querySelector(`#${id}`);
       expect(part?.tagName, id).toBe("SECTION");
-      expect(part?.className, id).toContain("scroll-mt-24");
+      expect(part?.className, id).toContain("scroll-mt-4");
       expect(link.className).toContain("min-h-11");
     }
     // The part being read is marked once the page's script runs, never

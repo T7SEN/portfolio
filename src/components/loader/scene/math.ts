@@ -48,7 +48,6 @@ export function smooth(from: number, to: number, x: number): number {
 }
 
 export const easeOut = (t: number): number => 1 - (1 - t) ** 3;
-export const easeIn = (t: number): number => t ** 3;
 
 /** A linear congruential generator, so every frame repeats for screenshots and tests. */
 export function seeded(seed: number): () => number {
@@ -76,18 +75,13 @@ export function gridTurn(t: number): number {
   return TURN_MAX * (1 - Math.exp(-Math.max(0, t) / TURN_MS));
 }
 
-/** Where one piece of matter is on its path, 0 to 1, as its wave flies: pieces leave staggered. */
-export function matterAt(flight: number, stagger: number): number {
-  return clamp01(flight * 1.35 - stagger * 0.35);
-}
-
 /**
- * The spiral path in, written into out as x and y from the hole's centre.
- * The radius falls from start to end, the turn tightens and speeds up near
- * the hole, and the orbit flattens into the disk's tilted plane. Returns the
- * share of the radius still to fall, 1 at the start and 0 at the disk.
+ * A piece's free fall, written into out as x and y from the hole's centre:
+ * slow far out, faster the nearer it comes, its turn tightening and its orbit
+ * flattening into the disk's tilted plane. Returns the share of the radius
+ * still to fall, 1 at the start and 0 at the end.
  */
-export function spiral(
+export function fallAt(
   out: Float64Array,
   t: number,
   angle: number,
@@ -96,9 +90,9 @@ export function spiral(
   twist: number,
   tilt: number,
 ): number {
-  const u = (1 - clamp01(t)) ** 1.5;
+  const u = (1 - clamp01(t)) ** 0.62;
   const r = end + (start - end) * u;
-  const th = angle + twist * (1 / (u + 0.12) - 1 / 1.12) * 3.2;
+  const th = angle + twist * (1 / (u + 0.16) - 1 / 1.16) * 1.9;
   out[0] = Math.cos(th) * r;
   out[1] = Math.sin(th) * r * (tilt + (1 - tilt) * u);
   return u;

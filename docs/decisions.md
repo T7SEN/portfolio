@@ -642,6 +642,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - Tier 1 draws all five live. Tier 2 draws four (LIVE_PASSES): a live velocity pass costs a second draw of every particle, so tier 2 shows a still of it, which is how its "fewer buffers" reads. Tier 3 shows a still of every pass. The soft look (D-076) has no halftone targets and draws no pass.
 - The five stills are frames of forced tier 1 at 1,000,000 particles in the making-of chapter at progress 0.5, calm, each pass laid over the making-of sheet's box and cut from the middle of the sheet to 400 by 540 (the 200 by 270 face at twice its density), as a live card crops it (D-114), and saved as WebP: points 79,152 bytes, velocity 5,870, density 59,262, glow 2,344, final 80,946 (e2e/gpu/stills.spec.ts, captured again on 12 Nov 2026 after the review; the first capture cut the whole frame's height and left void bands). The manifest lists the velocity still on both tier 2 rows and all five on both tier 3 rows: tier 2 goes from 236.1 to 244.6 KB and tier 3 from 655.3 to 877.6 KB (docs/results/2026-11-12-making-of.md, build pg63VLh3PSL8Buzr_ghvM), far inside 3,072 KB on phones. Tier 3, all stills and no three.js, is now the largest payload.
 - Changed by D-120 on 12 Nov 2026: the pass stills were captured again, 640 by 800 px, of the mark.
+- Changed by D-259 on 29 Dec 2026: the five passes are strips of one frame, not cards.
 
 ### D-094 setPasses, a seventh engine command
 
@@ -814,6 +815,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - Changed by D-131 on 13 Nov 2026: a stretch of 1.89 screens that settles on a card.
 - Changed by D-126 and D-127 on 13 Nov 2026: the cards beside the middle one are open frames.
 - Changed by D-172 on 16 Nov 2026: the heading is held on the screen with the cards.
+- Changed by D-259 on 29 Dec 2026: replaced. The cards and their held screen are gone; one frame cut into five strips stands in their place.
 
 ### D-120 The engine forms the T7 mark in the middle card
 
@@ -821,10 +823,12 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - A live card draws its pass one to one from the frame behind its face (faceCrop in runtime/pass-rules.ts), which supersedes D-114's crop of the sheet (sheetCrop) and centreCrop; PassCard's size now only places its corner radius. The sheet formation stays in the engine (simulation.ts, StoryTargets.sheet, SHEET_FIT), but no chapter forms it.
 - The five tier 3 stills are 640 by 800 pictures of the mark in each pass, captured from ?pass=<id> on forced tier 1 (e2e/gpu/stills.spec.ts): points 11,350 bytes, velocity 6,558, density 18,994, glow 5,438 and final 49,956, 92,296 in all (227,574 before).
 - The development page: ?pass=<id> shows one flat 4:5 face in the middle, 320 by 400 (208 by 260 under md), whose box is both the making-of stage and the one card; ?passes=1 shows five flat 216 by 270 faces in a row, the middle one (density) the stage; the page writes the stage it sent as data-making-of. e2e/gpu/passes.spec.ts, e2e/gpu/cards.ts, e2e/gpu/story.spec.ts ("making-of 0.5: the T7 mark in the middle card's face") and the stills part of e2e/gpu/stills.spec.ts follow it.
+- Changed by D-259 on 29 Dec 2026: the mark forms in the frame all five strips share.
 
 ### D-121 Two held stretches
 
 - REQ-SCR-01, REQ-SCR-02. Decided by T7SEN on 12 Nov 2026: the making-of slide is a second held stretch, beside the field chapter's (D-118), and its screen holds each card with its words. REQ-SCR-01 now reads: every chapter as tall as its content but for the field chapter's held stretch and the making-of slide's, with no other screen's height without text; it said the field chapter alone (D-097). The gate's first story test measures the slide's stretch at STRETCH_SCREENS screens with its screen held, beside the field chapter's room. The still grid holds nothing, so in calm mode, under reduced motion and on a short screen the chapter is as tall as its content. REQ-SCR-02 holds: the slide is a sticky screen that the page's own scroll moves.
+- Changed by D-259 on 29 Dec 2026: one held stretch is left, the field chapter's.
 
 ### D-122 The stirring tests move to the field chapter's mark
 
@@ -852,6 +856,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - Changed by D-169 on 15 Nov 2026: with the previous and next buttons the row slides from 46rem below 1024 px wide and 50rem under 360 px.
 - Changed by D-231 on 23 Dec 2026: the room is 35rem from 1024 px wide, 46rem from 360 px and 55rem under 360 px.
 - Changed by D-229 on 22 Nov 2026: the study frame's line is 0.93.
+- Changed by D-259 on 29 Dec 2026: the slide is gone, and its room with it.
 
 ### D-126 The mark lives in the middle card alone, and only while it is on the screen
 
@@ -861,6 +866,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - Decided by T7SEN on 13 Nov 2026, over keeping the pictures: in the sliding row only the middle card shows the mark, drawn live or as its still where its pass is not drawn live (tier 2's velocity, before ready, the soft look, tier 3); the other faces are empty frames with the card's own fill, as a work frame is before its shape forms. The still grid (no script, calm mode, reduced motion, a short screen) keeps every still with its alt text. Supersedes D-119's "Every other face shows its still".
 - Checked headed on the production build at 1280 by 800 on tier 1: just after the middle card changed, the mark was in the new card and every other face was empty; below the slide the flow filled the screen behind the panel; back on the last card the flow gathered into its face within about 1.5 s.
 - Changed by D-127 on 13 Nov 2026: the frames beside the middle card are open to the field.
+- Changed by D-259 on 29 Dec 2026: the mark lives in the one frame, and all the live strips draw it.
 
 ### D-127 The mark streams from card to card
 
@@ -869,6 +875,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - While the row glides, the card the mark streams from and the card it streams to are both live where the tier draws their passes (glideCard in src/components/home/pass-slide.ts), so the card being left keeps drawing its pass of the particles still in it; at rest only the middle card is. Over a field drawn live (tier 1 or 2, ready) the row's empty frames are open to the field, as a work frame is, so particles show as they pass; before that, and on tier 3, they keep the card's fill.
 - The making-of scene line now says the mark "pours into the next card as that card reaches the middle" (story.test.ts).
 - Seen headed on the production build in real time (12 to 20 frames a second from a screen recording of the page itself, scrolled at about 500 px a second): at 1280 by 800 on tier 1 the next card is empty for about 0.15 s, then the particles pour in from its left edge, from behind the words of the card being left, and the mark is whole within about 0.4 s; at 393 by 727 on tier 2 a band of particles crosses the gap from the card leaving the screen and the mark builds up in the new card over about 0.2 s.
+- Changed by D-259 on 29 Dec 2026: the stream is out of the engine.
 
 ### D-128 The hero's dot glides to the middle and swells
 
@@ -895,6 +902,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - The slide is shorter: each card rests for 0.05 of a screen (SLIDE_REST) and the row glides over 0.16 (SLIDE_MOVE), so the stretch is 1.89 screens (STRETCH_SCREENS, h-[189svh]). The row still follows the scroll, at its own speed, and scrolling back runs it backwards.
 - Once the scroll has stopped for SETTLE_DELAY_MS (160 ms) with the row between two cards, the page glides to where one of them rests (settleCard in src/components/home/pass-slide.ts, the settle in pass-viewer.tsx): on in the direction the page was last scrolled once the row has glided SETTLE_LEAN (a tenth) of the way, back to the card it left before then. A glide that ends on a rest settles nothing more. A finger on the screen, or a mouse button held down (a scrollbar drag), holds the page; letting go starts the wait. Lenis's glide sends a scroll on every frame, so the wait starts when it ends. Calm mode, reduced motion and a short screen keep the still grid, which never settles. Nothing is pinned by script and there is no sideways scrollbar.
 - Seen headed on the production build: at 1280 by 800 on tier 1, one wheel notch at a time went points, velocity, density, glow, final and back to density, one card a notch; at 393 by 727 on a touch screen, tier 2, 80 px finger drags did the same, the page held while the finger stayed down and settled when it lifted. The gate's making-of spec holds the page with a touch while it checks the row mid glide, then checks the settle both ways; the story spec's "never moves the page by itself" places now leave the slide out.
+- Changed by D-259 on 29 Dec 2026: gone with the slide. The page's scroll is never held or stepped.
 
 ### D-132 One glide per notch in the making-of
 
@@ -905,6 +913,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - Seen headed on the production build: at 1280 by 800 on tier 1, each notch set off at once and glided to the next card in one motion, about a second with Lenis's ease, both ways, and a spin of two notches glided two cards; at 393 by 727 on a touch screen, tier 2, each quick 60 px flick moved one card both ways. The gate's making-of spec checks a notch frame by frame on desktop (set off within 33 ms, no stop over 50 ms on the way, on the next card's rest) and, on the phone, the snap after a jump and after a drag held past halfway.
 - Changed by D-167 on 15 Nov 2026: one card a turn of the wheel, the rest of the turn held while the card glides in.
 - Changed by D-133 on 13 Nov 2026: the browser's scroll snap and its five points are gone.
+- Changed by D-259 on 29 Dec 2026: gone with the slide. The page's scroll is never held or stepped.
 
 ### D-133 Keys and swipes step a card in the making-of
 
@@ -915,6 +924,7 @@ Built on 12 Nov 2026 to the preview's P4 part, with T7SEN's answers of the same 
 - Changed by D-167 on 15 Nov 2026: a swipe moves one card however long it is, and the drag stops at the next card.
 - Changed by D-169 on 15 Nov 2026: in the slide only sideways swipes and Arrow Right and Left step a card; a swipe or a scroll key up or down moves nothing while a card lies that way.
 - Changed by D-174 on 16 Nov 2026: up and down step a card again, one card a gesture.
+- Changed by D-259 on 29 Dec 2026: gone with the slide. The page's scroll is never held or stepped.
 
 ## P4.5 Fine tuning and the loader, 13 Nov 2026
 
@@ -929,6 +939,7 @@ Built on 13 Nov 2026: the home page's loader, the black hole T7SEN chose from ro
 - Calm and tier 3: calm mode, read from the calm toggle's own session key, and OS reduced motion show no cover from the first frame. Tier 3 is known only once the cover is up, so the cover lifts onto the still at the 2 s minimum (D-138).
 - No way past it: no Skip, no See the work and no other button on the cover, and nothing the visitor does lifts it. It lifts once the field has drawn, at the time limit or on a failure (D-138).
 - REQ-CNT-01 keeps every word in the static HTML under the cover, and with scripts off no cover shows (D-136, D-137). REQ-NAV-01 now counts its first frame from the cover's lift on that one load, and D-033's Skip intro "from the first frame" holds on every other load (since D-144, on every load of "/" with the cover, and on a load without it). REQ-PERF-01 is rewritten from the measured times (D-138). The rejected splash screen with a sound gate stays rejected: the cover makes no sound and waits for no gesture, and a cover without sound is T7SEN's choice.
+- Changed by D-261 on 29 Dec 2026: the matter falls steadily, a finished step sends one wave, and the exit is a fall through the hole.
 
 ### D-135 Two loading signals from the engine
 
@@ -959,6 +970,7 @@ Built on 13 Nov 2026: the home page's loader, the black hole T7SEN chose from ro
 
 - REQ-LOAD-01. Four steps, named under the hole in the mono label (src/content/loader.ts): Loading the engine, Starting the renderer, Testing your GPU, Drawing the field, with "01 / 04" before the words, hidden from assistive technology. Step 1 ends when the engine module loads, step 2 with rendererStarted, step 3 with tierChosen and step 4 with ready. Each finished step sends its wave of matter in and deepens the well; between steps nothing moves, except during the GPU test, the one step with a known length, whose share of its 2,000 ms goes to the scene on every frame while it runs.
 - After rendererStarted the label keeps step 2's words until probeStarted or tierChosen, so "Testing your GPU" shows only while a test runs, never on a phone, on tier 2 by the decision table or on a forced tier. Steps never go back: a second rendererStarted or probeStarted moves nothing, and a window that opens again restarts only the test's share. "Field ready" shows only over the readout of the count a tier 1 or 2 field draws ("Tier 1 · WebGPU · 1M particles", from the hero's own formatter); tier 3 says "Still frame on this device", the field chapter's note on tier 3; the time limit and a lost device say "Opening the page". The cover's data-loader-done counts the finished steps, 0 to 4, for tests, since the words hold step 2 past the renderer's start.
+- Changed by D-261 on 29 Dec 2026: a finished step sends no matter in; it fills the disk, deepens the well and sends one wave over the grid.
 
 ### D-140 The page held under the cover
 
@@ -972,6 +984,7 @@ Built on 13 Nov 2026: the home page's loader, the black hole T7SEN chose from ro
 - T7SEN's choice after a look at the real site, 14 Nov 2026: the ripple stays, and the glide goes and leaves no code behind. The ripple is the one exit, on every outcome (a drawn field, tier 3 for any reason, a device lost before the field drew, the time limit): 1.8 s (RIPPLE_MS in src/components/loader/scene/ripple.ts), the hole closing with one soft flash, the grid springing flat and a wave running out from the centre with the page behind it. Removed the same day from code, tests and docs: the glide's timeline and drawing (its violet fill, the dot's halo and rings, the opening with no soft edge, the dot's two colours and the easing only it used), its end point (hero-target.ts and its test), the default exit, the fade where no field draws, and the switch's ?exit= in the inline script, the cover and their tests. The scene's exit() takes no arguments. Its chunk went from 14,518 to 13,035 bytes (6,349 to 5,727 gzip at level 9) and the inline script from 526 to 458 bytes with its tags (build of 14 Nov 2026).
 - The label fades over the exit's first 0.3 s, while the scene fades its dark patch. Calm or reduced motion that comes on while the cover is up, and a scene that never loaded, give a 0.3 s fade instead of the ripple. An exit that never ends is cut off after 4 s (EXIT_LIMIT_MS). The cover's data-loader-exit says which plays: ripple or fade.
 - For the look at tier 3 [T7SEN, 14 Nov 2026]: no browser setting reaches tier 3 on the home page (the DevTools of this Chrome offer no prefers-reduced-data emulation and no Save-Data switch), so for a while the dev server alone read ?tier=1, 2 or 3 and forced the tier through the engine's forcedTier. T7SEN looked at the tier 3 fix (D-143) with it and agreed it, and it was removed the same day with its tests (review-switch.ts, its use in engine-session.ts); no production build ever read it. Nothing of the review switches is left.
+- Changed by D-261 on 29 Dec 2026: replaced by the fall through the hole, 1.0 s.
 
 ### D-142 The GPU test with the loader drawing, and the scene as built
 
@@ -981,6 +994,7 @@ Built on 13 Nov 2026: the home page's loader, the black hole T7SEN chose from ro
 - Kept against the mockup: phones never show "Testing your GPU", since no test runs there; steps last as long as the real ones, so on this PC steps 1 and 2 end inside the entrance; the colours come from the tokens (the stars the muted token with a fifth of the logo blue, the white the paper token); the grid lines sit half a cell off the hole's centre; the grid's slow turn levels off at 1.8 radians, so a load near the time limit never winds it into a tight spiral.
 - Two colours stand outside the colour rules, and T7SEN kept both on 14 Nov 2026, as exceptions for the loader alone: the hole's black, which no token holds, since the palette has none; and the stars' fifth of logo blue, which the rules otherwise keep to the purple mark and the favicon (the colour rules of D-028 and D-030).
 - The scene loads by dynamic import only where the cover shows: 14,518 bytes, 6,349 gzip, with both exits; 13,035 bytes, 5,727 gzip with the ripple alone (D-141). The island, its session, the loader store and its words are in every route's first load, 3.9 to 4.3 KB gzip; / went from 150.2 to 154.1 KB, the largest first load, of the 200 KB budget. On the phone profile the scene paints 3.2 s after the first contentful paint, after hydration (2.6 s) and one round trip for its chunk (about 0.6 s); until then the cover is the void with its label. A static import would save that round trip and add about 6.2 KB gzip to every route's first load. The dynamic import stays, by the project's rule that of two otherwise even options the one with the smaller first load wins: until the scene arrives the visitor already sees the void with its step label, not the page.
+- Changed by D-261 and D-262 on 29 Dec 2026: the waves of matter and the ripple are gone, and the scene is drawn in a worker where the browser has one.
 
 ### D-143 The tier 3 wordmark still under no veil, its held words on plates of 0.8
 
@@ -1176,6 +1190,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - Changed by D-169 on 15 Nov 2026: swipes go sideways only, and swipeBounds is gone; the wheel's turn stands.
 - Checked headless with Playwright on the development server: at 1280 by 800 three quick notches from Velocity buffer ended on Density, and ten notches 60 ms apart from Density reached Glow at 320 ms and Final frame at 824 ms and held there, never past its rest; at 375 by 812 (Pixel 5, touch through the DevTools protocol) a 450 px and a 550 px swipe each moved one card with the row never past it, two quick 120 px swipes moved two, and a 500 px swipe down the screen moved one card back. Unit tests in pass-slide.test.ts and pass-viewer.test.tsx.
 - Changed by D-174 on 16 Nov 2026: swipes and keys go up and down as well as sideways.
+- Changed by D-259 on 29 Dec 2026: gone with the slide. The page's scroll is never held or stepped.
 
 ### D-168 A swipe or flick that reaches the making-of stops on its first or last card
 
@@ -1186,6 +1201,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - Changed the same day after T7SEN's second recording: from just above the slide, with the heading in view, a big swipe moved the page across two or three cards while the finger was still down, before any momentum, and the catch then held it on Glow. The hold now starts during the drag too.
 - Checked headless with Playwright on the development server at 375 by 812: quick flicks from 600, 800, 1,000, 1,200, 1,500, 2,000 and 2,500 px above the first card each ended on it, and one from 500 px below the last card on the last, overshooting 10 px at most before the glide back; one from 3,600 px above stopped about 560 px short by itself; a slow drag stopped about 150 px above the first card stayed there; after a catch a 60 px swipe moved one card at once and a drag up the page left the slide; a tap, then a smooth glide past the slide, ended where it was sent. After the change for the drag, at 496 by 742 (the recording's size) and 375 by 812: a big slow swipe and a big quick swipe from 330 px above, one from 150 px above and a medium one from 330 px above each ended on the first card, the row going past it 0.5 of a card at most before the glide back; a big swipe from 330 px below ended on the last card; after a catch, a drag up the page from the first card left the slide. The wheel and the swipes of D-167 were unchanged. Unit tests in pass-slide.test.ts and pass-viewer.test.tsx. Not checked then: Safari on an iPhone and a real Android phone, whose momentum may answer overflow hidden differently. A real Android phone since: T7SEN used the home page on his own in Chrome on 16 Nov 2026, served from a production build on his home network, and found the slide right after D-174, D-175 and D-177: it holds still. Still open: Safari on an iPhone [CONFIRM: a flick into the slide on a real iPhone, before launch].
 - Changed by D-236 on 23 Dec 2026: coming in, the row stays on the end card and the page goes to its rest at once, unseen, in place of the glide back.
+- Changed by D-259 on 29 Dec 2026: gone with the slide. The page's scroll is never held or stepped.
 
 ### D-169 The making-of's cards go left and right only
 
@@ -1199,6 +1215,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - Checked headless with Playwright on the development server at 375 by 812 (Pixel 5, touch through the DevTools protocol) and 1280 by 800: on the phone a 200 px swipe to the left moved one card (the row at 1.30 halfway), one to the right one card back and a 40 px swipe one card; a 300 px swipe up or down the screen on the third card left the page where it was; one up the screen on the last card and one down it on the first left the slide; a quick 400 px swipe from 600 px above ended on the first card. On the desktop Arrow Right and Left each moved one card, Arrow Down, Page Down and Space on a middle card nothing, Arrow Up on the first card left the slide; a wheel notch moved one card each way, four notches from 400 px above came to rest on the first card and a notch down on the last card left the slide; Next, Next and Previous moved one card each, Next off on the last card. Screens 375 by 667, 360 by 735 and 320 by 799 keep the still grid; 360 by 736 and 320 by 800 slide. Unit tests in pass-slide.test.ts and pass-viewer.test.tsx; e2e/making-of.spec.ts checks the sideways swipes, a held swipe up the screen, the arrows, Arrow Down held and the buttons. Not checked then: Safari on an iPhone and a real Android phone. A real Android phone since: T7SEN's own, in Chrome, on 16 Nov 2026, where the held vertical swipe read as the end of the site, so up and down step a card again (D-174), which he then found right. Still open: Safari on an iPhone [CONFIRM: sideways and vertical swipes in the slide on a real iPhone, before launch].
 - Changed by D-231 on 23 Dec 2026: the room's numbers, measured again with the heading in the held screen.
 - Changed by D-174 on 16 Nov 2026: up and down step a card again.
+- Changed by D-259 on 29 Dec 2026: gone with the slide. The page's scroll is never held or stepped.
 
 ### D-170 The home page's address follows the chapter being read
 
@@ -1232,6 +1249,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - REQ-SCR-08 and REQ-OPS-07 join the requirements, for the contact sky and the development filter of D-166, so every test title names a requirement.
 - Tests. The tier 2 calm still lit 0.0055 in the engine suite was a timing fault of the test, not of the field or of the order of the tests: with no chapter sent, the development page's field is the backdrop alone for about 1 s after ready and its lines come in over the next 2 s, and the test turned calm on about 0.3 s after ready; it now waits for the running field. The device loss test accepts the two messages three.js writes for a pipeline it was building when the device went, both naming the lost instance. The adaptive test waits out the 4 s trial of a ratio that has just risen, since slow frames during it mark the ratio failed by design. The loader spec's moves prove they were moves (a mark on the window, data-loader-off kept), the menu helper waits for the Menu button's own handler, the reduced motion story test checks the footer's Calm last, and the still captures write a file only after its checks.
 - Changed by D-234 on 23 Dec 2026: the flow lines nearest the wordmark clear it on every window wider than 16 to 9.
+- Changed by D-259 on 29 Dec 2026: what it says of the making-of's slide is gone with the slide.
 
 ### D-172 The making-of's heading held with its cards
 
@@ -1240,6 +1258,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - How (pass-viewer.tsx, making-of-section.tsx, pass-card.tsx): the chapter hands its heading and line to the viewer, which renders one tree in both modes, so the heading is never mounted again and the story's reveal keeps it (titles are collected once at the start, and a title's line is the section's first data-story-intro). It brings its own plates (HeldPlate), as the field chapter's held words do, since the veil's plates skip sticky text (D-171). On every scroll frame the viewer's place() sets --pass-intro, --pass-fade and --pass-lift on the screen, which the classes read below 1024 px only (max-lg). The room above the stretch moved from the stretch to the viewer's root (mt-16, lg:mt-22), so the chapter's first child keeps its own margin; the chapter's top room is unchanged, 80 px on a phone and 128 px from 1024 px.
 - Measured on the development server, stuck on the first and the middle card: 1910 by 901, 1280 by 800, 1024 by 768 and 1280 by 640 hold the label, the title, the line, a whole card and its buttons; 430 by 932, 390 by 844, 375 by 812 and 360 by 740 hold the label, the title, a whole card with its words and its buttons, the line faded (the buttons end at 799 px of 812 and 726 px of 740). Through the arrival at 375, 360 and 430 px wide, the middle face stays at least 28, 28 and 50 px below the line while the line shows.
 - Tests: pass-viewer.test.tsx (the heading inside the viewer with its own plates, before the row; one face height per mode), home.test.tsx (the chapter's children). Gate: e2e/making-of.spec.ts checks at every rest that the label is on the screen and the card below the title, and from 1024 px below the line at full opacity, below 1024 px the line faded (headingPlace).
+- Changed by D-259 on 29 Dec 2026: gone with the slide; the heading scrolls with its chapter.
 
 ### D-173 Calm mode turns the typed eggs off; longer waits for the field in the gate
 
@@ -1254,6 +1273,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - What it does: in the slide, a swipe up or down the screen with a card that way is the row's, as a sideways swipe is. The row follows the finger as far as the next card, a card taking the page's scroll between two rests, as the page would have moved, and when the finger lifts the row glides on that one card, or back to its card after a touch shorter than SWIPE_PX. Arrow Down and Arrow Up, Page Down and Page Up, Space and Shift Space glide one card the same way (D-133), from the card a running glide heads for. Up from the last card and down from the first, the swipe or key is the page's and leaves the slide. Unchanged: the sideways swipe, Arrow Right and Left, the previous and next buttons, the wheel's one card a turn, the catch of a flick or a page key from outside (D-168, D-171), the settle.
 - Checked on the development server: at 375 by 812 through the DevTools protocol, a swipe from above stopped on the first card, each swipe up then moved one card to the last, the next two left the slide and reached About, and swipes down came back a card at a time; at 1280 by 800 Arrow Down, Page Down and Space each moved one card on, Arrow Up and Page Up one back.
 - Tests: pass-viewer.test.tsx (a scroll key glides one card, a second key during the glide goes on from its target, at an end the key leaves; a swipe up or down follows the finger a card at most and glides one card, a short one goes back, from an end card away from the cards it is the page's). Gate: e2e/making-of.spec.ts (Arrow Down and Arrow Up each one glide; a slow swipe up and one down the screen each one card).
+- Changed by D-259 on 29 Dec 2026: gone with the slide.
 
 ### D-175 The making-of says how to move on: a hint under the ticks and Skip to About
 
@@ -1262,6 +1282,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - Skip to About: a link to #about at the end of the label's row, in the label's type with a glow arrow down, its 24 px target centred on the label's line, on its own plate. It comes before the cards in the reading and Tab order, so it skips the five faces and the two buttons from the keyboard too, and it works as Skip intro does in the hero (REQ-NAV-01). Only the sliding row has the hint and the link; the still grid scrolls with the page.
 - Measured on the development server at 1910 by 901, 1280 by 800, 1024 by 768, 1280 by 640, 430 by 932, 390 by 844, 375 by 812 and 360 by 740, stuck on the first, middle and last card: the control row stays 44 px tall where it was, the hint on one line, the link on the screen, 13 px above the title on a phone, its middle within 0.4 px of the label's.
 - Tests: pass-viewer.test.tsx (the hint under the ticks on its plate, hidden from assistive technology, following the middle card with the touch or the pointer words and "Keep scrolling" on the last card; the link to #about on its plate before the cards; neither in the still grid), passes.test.ts (passHint). Gate: e2e/making-of.spec.ts (the hint's words and the link in view at every rest; the link reaches About by a click from a middle card and by Tab then Enter, before any face in the Tab order).
+- Changed by D-259 on 29 Dec 2026: gone with the slide.
 
 ### D-176 Every skip link scrolls to its part
 
@@ -1277,6 +1298,7 @@ Built on 14 Nov 2026: the bar's controls, the overlay menu, the command palette,
 - Now the row stretches every card to its height (items-stretch, not items-center, pass-viewer.tsx), and in the sliding row the words panel fills the card (flex-1, pass-card.tsx): below 1024 px it runs down from the face to the card's foot, so the face and the panel sit in the same place on every card; from 1024 px it runs across beside the face, still centred on it, the face being the card's height there. The row's height is the same as before, so the held screen fits as it did. The still grid keeps each card's own height.
 - Measured on the development server, each card at rest: at 360 by 800 the face from 133 px and the panel from 373 to 718 on all five; the same alike at 375 by 812, 360 by 740 and 430 by 932; from 1024 px the face at one place on all five (261 px at 1280 by 800), the control row ending where it did at every size.
 - Tests: pass-viewer.test.tsx (the row stretches its cards; the sliding row's panel grows; the grid's does not). Gate: e2e/making-of.spec.ts (every card at rest with its face, and below 1024 px its panel, in one place: at 375 by 812 the face from 134 to 370 px and the panel from 386 to 731 on all five).
+- Changed by D-259 on 29 Dec 2026: gone with the slide.
 
 ### D-178 The lead role is Software Architect
 
@@ -1328,6 +1350,7 @@ T7SEN's answers of 17 Nov 2026 that these entries build on: the consent model st
 - Measured on 17 Nov 2026, Chromium 158.0.8127.18, production builds: a securitypolicyviolation listener on all 11 routes at 1280 and 375 px, each through the menu, the palette, sound, the form with Cloudflare's own widget, the analytics card and posthog-js against intercepted hosts: 0 violations, 0 page errors, 0 workers, every page hydrated, on two full runs. The same on / with tier 2 and tier 3 forced, and in a visible browser on the real GPU on tiers 1 and 2: 0 violations. The five headers were on every page, a missing page, /api/contact and the build's own files.
 - Not checked: the development policy in a browser (no development server was running); Turnstile with anything but the always-pass test key on localhost [CONFIRM at P9: the real widget with production keys under the policy and the Permissions-Policy header]; img-src's data: and blob:, which nothing asked for in any run and which stay because the guide's static policy has them.
 - Tests: src/lib/security-headers.test.ts (the production policy directive by directive, the two development-only sources, no nonce, hash or strict-dynamic, one foreign script and frame host, no worker-src, the Permissions-Policy, no Strict-Transport-Security line, the headers on every route by phase). Gate: e2e/security.spec.ts (the header fetch; one sweep a route). In a visible browser: e2e/headed/security.spec.ts (the home page on tier 1 WebGPU and tier 2 WebGL2).
+- Changed by D-262 on 29 Dec 2026: the site has one worker, its own file, on the home page. The policy is unchanged.
 
 ### D-182 ripple(), the eleventh engine command
 
@@ -1538,6 +1561,7 @@ T7SEN's answers of 17 Nov 2026 that these entries build on: the consent model st
 - Fix: src/components/motion/scroll-to-section.ts watches a glide that is the browser's (not Lenis's, which keeps its own target, and not a jump under calm or reduced motion). At each scrollend short of the part (more than GLIDE_LANDED_PX, 4 px, from where block start puts it, its scroll margin and the page's scroll padding counted) it aims the glide again, at most GLIDE_RETRIES, 3, times, and says so on the window as every glide does (SECTION_GLIDE_EVENT, D-180). The visitor's own wheel, touch, press or key ends the watch, so their scroll is never overridden; so do a newer call and the page's end. A browser with no scrollend keeps the one glide, as before.
 - Tests: four in smooth-scroll.test.tsx ("a browser glide cut short": aimed again and left once landed; gives up after three, each glide said; each of the four inputs ends the watch; a newer call ends the older watch, and a jump under calm and Lenis's glide set none). The gate's test in e2e/pages.spec.ts is a test again, no longer marked to fix: 12 of 12 passed on 18 Nov 2026 (six runs on each project, after pnpm build:e2e).
 - Changed by D-203 on 19 Nov 2026: a browser with no scrollend gets the looks alone, so its glide is aimed again too.
+- Changed by D-260 on 29 Dec 2026: Lenis's glide is watched and aimed again too.
 
 ### D-198 The role pills show the choice in the dot
 
@@ -1552,6 +1576,7 @@ T7SEN's answers of 17 Nov 2026 that these entries build on: the consent model st
 - Measured on 18 Nov 2026, phone vitals, the cover case run four times: no analytics request and no Turnstile request on the load; the hero uncovered 11,988 to 12,187 ms after first contentful paint, the lift on the field 10.12 to 10.32 s after it. Still over the 11.9 s line by 90 to 290 ms, the first load of / having grown from 173.1 to 183.7 KB with the form, the card and the island. T7SEN moved the line by 0.5 s the same day. REQ-PERF-01's home line is now the time limit plus the ripple plus 500 ms, 12.3 s after first contentful paint (it was plus 100 ms, for the timer and the last frame); a departure from the line he accepted on 14 Nov 2026 (D-144). Loading the home form's code on the chapter's approach, the option not taken, is left for P7.
 - Tests: cover-watch.test.ts; consent.test.tsx (the island waits for the cover); turnstile-widget.test.tsx (the script only within the margin, never once the widget has gone); e2e/vitals.spec.ts records the analytics and check requests on the cover's load.
 - The home form's code still loads with the page: P7 left it so, since the first load stays inside its budget.
+- Changed by D-261 on 29 Dec 2026: the line is 11.5 s, since the exit takes 1.0 s.
 
 ### D-200 The form and the card after T7SEN's look
 
@@ -1715,6 +1740,7 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 ### D-225 The bar is named only while a move runs
 
 - Found by the browser tests on 21 Nov 2026. As first built the header carried view-transition-name site-bar whenever it was on screen (data-in-view, D-206), not only during a move. A non-none view-transition-name makes an element a stacking context, so the sound panel's z-50 counted only inside the header, and a later positioned box in main painted over it: /contact's content wrapper (relative isolate) at 1280 and 375, and the hero's dot box (absolute) on the home page at 375. There the panel's lower part lay under the page and its Background switch took no click (document.elementFromPoint at the switch's centre returned /contact's grid); e2e/security.spec.ts's /contact sweep failed on it at 1280. Fixed the same evening: the header carries data-part="site-bar" and no name class, and globals.css names it with `:root:active-view-transition header[data-part="site-bar"][data-in-view] { view-transition-name: site-bar; }`, so it is a stacking context only while a move runs (Chromium 158 supports the selector; the built stylesheet keeps the rule). The rejected option, `relative z-40` on the header, would have kept a stacking context at rest. Runs on the e2e build of 21 Nov 2026, alone on desktop and phone: the bar and pill test with e2e/security.spec.ts's REQ-SEC-02 sweep and REQ-FORM-06, 28 passed; e2e/motion.spec.ts whole, 82 passed. Tests: site-anchor.test.tsx (the bar named by no class, data-in-view following the observer).
+- Changed by D-258 on 29 Dec 2026: named only while some of the bar is on screen.
 
 ### D-226 Changes at the P6.5 design show
 
@@ -1744,6 +1770,7 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 - Calm and reduced motion: no halftone; the menu fades in over 0.2 s and out over 0.15 s (menu-fade-in and menu-fade-out, by the calm variant), the light moves without the glide, the titles and arrows keep still, and the preview crossfades (0.1 s out, 0.15 s in). Under the system's reduced motion the site's rule takes every CSS animation to 0.01 ms.
 - Focus: Radix still moves it in on open, to the current study's row or the first, and gives it back on close, after the hold, to where it was. Read from the build of 22 Nov 2026 at gzip level 9: the menu's chunk is 7,485 bytes (its own code was 3,681 at P5) and in no page's prerendered HTML; not a pnpm budget run.
 - Tests: menu-sweep-math.test.ts, menu-sweep.test.ts, menu-dialog.test.tsx (the parts, the hold, at rest with no Web Animations API, the light, the nudge, the preview's words, the menu's one type, a link over the move and its time limit), site.test.tsx (Menu as its icon alone), site-anchor.test.tsx (the override), nav-direction.test.ts (PAGE_MOVES). Gate: e2e/interface.spec.ts (Menu by its name; openMenu waits for data-settled), e2e/motion.spec.ts.
+- Changed by D-263 on 29 Dec 2026: the mark stands on the bar, not on the html element.
 
 ### D-228 The scroll rail, the site's own scrollbar (a P6.5 addition)
 
@@ -1761,6 +1788,7 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 - Changed by D-229 on 22 Nov 2026: 16 px wide below 64rem.
 - Changed by D-230 on 22 Dec 2026: the native bar stays in forced colours.
 - Changed by D-245 on 24 Dec 2026: /v1 marks its two parts, the before and after and the gallery.
+- Changed by D-259 on 29 Dec 2026: no five cards over the making-of, whose row is gone.
 
 ### D-229 Fixes after the first full run's review (P6.5)
 
@@ -1837,6 +1865,7 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 - Measured on 23 Dec 2026, on the production build with a phone's profile and the processor slowed four times: Calm shows in 24 to 48 ms, and every other press of the bar, the menu, the palette, the sound panel, the slide and the form in at most 144 ms, against a limit of 200. The gate's runs, taken with a game open on the same PC, read higher: docs/test-log.md, 24 Dec 2026.
 - Tests: e2e/press-vitals.spec.ts (new, in the phone vitals project), e2e/access.spec.ts (new: axe on the open overlays, contrast themes, Tab in the palette, the pill over the footer and the slide, Send with the check blocked), e2e/interface.spec.ts (the palette's tier choice under Save-Data and without WebGPU).
 - Changed by D-237 on 23 Dec 2026: the card is also placed again each time the slide's row has moved.
+- Changed by D-259 on 29 Dec 2026: the slide the analytics card gave way to is gone.
 
 ### D-234 The engine on wide windows, slow screens and phones that hold frames back (P7)
 
@@ -1863,11 +1892,13 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 - Three of 56 swipes, each from the second card, threw the page out of the slide. That card shows a still on a phone, and the still goes as the card leaves the middle; a finger that had started on it was no longer heard, and the browser took the swipe over. A face in the row takes no pointer now, so a touch lands on the card's button, which stays.
 - Left as it is: past the last card a quick flick runs on by the phone's own momentum.
 - Tests: pass-viewer.test.tsx (the row held through a flick, the page put back, the address bar); e2e/making-of.spec.ts, on the phone, quick flicks onto both end cards and a swipe that starts on a card's picture, which failed on the build before.
+- Changed by D-259 on 29 Dec 2026: gone with the slide.
 
 ### D-237 The analytics card after a jump to the slide (P7)
 
 - REQ-PRIV-01, REQ-ENG-09. After a jump to the making-of slide, its cards rise into place on the next frame (by 69 px at 375 by 812), once the analytics card has measured the buttons, and with no further scroll it stayed over them. The card is now placed again on the slide's own event (SLIDE_MOVED).
 - Tests: card-place.test.ts; e2e/access.spec.ts, which had passed or failed by chance.
+- Changed by D-259 on 29 Dec 2026: gone with the slide.
 
 ### D-238 The smallest labels are 12 px (P7)
 
@@ -2024,3 +2055,66 @@ T7SEN's choices of 21 Nov 2026, from the mockups shown that day.
 
 - REQ-FORM-06. A Vercel firewall rule allows 5 requests to /api/contact from one IP address every 10 minutes and answers the rest with its own 429 [T7SEN, 29 Dec 2026]. It joins the security check and the mail service's own caps (D-185).
 - REQ-FORM-04. That 429 is plain text, not the handler's answer, so the form used to say that no answer came back. It now reads as rate-limited: the message was not sent, too many arrived at once. The next step says to wait ten minutes, the longest the rule can hold a visitor. An id kept from an earlier press with no answer stays, since that message may have left.
+
+### D-258 A bar on screen from every section of every page
+
+- REQ-NAV-07, new. The bar used to scroll away with the page. T7SEN asked for one that can be seen from every section [29 Dec 2026], saw five designs on the real pages and picked: "C, but without the line beneath it, and it should return when scrolling up, like D." So the slim bar that says where the visitor is, with no row of dots, out of the way while the page is read downwards and back on the first scroll up. The bar is then one scroll away from anywhere, not on screen at every moment, which he chose.
+- How it is made: position sticky in its own place in the page, held with its spare padding past the screen's edge, so nothing on the page moves and no layout shifts. 56 px high on a phone and 60 px from 1024 px, more with larger text and 48 px on a screen under 30rem high, over a ground of the void at 94%. The mockup had 90%, but a light screenshot showed through it. No blur, so no frame rate is spent.
+- What it says: a home chapter's number and name ("02 / Work"), a study's name and part ("Coup Online study / Approach"), else the page's name. The part comes from the rule the pages' own lists use (src/lib/part-in-view.ts), so the two never disagree. Below 1024 px it takes the wordmark's place beside the mark. It is hidden from assistive technology: the page's headings and lists say it there.
+- It never leaves while a control in it has the keyboard's focus or its sound panel is open. Calm and reduced motion: it comes and goes at once. With scripts off it is the page's first row, as before; in print there is no bar. In a contrast theme it takes the theme's colours and a line under it.
+- REQ-A11Y-02, WCAG 2.4.11: the page's scroll padding keeps a linked part and a focused control clear of it, on every page. Page Down therefore moves about 60 px less on a desktop, so no line is lost under the bar. The field chapter's label and readout, the sticky lists of a study and of the privacy page, and the names in the contact sky keep clear of it.
+- WCAG 1.4.10: it holds only in one row and in no more than a quarter of the screen's height (bar-place.ts, mayHold). With text at twice its size on a phone its controls wrap to three rows, 240 px of 812 and 336 of 568, which would cover the page. There it scrolls away with the page, as with no script.
+- A text box is the one control that can lie a little under it: the browser scrolls one only until its caret shows, so up to 3 px of the empty top edge of the form's message box can be covered, never its first line.
+- The veil lays a plate under every line of text on the field. The bar's words get theirs where the bar lies in the page, at its very start, and the words over its own ground get none.
+- REQ-MOT-01: as before, the bar is named for a page move only while some of it is on screen (D-225). Now that covers a bar that is out of the way too: it comes in with the new page instead of flying down.
+- The development page's bare view, which the headed checks capture, covers the bar now that it holds on screen.
+- REQ-SND-02: the sound hint hangs from the bar, and was left on screen cut in half when the bar slid away. It now waits until the bar is back.
+
+### D-259 The making-of as one frame cut into five strips
+
+- REQ-ENG-09, REQ-SCR-01, REQ-SCR-02. The row of cards sliding through a held screen is gone, whole (D-119 to D-121, D-127, D-131 to D-133, D-167 to D-169, D-171's page keys, D-172, D-174, D-175, D-177, D-236, D-237). In its place: one T7 mark in one frame, cut into five strips, each strip drawn by its own render pass, all five at the same moment. A tap, a click or Enter opens a strip wide and shows its pass's words; the same again, or "Show all five", closes it. The page scrolls past it like any other part, and nothing in the section listens to a wheel, a finger or a scroll key. The scroll has no exception left.
+- Why: in Safari on an iPhone, an iPad and a Mac the slide "failed terribly on all 3" [T7SEN, 29 Dec 2026]. Measured on his iPad, Safari 27.2, on a page made for it: one flick carried the page 5,683 to 6,687 px, 24 to 28 of the old cards, for about 3.4 s. The catch that was to stop it, scrolling locked and a jump to the end card, did not stop Safari: in the two tries it ran on for 3,848 and 3,139 px, 16 and 13 cards. That is the skipping. What felt like clinging was not measured, and the iPhone was not tested.
+- He tried the design on the iPad before it was built ("Good, keep it."), where it ran at a median of 72 frames a second on tier 2. The iPhone's frame rate has not been read.
+- No engine command was added: setPasses takes each strip as a card, and the making-of stage is the frame. LIVE_PASSES is unchanged: tier 2 draws four and shows a picture for velocity. That fifth pass was tried live there, as he had asked; with the display's limit off it took 24 to 34% of the frame rate, so the picture stays.
+- D-127's stream, the mark pouring from card to card, is out of the engine. Nothing asks for it now, and a fast scroll set it off, which drew the mark outside its strips.
+- The pictures [T7SEN: "the site and engine needs to handle those still images load in and out times right"]: they are fetched within two and a half screens of the frame and decoded before they show, never with the first load. They stand in every strip where the field draws none: with no script, before the field has drawn, in calm mode, on tier 3, and at once on a tier change or a lost graphics device. A picture that cannot be fetched leaves the strip's ground and name. A strip that shows a picture says "Still", and a frame with only pictures says "Stills".
+- A live strip shows no picture, ever. As first built the pictures lay over the live strips until the mark had formed, 2.3 s, so that no strip was seen empty or half drawn. T7SEN, with a recording [30 Dec 2026]: "It still showing still images before the particle goes in." So the strips go to the field while any of the frame is on the screen, and each draws its pass of what is behind it: the flow, the particles gathering into the mark, the mark, and the particles leaving. An easter egg plays through them, and the mark forms again after it.
+- Tier 2's velocity is the one picture beside live strips. Until the mark has formed (MARK_FORM_MS, measured) its strip shows the field like the final frame's, untagged; then its picture fades in over the mark, tagged "Still", and it is gone, in 0.15 s, before the field lets the mark go.
+- The veil lifts off the field while the mark is held in the frame, with plates of 0.85 behind the words around it, so the mark is as bright there as in its pictures. Every particle is in the mark by then or on its way into it.
+- The field forms the mark while three quarters of the frame is on screen (FRAME_SHARE). It was the whole frame at first. T7SEN found the strips staying pictures on tier 1 [30 Dec 2026]: a link to the chapter puts its heading at the screen's top, and on most laptop screens the frame's foot then lay 2 to 40 px under the edge, so the live passes never came until the page was scrolled on.
+- The mark leaves over about a second. T7SEN, with a recording [30 Dec 2026]: "on the exit animation, either from the bottom or the top, the particles are stuck; then they jump out like they were shot." The mark's weight went from 1 to 0 in one frame. A formed particle is drawn ahead of where it is simulated, so that the mark keeps up with a scrolling frame, and that lead went in the same frame: the mark dropped back to its particles, stayed behind on the screen while the frame scrolled on, and every particle was pulled away at once. Now the page goes on sending the frame while any of it is on the screen, marked as leaving, and the mark rides out with it while each particle lets go at its own moment, over 1.1 s, or 0.45 s once none of the frame is on the screen. A frame that comes back takes the mark back from wherever it is. The next chapter's shape waits until the mark has gone. An easter egg, a page move and calm mode still end it at once. The way in is unchanged [T7SEN: "Only the exit, not the entrance."].
+- With every strip live there is no picture to clear first, so on tier 1 the mark starts to leave at once; the 0.15 s is tier 2's alone.
+- The frame is as tall as the screen under the chapter's heading allows, all but its foot on a laptop, 20 to 35rem. The words stand beside it from 768 px and under it below that.
+- Words T7SEN agreed: the line under the heading, "Five render passes draw this field. The T7 mark is cut into five strips, one for each pass."; the panel's "All five passes" and "Pick a strip to read about its pass"; "Show all five"; and the study's line on scrolling, which loses its exception. The passes' own names and texts are unchanged.
+- The scroll rail no longer swaps its thumb for five cards there, and the analytics card has no slide to give way to.
+- Tests of what no longer exists went with it: the slide's maths, its wheel step, its settling and its holds. In their place: a wheel turn, a swipe and every scroll key move the page as far over the frame as on /about; no listener in the section stops one; every pass opens by press, key and name; no live strip has a picture over it and every other strip's picture is whole, in every frame, on every tier, on a slow connection and through each way the pictures come back.
+
+### D-260 Skip intro always arrives
+
+- REQ-NAV-01. A press on Skip intro could stop half way, in the field chapter, once Lenis had taken the scroll over: Lenis ends its glide when anything else moves the page, and only the browser's own glide was watched and aimed again (D-197). Both are now, by one watch: it ends on landing, at the visitor's own wheel, touch, press, key or step through the history, or after 6 s.
+- Shown first on the old build, in both sizes: one write to the scroll half way left the page 724 px short on a desktop and 60 px on a phone. What makes such a write on a real visit was not caught in the act. The one failure seen was in a test on 29 Dec 2026, and 200 tries after it all arrived.
+
+### D-261 The loader: a steady fall, one wave a step, and out through the hole
+
+- REQ-LOAD-01. T7SEN's words, 29 Dec 2026: "The 4 stages each show particles flying into the black hole, which makes it inconsistent", "It stutters or glitches", "The exit looks wrong", and "Keep the black hole, polish it". He picked from working pages: "Exit B, but the exit animation itself needs to be a bit faster. With the waves.", then "I want it to be 1s."
+- The fall is scenery now: 72 pieces of matter, 40 on a phone, falling at every moment from the entrance to the exit, 5.2 s each, by the clock alone. Before, each finished step threw 60 in within 0.4 s and nothing fell between.
+- A finished step fills the disk and deepens the well over 0.65 s and sends one soft wave out over the grid, 1.3 s long. Steps that finish within 0.2 s of each other share one, and a new wave does not cut one that is still running. Only a step that finished moves anything; the GPU test fills its own share while it runs, as before.
+- The exit is a fall through the hole, 1.0 s, in place of the ripple of 1.8 s (D-141): the hole grows by nearly the same factor in every moment, the page shows inside it, and the matter fades instead of vanishing. It plays on every outcome, and calm keeps its fade of 0.3 s.
+- The scene's clock counts at most 34 ms a frame, so a frame that comes late slows the scene and never makes it jump. In the exit it also keeps up with at least half of real time: in WebKit on this computer, with no graphics card behind its canvas, every frame of a phone's screen took about 0.1 s, and the exit of 1.0 s took 3.0 s or met the cut-off. It now takes 2.0 s there at most. EXIT_LIMIT_MS stays 4 s for one that never ends.
+- The 0.7 s hold on "Field ready" now ends at the 10 s limit. A field that drew just before the limit was held past it, so the hero could be uncovered at 11.6 s, over its own line.
+- Kept, since he chose no change: at least 2 s, the 10 s limit, a cover on every home load, no way to skip it, none in calm mode.
+- REQ-PERF-01: the hero's line follows the exit, from 12.3 s to 11.5 s after the first paint: the limit, 1.0 s and the same 0.5 s.
+
+### D-262 The loader is drawn in a worker
+
+- REQ-LOAD-01, REQ-PERF-04. The page's thread builds the field while the loader shows, so a loader drawn on that thread stands still with it: up to 0.4 s on tier 1, 0.9 s on tier 2 and 1.1 s on the phone profile. The scene is now drawn in a worker on an OffscreenCanvas, away from that work (docs/results/2026-12-29-loader.md). A visitor's longest pause goes to about 0.2 s on tier 1 and 0.4 s on tier 2 and the phone profile, and no frame of the exit takes longer than one refresh of the 240 Hz display, where the old exit had two or three of about 0.1 s.
+- Before it shows, the worker draws each kind of frame once, under the void. The browser builds a graphics program the first time a canvas needs one, and that was the exit's freeze. Drawing them faintly did not do it; each has to be a frame of its own.
+- Where a browser has no worker or no OffscreenCanvas, where the worker does not load or gets no 2D canvas, the page draws the scene itself, with the same steady clock and without the first pass, which would hold back the page's own first paint.
+- The cost: on the phone profile the scene appears 1.7 to 1.8 s later, 5.3 s after the first paint, because its three files load one after another. The cover is the void with its label until then, as before. The page is still uncovered about 0.9 s sooner than before, most of it from the shorter exit.
+- REQ-SEC-02: the policy is unchanged. The worker is one of the site's own files, which script-src allows, and never a blob. The policy's tests now expect exactly this one worker, on the home page alone, in place of none anywhere (D-181).
+- The GPU test chooses the same tier with the worker as without the cover.
+- What is left of the pauses falls while the graphics process builds the field's own programs, which no other thread can avoid. Safari has not been tried.
+
+### D-263 The menu's mark on the bar
+
+- REQ-PERF-02, REQ-MOT-07. The menu marked the html element while it opened and closed (D-227). One of its rules ends in every element of the bar, so each press restyled the whole page, and it got slower with the bar's new parts: a median of 152 ms to open at the vitals' 4x slowdown, against 136 before this phase. The mark now stands on the bar itself: 144 ms to open and 72 to close, against 160 and 88 for the old build measured in turn with it.

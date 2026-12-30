@@ -1,54 +1,63 @@
-// How far each wave of matter has flown, from the steps the cover reports. A
-// finished step launches its wave; the GPU test, the one step with a known
-// length, streams its wave in as its share grows; nothing else moves, so the
-// scene never shows progress it does not know. The level, 0 to 4, is the sum of
-// the flights: it feeds the disk and sets the well's depth.
+// How far each step has gone into the hole, from the steps the cover reports.
+// A finished step fills the disk and deepens the well over STEP_MS and sends
+// one wave over the grid; the GPU test, the one step with a known length,
+// fills its share as it grows. Nothing else moves them, so the scene never
+// shows progress it does not know: the falling matter is scenery and keeps to
+// the clock (draw.ts). The level, 0 to 4, is the sum of the shares.
 
 import type { SceneProgress } from "./types";
-import { clamp01, easeOut } from "./math";
+import { clamp01, smooth } from "./math";
 
-export const WAVES = 4;
-/**
- * One finished step's wave, from far out to the disk. The mockup's last wave
- * lands in 400 ms, so the disk is full for most of the hold on "Field ready"
- * (READY_HOLD_MS, 700) before the exit begins.
- */
-export const WAVE_MS = 400;
+export const STEPS = 4;
+/** A finished step's share, from where it stood to whole. */
+export const STEP_MS = 650;
+/** A finished step's wave, from the hole out until it has died away. */
+export const WAVE_MS = 1300;
+/** Steps that end this close together share one wave. */
+export const WAVE_GAP_MS = 200;
 /** The test's share is chased one report behind, over the gap between reports, within these bounds. */
 export const STREAM_MIN_MS = 16;
 export const STREAM_MAX_MS = 250;
 
-interface Flight {
+interface Share {
   from: number;
   to: number;
   at: number;
   ms: number;
-  launched: boolean;
+  finished: boolean;
 }
 
 export class ProgressTrack {
-  private readonly flights: Flight[] = [];
+  private readonly shares: Share[] = [];
+  private readonly waves: number[] = [];
   private lastTest = -1;
 
   constructor() {
-    for (let k = 0; k < WAVES; k++) {
-      this.flights.push({ from: 0, to: 0, at: 0, ms: 1, launched: false });
+    for (let k = 0; k < STEPS; k++) {
+      this.shares.push({ from: 0, to: 0, at: 0, ms: 1, finished: false });
     }
   }
 
   /** Takes a report at now (ms on the scene's clock). Steps never go back. */
   update(progress: SceneProgress, now: number): void {
     const steps = progress.ready
-      ? WAVES
-      : Math.max(0, Math.min(WAVES, Math.floor(progress.done)));
+      ? STEPS
+      : Math.max(0, Math.min(STEPS, Math.floor(progress.done)));
+    let ended = false;
     for (let k = 0; k < steps; k++) {
-      const f = this.flights[k];
-      if (f && !f.launched) this.set(k, 1, now, WAVE_MS, true);
+      const s = this.shares[k];
+      if (!s || s.finished) continue;
+      this.set(k, 1, now, STEP_MS, true);
+      ended = true;
     }
-    const f = this.flights[steps];
-    if (progress.test === null || !f || f.launched) return;
+    const last = this.waves.at(-1);
+    if (ended && (last === undefined || now - last >= WAVE_GAP_MS)) {
+      this.waves.push(now);
+    }
+    const s = this.shares[steps];
+    if (progress.test === null || !s || s.finished) return;
     const share = clamp01(progress.test);
-    if (share <= f.to) return;
+    if (share <= s.to) return;
     const gap = this.lastTest < 0 ? STREAM_MAX_MS : now - this.lastTest;
     this.lastTest = now;
     this.set(
@@ -60,18 +69,25 @@ export class ProgressTrack {
     );
   }
 
-  /** Wave k's flight at now, 0 waiting far out as dust, 1 landed in the disk. */
-  flight(k: number, now: number): number {
-    const f = this.flights[k];
-    if (!f) return 0;
-    const x = clamp01((now - f.at) / f.ms);
-    return f.from + (f.to - f.from) * (f.launched ? easeOut(x) : x);
+  /** Step k's share at now, 0 not begun, 1 all in the disk. */
+  share(k: number, now: number): number {
+    const s = this.shares[k];
+    if (!s) return 0;
+    const x = clamp01((now - s.at) / s.ms);
+    return s.from + (s.to - s.from) * (s.finished ? smooth(0, 1, x) : x);
   }
 
   level(now: number): number {
     let sum = 0;
-    for (let k = 0; k < WAVES; k++) sum += this.flight(k, now);
+    for (let k = 0; k < STEPS; k++) sum += this.share(k, now);
     return sum;
+  }
+
+  /** The age of every wave still running at now, 0 to 1: at most one a step. */
+  waveAges(now: number): number[] {
+    return this.waves
+      .map((at) => (now - at) / WAVE_MS)
+      .filter((age) => age >= 0 && age < 1);
   }
 
   private set(
@@ -79,14 +95,14 @@ export class ProgressTrack {
     to: number,
     now: number,
     ms: number,
-    launched: boolean,
+    finished: boolean,
   ): void {
-    const f = this.flights[k];
-    if (!f) return;
-    f.from = this.flight(k, now);
-    f.to = to;
-    f.at = now;
-    f.ms = ms;
-    f.launched = launched;
+    const s = this.shares[k];
+    if (!s) return;
+    s.from = this.share(k, now);
+    s.to = to;
+    s.at = now;
+    s.ms = ms;
+    s.finished = finished;
   }
 }

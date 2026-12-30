@@ -15,10 +15,9 @@ export const metadata: Metadata = pageMetadata({
   ...seo["/privacy"],
 });
 
-// Room over a part reached from the contents, so its title never sits
-// against the screen's top edge. The bar needs none: it scrolls away with
-// the page.
-const PART_ROOM = "scroll-mt-24 lg:scroll-mt-32";
+// Room over a part reached from the contents, on top of the room the page
+// keeps for the bar, so its title lines up with the list held beside it.
+const PART_ROOM = "scroll-mt-4";
 
 type PartProps = { id: PrivacyPartId; title: string; children: ReactNode };
 
@@ -75,7 +74,11 @@ export default function PrivacyPage() {
     <ViewTransition enter={PAGE_MOVES} exit={PAGE_MOVES} default="none">
       <Container className="flex flex-col gap-12 py-12 sm:gap-14 sm:py-16">
         <div className="flex flex-col gap-5">
-          <PageTitle label={pages.privacy.label} id="page-heading">
+          <PageTitle
+            label={pages.privacy.label}
+            page={seo["/privacy"].title}
+            id="page-heading"
+          >
             {pages.privacy.heading}
           </PageTitle>
           <p className="max-w-measure text-lead text-muted">

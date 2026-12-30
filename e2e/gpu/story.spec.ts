@@ -216,13 +216,12 @@ function casesFor(width: number, height: number): Case[] {
     })),
     {
       // The making-of forms the T7 mark only inside a stage the page sends,
-      // the middle pass card's face (runtime/story.ts, stagedTargets).
+      // the pass viewer's frame (runtime/story.ts, stagedTargets). Here
       // ?pass= lays one flat 4:5 face in the middle, 320 by 400 or 208 by
       // 260 under md, sends its box as that stage and draws one card there;
       // the final pass is the frame behind the face to 2 of 255
-      // (e2e/gpu/passes.spec.ts), so the capture is the field's own frame,
-      // with the one live card the home page draws in its middle card.
-      name: "making-of 0.5: the T7 mark in the middle card's face",
+      // (e2e/gpu/passes.spec.ts), so the capture is the field's own frame.
+      name: "making-of 0.5: the T7 mark in one card's face",
       chapter: "making-of",
       progress: 0.5,
       query: "pass=final",

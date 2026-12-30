@@ -1,7 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 
-import { restProgress } from "../../src/components/home/pass-slide";
-import { CARRY_REFORM_MS, PASSES } from "../../src/engine/story";
+import { CARRY_REFORM_MS } from "../../src/engine/story";
 import {
   BLOOM_AT,
   BLOOM_MARK_AT,
@@ -290,7 +289,7 @@ for (const { name, viewport, tier, setup } of CASES) {
 
 // Further down the page the field gathers into formations: the mark then
 // the wordmark in the field chapter, a shape per study inside its frame, the
-// mark in the making-of's middle pass card, the strands and the sky. They
+// mark in the making-of's frame, the strands and the sky. They
 // pack the particles far more densely than the ambient field, so the text in
 // view at each one is measured too (REQ-A11Y-06).
 
@@ -302,7 +301,7 @@ type ColouredBox = Box & { colour: string };
  * field is not behind it; visually hidden scene lines, hidden or invisible
  * elements and text faded to nothing are not drawn at all. Text hidden from
  * assistive technology is still drawn and still read by the eye, so it is
- * measured: the making-of's hint under its ticks (D-175, D-180).
+ * measured.
  */
 async function textOnField(
   page: Page,
@@ -327,6 +326,29 @@ async function textOnField(
       }
       return false;
     };
+    /** What holds each run of text in the element that is drawn at all. */
+    const shownRuns = (element: Element) => {
+      const holders: Element[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let run = walker.nextNode(); run !== null; run = walker.nextNode()) {
+        const holder = run.parentElement;
+        if (holder === null || (run.textContent ?? "").trim() === "") continue;
+        if (holder.closest(".sr-only, [hidden]") !== null) continue;
+        const { visibility } = getComputedStyle(holder);
+        if (visibility === "hidden") continue;
+        let shown = 1;
+        for (
+          let node: Element | null = holder;
+          node !== null && node !== document.body;
+          node = node.parentElement
+        ) {
+          const style = getComputedStyle(node);
+          shown *= style.display === "none" ? 0 : Number(style.opacity);
+        }
+        if (shown > 0) holders.push(holder);
+      }
+      return holders;
+    };
     const elements = document.querySelectorAll(
       "header :is(a, button), main :is(h1, h2, h3, p, a, li, dt, dd, span)",
     );
@@ -336,9 +358,9 @@ async function textOnField(
       // A study row holds its frame, where the field forms the study's
       // shape on purpose; its words are measured by their own elements.
       if (element.querySelector('[data-stage="frame"]') !== null) continue;
-      // A pass card holds its face, where the field forms the mark and
-      // draws its pass on purpose; its words sit on the card's own panel,
-      // whose elements count as on their own surface.
+      // A strip of the making-of holds its face, where the field draws its
+      // pass on purpose; its number and its tag stand on grounds of their
+      // own, and the words on the panel beside the frame.
       if (element.querySelector("[data-pass-face]") !== null) continue;
       const box = element.getBoundingClientRect();
       const inView =
@@ -347,18 +369,13 @@ async function textOnField(
         box.bottom > 0 &&
         box.top < window.innerHeight;
       if (!inView || (element.textContent ?? "").trim() === "") continue;
-      // Text faded out is not drawn: the making-of's line under its title
-      // on a held screen below 1024 px (D-172).
-      let shown = 1;
-      for (
-        let node: Element | null = element;
-        node !== null && node !== document.body;
-        node = node.parentElement
-      ) {
-        shown *= Number(getComputedStyle(node).opacity);
-      }
-      if (shown === 0) continue;
-      if (filled(element)) {
+      // Its runs of text say what it is: a run faded out is not drawn (a
+      // strip's name under the cover that gave way to its live pass), and one
+      // with a ground of its own is not on the field, even in a holder with
+      // none. One run straight on the field, and the whole box is measured.
+      const runs = shownRuns(element);
+      if (runs.length === 0) continue;
+      if (runs.every(filled)) {
         own += 1;
         continue;
       }
@@ -412,8 +429,8 @@ const CHAPTER_CASES = [
 ] as const;
 
 // Where each formation is whole, as a scroll position: a chapter's progress
-// through its section, the middle of a study row, or a pass card resting in
-// the middle of the making-of's sliding row. The hero's states come first:
+// through its section, the middle of a study row, or the making-of's frame in
+// the middle of the screen. The hero's states come first:
 // its progress runs from the page's top, and on its way to the middle the
 // dot, swelling, passes behind the hero's words, above all on a phone, where
 // it starts above the headline (runtime/story.ts, dotTravel). Every state
@@ -423,12 +440,11 @@ const CHAPTER_CASES = [
 // chapter's label, tier readout and note hold on screen through the chapter
 // with their own plates, over the mark gathering, the mark and the formed
 // wordmark (runtime/story.ts, BLOOM_AT). The making-of's title and intro sit
-// at the top of its section, over the flow: the field gathers into the middle
-// card only once that card's face is wholly on the screen (story-passes.ts,
-// measureMiddleStage). In the sliding row each card's words sit on the card's
-// own panel, and the chapter's heading holds at the top of the screen with
-// its own plates (D-172): the label, the title and, from 1024 px, the line
-// under it, so a card at rest has words to measure too.
+// at the top of its section, over the flow: the field gathers into the frame
+// only once most of it is on the screen (story-passes.ts, FRAME_SHARE).
+// With the frame in the middle of the screen the veil is open over it, and
+// the words beside or under it stand on the panel's own surface; whatever of
+// the chapter's intro is still in view is measured over its plates.
 const FORMED_STATES = [
   {
     name: "hero 0.1, the dot leaving its place",
@@ -480,9 +496,9 @@ const FORMED_STATES = [
     progress: 0.03,
   },
   {
-    name: "making-of, density at rest in the middle under the held heading, the cards' words on their own panels",
+    name: "making-of, the mark formed in the frame, the words on their own panel",
     chapter: "making-of",
-    rest: PASSES.indexOf("density"),
+    stage: true,
     own: true,
   },
   {
@@ -504,7 +520,7 @@ const FORMED_STATES = [
 
 /** A formed state's scroll position, as the page works it out. */
 type Place =
-  | { kind: "rest"; share: number }
+  | { kind: "stage" }
   | { kind: "step"; step: number }
   | { kind: "chapter"; chapter: string; progress: number };
 
@@ -581,11 +597,9 @@ for (const { name, viewport, tier, setup } of CHAPTER_CASES) {
 
       const results: Array<{ state: string; worst: number }> = [];
       for (const state of states) {
-        // A card rests in the middle halfway through its stretch of scroll,
-        // where its own button takes the page (pass-slide.ts, restProgress).
         const place: Place =
-          "rest" in state
-            ? { kind: "rest", share: restProgress(state.rest) }
+          "stage" in state
+            ? { kind: "stage" }
             : "step" in state
               ? { kind: "step", step: state.step }
               : {
@@ -595,16 +609,13 @@ for (const { name, viewport, tier, setup } of CHAPTER_CASES) {
                 };
         const top = await page.evaluate(
           ({ name, target }) => {
-            if (target.kind === "rest") {
-              const stretch = document.querySelector(
-                'main [data-part="pass-stretch"]',
+            if (target.kind === "stage") {
+              const stage = document.querySelector("main [data-pass-stage]");
+              if (stage === null) throw new Error(`No frame for ${name}`);
+              const box = stage.getBoundingClientRect();
+              return (
+                box.top + window.scrollY + (box.height - window.innerHeight) / 2
               );
-              if (stretch === null) {
-                throw new Error(`No sliding row for ${name}`);
-              }
-              const box = stretch.getBoundingClientRect();
-              const travel = box.height - window.innerHeight;
-              return box.top + window.scrollY + target.share * travel;
             }
             const middle = window.innerHeight / 2;
             const element = document.querySelector(

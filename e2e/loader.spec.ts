@@ -5,7 +5,7 @@ import {
   LOADER_ATTRIBUTE,
   LOADER_OFF_ATTRIBUTE,
 } from "../src/components/loader/loader-config";
-import { RIPPLE_MS } from "../src/components/loader/scene/ripple";
+import { EXIT_MS } from "../src/components/loader/scene/exit";
 import { fullStudies, studyHref } from "../src/content";
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
 import { loaderCopy } from "../src/content/loader";
@@ -78,15 +78,12 @@ const TIMER_ROUNDING_MS = 2;
 const MARK_LAG_MS = 50;
 // How late a lift may begin after it is due while other browsers share the
 // CPU: the store's timer, then React's render of the leaving cover. Sized,
-// as the ripple's slack below, on runs beside fourteen browsers.
+// as the exit's slack below, on runs beside fourteen browsers.
 const LIFT_SLACK_MS = 1_000;
-// How much shorter than RIPPLE_MS the ripple may measure. The scene times it
-// from the first frame after the call, and Chrome stamps a frame with the
-// time it began: while a long task holds the main thread at the lift (a tier
-// 3 lift lands as the page renders the still), that time comes before the
-// cover's leaving mark, by up to that task's length (91 ms seen on a phone
-// beside fourteen browsers).
-const RIPPLE_SLACK_MS = 250;
+// How much shorter than EXIT_MS the exit may measure: the lag of its two
+// marks. The scene's clock moves at most 34 ms a frame, so a long task can
+// only make the exit longer.
+const EXIT_SLACK_MS = 100;
 // How long a test watches for a cover that must never show: the cover's
 // minimum, so one that showed would still be up.
 const WATCH_MS = MIN_COVER_MS + 500;
@@ -154,16 +151,17 @@ function expectReadyOrLimit(times: LiftTimes, testInfo: TestInfo) {
 }
 
 /**
- * The ripple played whole, as it does on every outcome: it began as the
- * cover began to leave and freed the page when it ended, not at the cut-off.
+ * The fall through the hole played whole, as it does on every outcome: it
+ * began as the cover began to leave and freed the page when it ended, not at
+ * the cut-off.
  */
-function expectRipple(times: LiftTimes) {
-  expect(times.atLeaving.cover?.exit, times.line).toBe("ripple");
+function expectExit(times: LiftTimes) {
+  expect(times.atLeaving.cover?.exit, times.line).toBe("through");
   const length = times.done - times.leaving;
-  expect(length, `the ripple's length: ${times.line}`).toBeGreaterThanOrEqual(
-    RIPPLE_MS - RIPPLE_SLACK_MS,
+  expect(length, `the exit's length: ${times.line}`).toBeGreaterThanOrEqual(
+    EXIT_MS - EXIT_SLACK_MS,
   );
-  expect(length, `the ripple's length: ${times.line}`).toBeLessThan(
+  expect(length, `the exit's length: ${times.line}`).toBeLessThan(
     EXIT_LIMIT_MS,
   );
 }
@@ -245,7 +243,7 @@ test.describe("without JavaScript", () => {
 // push the field past the cover's time limit. The tier the GPU test chooses
 // with the cover drawing is checked headed and alone
 // (e2e/headed/loader.spec.ts).
-test("REQ-LOAD-01 REQ-NAV-01 on a load of the home page the cover lifts once the field has drawn, and the ripple ends on the uncovered hero with the field drawn and the cover and its canvas gone", async ({
+test("REQ-LOAD-01 REQ-NAV-01 on a load of the home page the cover lifts once the field has drawn, and the exit ends on the uncovered hero with the field drawn and the cover and its canvas gone", async ({
   page,
 }, testInfo) => {
   test.setTimeout(LIFT_TIMEOUT_MS + ENGINE_TIMEOUT_MS + 30_000);
@@ -263,9 +261,51 @@ test("REQ-LOAD-01 REQ-NAV-01 on a load of the home page the cover lifts once the
   testInfo.annotations.push({ type: "lift", description: times.line });
 
   expectReadyOrLimit(times, testInfo);
-  expectRipple(times);
+  expectExit(times);
   await expectUncoveredHero(page);
 });
+
+// The page has the same cover and the same exit whichever draws it: the
+// worker, which the browsers of today have, or the page where there is none.
+for (const { name, change, workers } of [
+  { name: "a worker draws the scene", change: null, workers: 1 },
+  { name: "with no worker the page draws it", change: "none", workers: 0 },
+  {
+    name: "with a worker whose file does not load the page draws it",
+    change: "broken",
+    workers: null,
+  },
+] as const) {
+  test(`REQ-LOAD-01 ${name}, up to the end of the exit`, async ({ page }) => {
+    let started = 0;
+    page.on("worker", () => {
+      started += 1;
+    });
+    if (change === "none") {
+      await page.addInitScript(() => Reflect.deleteProperty(window, "Worker"));
+    }
+    if (change === "broken") {
+      await page.addInitScript(() => {
+        const Native = window.Worker;
+        window.Worker = class extends Native {
+          constructor() {
+            super("/no-such-worker.js", { type: "module" });
+          }
+        };
+      });
+    }
+    await asTier3(page);
+    await recordLoader(page);
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator(`${COVER}[data-loader-scene=drawn]`)).toBeVisible(
+      { timeout: LIFT_TIMEOUT_MS },
+    );
+    if (workers !== null) expect(started).toBe(workers);
+    await waitForLift(page);
+    expectExit(liftTimes(await readLoaderLog(page)));
+    await expectPageFree(page);
+  });
+}
 
 test("REQ-LOAD-01 REQ-TIER-03 with Save-Data the cover lifts at the 2 s minimum onto the tier 3 still", async ({
   page,
@@ -281,7 +321,7 @@ test("REQ-LOAD-01 REQ-TIER-03 with Save-Data the cover lifts at the 2 s minimum 
   expect(times.atLeaving.cover?.label, times.line).toBe(loaderCopy.still);
   if (times.tier === null) throw new Error(`No tier: ${times.line}`);
   expectLiftDue(times, times.tier);
-  expectRipple(times);
+  expectExit(times);
 
   await expectPageFree(page);
   const field = page.locator(FIELD);
@@ -348,7 +388,7 @@ test("REQ-LOAD-01 REQ-ENG-08 with no usable GPU the cover lifts onto the tier 3 
     if (times.tier === null) throw new Error(`No tier: ${times.line}`);
     expectLiftDue(times, times.tier);
   }
-  expectRipple(times);
+  expectExit(times);
 
   await expectPageFree(page);
   const field = page.locator(FIELD);
@@ -371,7 +411,7 @@ test("REQ-LOAD-01 REQ-ENG-08 an engine chunk that fails to load lifts the cover 
   expect(times.outcome, times.line).toBe("still");
   if (times.tier === null) throw new Error(`No tier: ${times.line}`);
   expectLiftDue(times, times.tier);
-  expectRipple(times);
+  expectExit(times);
 
   await expectPageFree(page);
   const field = page.locator(FIELD);
@@ -395,7 +435,7 @@ test("REQ-LOAD-01 an engine chunk that never answers lifts the cover at the time
     expect(times.outcome, times.line).toBe("limit");
     expect(times.atLeaving.cover?.label, times.line).toBe(loaderCopy.open);
     expectLiftDue(times, null);
-    expectRipple(times);
+    expectExit(times);
     expect(times.ready, times.line).toBeNull();
 
     await expectPageFree(page);
@@ -687,7 +727,7 @@ async function clickHome(page: Page) {
   else await expect(html(page)).toHaveAttribute(LOADER_OFF_ATTRIBUTE, off);
 }
 
-test("REQ-LOAD-01 REQ-NAV-01 a move from /work to the home page while the field has not drawn shows the cover over the held page, and it lifts with the ripple once the field has drawn, timed from its own first frame", async ({
+test("REQ-LOAD-01 REQ-NAV-01 a move from /work to the home page while the field has not drawn shows the cover over the held page, and it lifts with the fall through the hole once the field has drawn, timed from its own first frame", async ({
   page,
 }, testInfo) => {
   test.setTimeout(LIFT_TIMEOUT_MS + ENGINE_TIMEOUT_MS + 30_000);
@@ -728,7 +768,7 @@ test("REQ-LOAD-01 REQ-NAV-01 a move from /work to the home page while the field 
     testInfo.annotations.push({ type: "lift", description: times.line });
 
     expectReadyOrLimit(times, testInfo);
-    expectRipple(times);
+    expectExit(times);
     expect(times.leaving + times.origin, times.line).toBeGreaterThan(
       releasedAt,
     );
@@ -828,7 +868,7 @@ test("REQ-LOAD-01 REQ-NAV-01 a move from inside the site to /#work lands on its 
   const times = liftTimes(await readLoaderLog(page), { from: "move" });
   testInfo.annotations.push({ type: "lift", description: times.line });
   expect(times.outcome, times.line).toBe("still");
-  expectRipple(times);
+  expectExit(times);
 
   expect(
     await page.evaluate(() => document.querySelectorAll("[inert]").length),

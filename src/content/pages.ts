@@ -152,14 +152,14 @@ export const pages = {
         link: { label: "t7sen.com v1 is in the archive", href: "/v1" },
       },
     },
-    // The intro asks the visitor to do nothing, since the still grid of calm
-    // mode and of a page with no script has no buttons, and it never speaks
-    // of a field the visitor stirred, which tier 3 and calm do not let them
-    // do. Each card's still and live face show its pass on the mark.
+    // The intro asks the visitor to do nothing, since a page with no script
+    // has no buttons, and it never speaks of a field the visitor stirred,
+    // which tier 3 and calm do not let them do. It is true of a strip's
+    // picture and of its live pass.
     makingOf: {
       title: "How one frame is built",
       intro:
-        "The render passes that draw this field, one at a time, each shown on the T7 mark.",
+        "Five render passes draw this field. The T7 mark is cut into five strips, one for each pass.",
       link: { label: "Read the full making-of", href: studyHref("making-of") },
     },
     contact: {

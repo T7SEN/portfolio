@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
+import { PASSES } from "../src/engine/story";
 import {
   asVisitor,
   CARD,
@@ -36,7 +37,6 @@ import { withCalmKey, withoutLoader } from "./support/loader";
 import { readShifts, watchShifts } from "./support/motion";
 import { quietServices } from "./support/quiet";
 import { ROUTES } from "./support/routes";
-import { scrollToSlide } from "./support/story";
 import { afterTwoFrames, asTier3, ENGINE_TIMEOUT_MS } from "./support/tiers";
 
 // Phones and accessibility beyond what the other specs hold: axe on the
@@ -244,9 +244,8 @@ function cutControls(page: Page): Promise<string[]> {
       )
       .filter(
         (element) =>
-          element.closest(
-            '[data-part="pass-screen"], [aria-hidden="true"], .sr-only',
-          ) === null && !element.classList.contains("sr-only"),
+          element.closest('[aria-hidden="true"], .sr-only') === null &&
+          !element.classList.contains("sr-only"),
       )
       .flatMap((element) => {
         const { left, right, width } = element.getBoundingClientRect();
@@ -526,50 +525,47 @@ test("REQ-PRIV-01 REQ-A11Y-02 at a page's end the analytics card covers no link 
   }
 });
 
-test("REQ-PRIV-01 REQ-ENG-09 while the making-of slide is held the analytics card never lies over its buttons or its hint", async ({
+test("REQ-PRIV-01 REQ-ENG-09 REQ-A11Y-05 the analytics card never lies over the strip or the name of the making-of that holds the focus", async ({
   page,
   context,
 }) => {
-  test.setTimeout(ENGINE_TIMEOUT_MS + 30_000);
+  test.setTimeout(ENGINE_TIMEOUT_MS + 60_000);
   await asVisitor(page);
   await interceptAnalytics(page);
   await stubTurnstile(context);
   await open(page, "/");
   await page.locator(CARD).waitFor({ state: "attached" });
-  await expect(page.locator('[data-part="pass-next"]')).toBeVisible();
   let shown = 0;
-  for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
-    await scrollToSlide(page, progress);
-    // The card takes its place on the frame after the scroll.
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
+  for (const target of PASSES.flatMap((pass) => [
+    `[data-pass-strip="${pass}"] button`,
+    `[data-pass-name="${pass}"]`,
+  ])) {
+    const control = page.locator(target);
+    // The control's foot at the screen's foot, where the card stands.
+    await control.evaluate((it) => {
+      it.scrollIntoView({ block: "end", behavior: "instant" });
+      it.focus({ preventScroll: true });
+    });
+    await afterTwoFrames(page);
     const card = await cardSettled(page);
     if (!(await card.evaluate((it) => it.hasAttribute("data-give-way")))) {
       shown += 1;
     }
-    const covered = await card.evaluate((element) => {
-      if (element.hasAttribute("data-give-way")) return [];
+    const covered = await card.evaluate((element, selector) => {
+      if (element.hasAttribute("data-give-way")) return false;
       const over = element.getBoundingClientRect();
-      return ["pass-previous", "pass-next", "pass-hint"].filter((part) => {
-        const box = document
-          .querySelector(`[data-part="${part}"]`)
-          ?.getBoundingClientRect();
-        return (
-          box !== undefined &&
-          box.left < over.right &&
-          over.left < box.right &&
-          box.top < over.bottom &&
-          over.top < box.bottom
-        );
-      });
-    });
-    expect(covered, `at ${progress} of the slide`).toEqual([]);
+      const box = document.querySelector(selector)?.getBoundingClientRect();
+      return (
+        box !== undefined &&
+        box.left < over.right &&
+        over.left < box.right &&
+        box.top < over.bottom &&
+        over.top < box.bottom
+      );
+    }, target);
+    expect(covered, target).toBe(false);
   }
-  // On a wide screen the row leaves it room, so a card that never shows is
+  // On a wide screen the frame leaves it room, so a card that never shows is
   // not what this test passes on.
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     expect(shown).toBeGreaterThan(0);

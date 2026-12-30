@@ -5,27 +5,28 @@ import { FACE_CORNERS, type FaceCorner } from "./pass-face";
 import { hasArea, pageRect, type LayoutView } from "./story-stage";
 import type { ClearRect, PageRect } from "./story-veil";
 
-// The making-of pass viewer as the field needs it (REQ-ENG-09). The card in
-// the middle of the sliding row has its face marked data-middle: the field
-// forms the T7 mark inside it (the making-of stage). A card whose pass the
-// field draws live has its face marked data-live, a window with no fill
-// (pass-face.ts); the field draws the pass of what lies behind it inside its
-// four corners. That is the middle card, and while the row glides also the
-// card the mark streams from or to. The row's other faces are empty frames,
-// open to the field; only the still grid shows a still of every pass.
+// The making-of pass viewer as the field needs it (REQ-ENG-09). One frame,
+// marked data-pass-stage, is where the field forms the T7 mark (the
+// making-of stage). It is cut into five strips, and a strip whose pass the
+// field draws live has its face marked data-live: a window with no fill
+// (pass-face.ts), inside whose four corners the field draws the pass of what
+// lies behind it. The other strips show a picture.
 
-/** The viewer and its live faces, in page coordinates, from the layout. */
+/** The viewer and its frame, in page coordinates, from the layout. */
 export type PassLayout = {
   /** The whole viewer's box; null when the page has none. */
   viewer: PageRect | null;
-  /** Each live face's box, with its corner radius: the plates keep clear of it. */
+  /**
+   * The frame's box with its corner radius, while any strip of it is live:
+   * the plates keep clear of it, however its strips stand in it.
+   */
   faces: ClearRect[];
 };
 
 /**
  * How far past the screen's top and bottom the viewer still counts as near,
- * in screen heights: near enough that its cards are measured on every scroll
- * frame, so the passes are in place before the cards reach the screen.
+ * in screen heights: near enough that its frame is measured on every scroll
+ * frame, so the first that has it whole on the screen is seen.
  */
 export const PASS_REACH = 0.5;
 
@@ -36,7 +37,7 @@ function isPassId(value: string | undefined): value is PassId {
 }
 
 /**
- * The marks to read for a card's corners in the order the engine takes them:
+ * The marks to read for a strip's corners in the order the engine takes them:
  * top left, top right, bottom right, bottom left of the face. The marks are
  * named by reading direction, so on a right to left page the face's left
  * corners are its end corners.
@@ -59,28 +60,29 @@ export function screenPoint(
   return { x: (2 * x) / width - 1, y: 1 - (2 * y) / height };
 }
 
+const STAGE_SELECTOR = "[data-pass-stage]";
+
 function liveFaces(root: ParentNode): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("[data-pass-face][data-live]")];
 }
 
-/**
- * The viewer's box and the live faces' boxes, read with the rest of the
- * layout.
- */
+/** The viewer's box and the frame's, read with the rest of the layout. */
 export function measurePassLayout(
   root: ParentNode,
   view: LayoutView,
 ): PassLayout {
   const element = root.querySelector("[data-pass-viewer]");
   const box = element === null ? null : pageRect(element, view);
-  const faces = liveFaces(root).flatMap((face) => {
-    const faceBox = pageRect(face, view);
-    if (!hasArea(faceBox)) return [];
+  const frame =
+    liveFaces(root).length > 0 ? root.querySelector(STAGE_SELECTOR) : null;
+  const frameBox = frame === null ? null : pageRect(frame, view);
+  const faces: ClearRect[] = [];
+  if (frame !== null && frameBox !== null && hasArea(frameBox)) {
     const radius = Number.parseFloat(
-      view.getComputedStyle(face).borderTopLeftRadius,
+      view.getComputedStyle(frame).borderTopLeftRadius,
     );
-    return [{ ...faceBox, radius: Number.isFinite(radius) ? radius : 0 }];
-  });
+    faces.push({ ...frameBox, radius: Number.isFinite(radius) ? radius : 0 });
+  }
   return { viewer: box !== null && hasArea(box) ? box : null, faces };
 }
 
@@ -101,11 +103,12 @@ export function innerRadius(
 }
 
 /**
- * Every live card as the screen shows it now: its pass, the four corners of its
- * face, read from the marks in them, the face's own size inside its border, and
- * its corner radius there. Read on every scroll frame while the viewer is near,
- * since the row slides without a new layout. A card whose pass or corners
- * cannot be read is left out, and a screen with no size gives none.
+ * Every live strip as the screen shows it now: its pass, the four corners of
+ * its face, read from the marks in them, the face's own size inside its
+ * border, and its corner radius there. Read on every scroll frame while the
+ * field holds the mark, and on every frame while a strip opens or closes. A
+ * strip whose pass or corners cannot be read is left out, and a screen with no
+ * size gives none.
  */
 export function measurePassCards(
   root: ParentNode,
@@ -147,38 +150,42 @@ export function measurePassCards(
   });
 }
 
-// A face this far past the screen's top or bottom, in CSS pixels, still
-// counts as wholly on it: rounding, not the visitor's scroll.
-const FACE_SLACK_PX = 1;
+/**
+ * How much of the frame's height has to be on the screen for the field to
+ * form the mark in it. Not all of it: a link to the chapter lands with its
+ * heading at the screen's top, which leaves the frame's foot under a laptop's
+ * screen, by up to an eighth of it on the sizes measured (D-259). It also
+ * starts the mark before the frame has all arrived.
+ */
+export const FRAME_SHARE = 0.75;
 
 /**
- * The making-of stage: the face of the card in the middle of the sliding
- * row (data-middle), as the screen shows it now, in normalised device
- * coordinates. The field forms the T7 mark inside it only while the face is
- * wholly on the screen from top to bottom: before the row arrives and once
- * it has scrolled away the field is the flow, so no particle waits in a card
- * out of sight, and the flow gathers into the face as it comes back.
- * Sideways the face may be partly off the screen, as it is while the row
- * glides. Undefined when no card is in the middle (a still grid in calm
- * mode, no viewer), when the face is not wholly on the screen, or when the
- * screen has no size.
+ * The making-of stage: the frame as the screen shows it now, in normalised
+ * device coordinates. The field forms the T7 mark inside it only while
+ * FRAME_SHARE of the frame is on the screen: before it arrives and once it
+ * has scrolled away the field is the flow, so no particle waits in a frame
+ * out of sight, and the flow gathers into it as it comes back.
+ * Undefined when the page has no frame, when less of it is on the screen,
+ * or when the screen has no size. leaving gives the frame's place wherever it
+ * is, for the strips on their way in and out and for the moment the mark is
+ * still held after that (mark-hold.ts).
  */
-export function measureMiddleStage(
+export function measureFrameStage(
   root: ParentNode,
   view: Pick<LayoutView, "innerHeight"> & {
     document: Pick<Document, "documentElement">;
   },
+  leaving = false,
 ): Stage | undefined {
   const width = view.document.documentElement.clientWidth;
   const height = view.innerHeight;
   if (!(width > 0) || !(height > 0)) return undefined;
-  const face = root.querySelector("[data-pass-face][data-middle]");
-  if (face === null) return undefined;
-  const box = face.getBoundingClientRect();
+  const frame = root.querySelector(STAGE_SELECTOR);
+  if (frame === null) return undefined;
+  const box = frame.getBoundingClientRect();
   if (!(box.width > 0) || !(box.height > 0)) return undefined;
-  if (box.top < -FACE_SLACK_PX || box.bottom > height + FACE_SLACK_PX) {
-    return undefined;
-  }
+  const shown = Math.min(box.bottom, height) - Math.max(box.top, 0);
+  if (!leaving && shown < box.height * FRAME_SHARE) return undefined;
   const centre = screenPoint(
     (box.left + box.right) / 2,
     (box.top + box.bottom) / 2,
@@ -210,7 +217,7 @@ export function isViewerNear(
 // screen is far under a pixel.
 const CORNER_EPSILON = 1e-4;
 
-/** Whether two sets of cards give the field the same windows. */
+/** Whether two sets of strips give the field the same windows. */
 export function samePasses(
   a: readonly PassCard[] | null,
   b: readonly PassCard[] | null,

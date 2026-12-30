@@ -1,19 +1,32 @@
 // The loader's scene: a black hole on its own 2D canvas, drawn every
 // animation frame (which the browser pauses in a hidden tab). It paints the
 // void from its first frame, so the page under the cover never shows until
-// the ripple cuts its opening.
+// the exit opens the hole onto it.
 
 import { ENTRANCE_MS } from "../loader-config";
 
 import { Painter } from "./draw";
+import { EXIT_MS, exitFrame, type ExitFrame } from "./exit";
 import { clamp01, farthestCorner } from "./math";
-import { ProgressTrack, WAVES } from "./progress";
-import { RIPPLE_MS, rippleFrame, type RippleFrame } from "./ripple";
-import type { CreateLoaderScene, LoaderScene, SceneProgress } from "./types";
+import { ProgressTrack } from "./progress";
+import type { LoaderScene, SceneOptions, SceneProgress } from "./types";
 import { buildWorld, sceneLayout } from "./world";
 
-export { RIPPLE_MS } from "./ripple";
-export { sceneLayout, type SceneLayout } from "./world";
+/**
+ * The most the scene's clock moves in one frame. The engine's start holds the
+ * page for up to a second and more on a slow machine; a clock that ran on
+ * through that would have everything jump, and one paused in a hidden tab
+ * would come back somewhere else.
+ */
+export const MAX_FRAME_MS = 34;
+
+/**
+ * In the exit the clock also keeps up with at least this share of real time.
+ * A device that draws every frame slowly would else stretch the 1 s exit to
+ * three or more and keep the visitor waiting on it; so it takes twice as
+ * long at most.
+ */
+const EXIT_PACE = 0.5;
 
 interface Leaving {
   /** ms on the scene's clock, set by the first frame after the call. */
@@ -31,21 +44,25 @@ const IDLE: LoaderScene = {
   dispose() {},
 };
 
-export const createLoaderScene: CreateLoaderScene = (canvas, options) => {
+export const createLoaderScene = (
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  options: SceneOptions,
+): LoaderScene => {
   // Without a 2D context the cover keeps its own background; this scene never
   // draws a first frame, so the session lifts the cover with the fade.
-  let ctx = canvas.getContext("2d");
+  let ctx = canvas.getContext("2d") as CanvasRenderingContext2D | null;
   if (!ctx) return IDLE;
-  let target: HTMLCanvasElement | null = canvas;
+  let target: typeof canvas | null = canvas;
   let painter: Painter | null = new Painter(buildWorld(options.phone));
   let layout = sceneLayout(options.width, options.height, options.phone);
   let ratio = options.pixelRatio;
   let onFirstFrame = options.onFirstFrame;
+  let isCold = options.warm === true;
   const track = new ProgressTrack();
-  const flights = Array.from({ length: WAVES }, () => 0);
   let report: SceneProgress | null = null;
   let light = false;
-  let origin = -1;
+  let last = -1;
+  /** The scene's own clock, which does not jump (MAX_FRAME_MS, EXIT_PACE). */
   let now = 0;
   let entering = false;
   let enteredAt = -1;
@@ -62,22 +79,21 @@ export const createLoaderScene: CreateLoaderScene = (canvas, options) => {
   const paint = (): boolean => {
     if (!ctx || !painter) return true;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    let exit: RippleFrame | null = null;
+    let exit: ExitFrame | null = null;
     if (leaving && leaving.start >= 0) {
-      const { cx, cy, width, height } = layout;
-      const l = (now - leaving.start) / RIPPLE_MS;
+      const { cx, cy, hole, width, height } = layout;
+      const l = (now - leaving.start) / EXIT_MS;
       if (l >= 1) {
         ctx.clearRect(0, 0, width, height);
         return true;
       }
-      exit = rippleFrame(clamp01(l), farthestCorner(cx, cy, width, height));
+      exit = exitFrame(l, farthestCorner(cx, cy, width, height), hole);
     }
-    for (let k = 0; k < WAVES; k++) flights[k] = track.flight(k, now);
     painter.draw(ctx, layout, {
       time: now,
       enter: enteredAt < 0 ? 0 : clamp01((now - enteredAt) / ENTRANCE_MS),
       level: track.level(now),
-      flights,
+      waves: track.waveAges(now),
       light,
       exit,
     });
@@ -87,14 +103,23 @@ export const createLoaderScene: CreateLoaderScene = (canvas, options) => {
   const tick = (stamp: number): void => {
     raf = 0;
     if (!painter) return;
-    if (origin < 0) origin = stamp;
-    now = Math.max(now, stamp - origin);
+    if (last >= 0) {
+      const passed = Math.max(0, stamp - last);
+      const pace = leaving && leaving.start >= 0 ? EXIT_PACE : 0;
+      now += Math.max(Math.min(MAX_FRAME_MS, passed), passed * pace);
+    }
+    last = stamp;
     if (report) {
       track.update(report, now);
       report = null;
     }
     if (entering && enteredAt < 0) enteredAt = now;
     if (leaving && leaving.start < 0) leaving.start = now;
+    if (isCold && ctx) {
+      isCold = false;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      painter.warm(ctx, layout);
+    }
     const over = paint();
     if (onFirstFrame) {
       const first = onFirstFrame;
@@ -139,7 +164,7 @@ export const createLoaderScene: CreateLoaderScene = (canvas, options) => {
       ratio = pixelRatio;
       size();
       // Setting the size clears the canvas, so draw again now rather than show the page for a frame.
-      if (origin >= 0) paint();
+      if (last >= 0) paint();
     },
     dispose() {
       if (raf) cancelAnimationFrame(raf);

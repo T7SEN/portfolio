@@ -146,16 +146,13 @@ describe("scene descriptions", () => {
 });
 
 describe("making-of scene", () => {
-  it("REQ-A11Y-05 REQ-ENG-09 the making-of scene says the mark forms in the middle card, whose pass is drawn live only where the device draws it", () => {
+  it("REQ-A11Y-05 REQ-ENG-09 the making-of scene says the mark forms in the frame, cut into five strips, and claims a live pass only where the device draws it", () => {
     const scene = story.scenes["making-of"];
-    expect(scene).toContain("on the middle card");
-    // The light flows from card to card as the row moves (D-127).
-    expect(scene).toContain("flows into each card that reaches the middle");
-    // Only the middle card can be live, and a card the tier does not draw
-    // live shows a still, so the line claims a live pass only when that
-    // card is drawn live.
-    expect(scene).toContain("A card that is drawn live shows its own pass");
-    expect(scene).not.toMatch(/every card/);
+    expect(scene).toMatch(/^If the field is live,/);
+    expect(scene).toContain("five strips");
+    expect(scene).toContain("A strip that is drawn live shows its own pass");
+    // Tier 2 keeps a picture in one strip, so never every strip.
+    expect(scene).not.toMatch(/every strip|card/);
   });
 });
 

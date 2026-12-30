@@ -40,7 +40,10 @@ export function StudyContents({ label, parts, className }: StudyContentsProps) {
     <nav
       aria-labelledby={LABEL_ID}
       data-reveal=""
-      className={cx("lg:sticky lg:top-8 lg:self-start", className)}
+      className={cx(
+        "lg:sticky lg:top-[calc(var(--bar-room)+1rem)] lg:self-start",
+        className,
+      )}
     >
       <Label id={LABEL_ID} parts={[label]} />
       <ol className="mt-2.5 grid grid-cols-2 gap-x-4 sm:grid-cols-3 lg:grid-cols-1">

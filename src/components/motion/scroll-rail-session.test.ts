@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SLIDE_MOVED } from "@/components/home/pass-slide";
 import type { Overlay } from "@/lib/overlay-store";
 
 import { startScrollRail, type ScrollRail } from "./scroll-rail-session";
@@ -166,9 +165,11 @@ describe("scroll rail session", () => {
     const host = start();
     expect(host).not.toBeNull();
     expect(host?.getAttribute("aria-hidden")).toBe("true");
-    expect(host?.querySelectorAll("[data-rail-piece]")).toHaveLength(
-      4 + 5, // track, marks, thumb, cards, and the five cards
-    );
+    expect(
+      [...(host?.querySelectorAll("[data-rail-piece]") ?? [])].map((piece) =>
+        piece.getAttribute("data-rail-piece"),
+      ),
+    ).toEqual(["track", "marks", "thumb"]);
     expect(host?.querySelector("a, button, [tabindex]")).toBeNull();
     pointer(document.body, "pointermove", { clientX: 1_430, clientY: 400 });
     expect(host?.hasAttribute("data-hover")).toBe(true);
@@ -182,8 +183,6 @@ describe("scroll rail session", () => {
     scrollY = 2_000;
     window.dispatchEvent(new Event("scroll"));
     expect(frames, "scroll").toHaveLength(0);
-    window.dispatchEvent(new Event(SLIDE_MOVED));
-    expect(frames, "a slide's move").toHaveLength(0);
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(VIEW);
     window.dispatchEvent(new Event("resize"));
     expect(host?.hasAttribute("data-empty"), "resize").toBe(false);
@@ -262,31 +261,6 @@ describe("scroll rail session", () => {
     if (host) pointer(host, "pointerup");
     flush();
     expect(host?.hasAttribute("data-drag")).toBe(false);
-  });
-
-  it("REQ-MOT-08 while the making-of holds its row it shows five cards, the middle one lit", () => {
-    section({
-      "data-part": "pass-stretch",
-      "data-top": 4_000,
-      "data-height": 4_000,
-    });
-    const ticks = section(
-      { "data-part": "pass-rail", "data-middle": 2 },
-      "div",
-    );
-    const host = start();
-    expect(host?.hasAttribute("data-cards")).toBe(false);
-    scrollTo_(5_000);
-    expect(host?.hasAttribute("data-cards")).toBe(true);
-    const lit = () =>
-      [...(host?.querySelectorAll('[data-rail-piece="card"]') ?? [])].map(
-        (card) => card.hasAttribute("data-on"),
-      );
-    expect(lit()).toEqual([false, false, true, false, false]);
-    ticks.setAttribute("data-middle", "3");
-    window.dispatchEvent(new Event(SLIDE_MOVED));
-    flush();
-    expect(lit()).toEqual([false, false, false, true, false]);
   });
 
   it("REQ-MOT-08 a press on the track takes the page there and a drag carries it, natively", () => {

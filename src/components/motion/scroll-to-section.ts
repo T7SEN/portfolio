@@ -4,13 +4,6 @@ import { overlayStore, type OverlayStore } from "@/lib/overlay-store";
 /** Carries the page to a part of it: the live Lenis's own glide. */
 export type SectionGlide = (target: HTMLElement) => void;
 
-/**
- * Sent on the window as a glide to a part of the page starts (not a jump),
- * so the making-of's slide lets it pass through instead of settling it on a
- * card when its scroll stalls (pass-viewer.tsx, D-180).
- */
-export const SECTION_GLIDE_EVENT = "section-glide";
-
 export type SectionScroller = {
   /**
    * Scrolls the page to the element with this id ("work" or "#work"), the
@@ -35,7 +28,7 @@ export type SectionScrollerOptions = {
 };
 
 /**
- * How often a browser glide is aimed again after something other than the
+ * How often a glide is aimed again after something other than the
  * visitor stopped it short, and how far from its place still counts as
  * landed, in CSS px.
  */
@@ -50,9 +43,16 @@ export const GLIDE_LANDED_PX = 4;
 export const GLIDE_CHECK_MS = 250;
 export const GLIDE_WATCH_MS = 6_000;
 
-// The visitor's own moves: any of them ends the watch, so a glide is never
-// aimed again over a scroll the visitor made.
-const VISITOR_INPUTS = ["wheel", "touchstart", "pointerdown", "keydown"];
+// The visitor's own moves, a step through the history included: any of them
+// ends the watch, so a glide is never aimed again over a scroll the visitor
+// made.
+const VISITOR_INPUTS = [
+  "wheel",
+  "touchstart",
+  "pointerdown",
+  "keydown",
+  "popstate",
+];
 
 export function createSectionScroller({
   doc = () => (typeof document === "undefined" ? undefined : document),
@@ -90,6 +90,10 @@ export function createSectionScroller({
   // or GLIDE_WATCH_MS pass. Its end is heard at scrollend, and also seen by
   // looking every GLIDE_CHECK_MS, since a glide cut before it moved fires no
   // scrollend, and a browser without scrollend has only the looks (D-197).
+  // Lenis's glide is watched the same way: a position it did not write ends
+  // it (smooth-scroll-session.ts), whoever wrote it, and the page would stop
+  // half way, in the field chapter for Skip intro. Its looks alone count,
+  // since each of its frames is a scroll that ends.
   function watchGlide(page: Document, name: string, ticket: number) {
     stopWatching?.();
     const view = page.defaultView;
@@ -104,15 +108,21 @@ export function createSectionScroller({
       for (const type of VISITOR_INPUTS) {
         view.removeEventListener(type, stop, true);
       }
-      if (hasScrollEnd) view.removeEventListener("scrollend", check);
+      if (hasScrollEnd) view.removeEventListener("scrollend", onScrollEnd);
       view.clearInterval(timer);
       if (stopWatching === stop) stopWatching = null;
     };
 
-    const check = () => {
+    /** How far the page is from its place, or null where it has none now. */
+    const distance = () => {
       const target = page.getElementById(name);
-      if (ticket !== latest || target === null) return stop();
-      const off = target.getBoundingClientRect().top - restingTop(page, target);
+      if (ticket !== latest || target === null) return null;
+      return target.getBoundingClientRect().top - restingTop(page, target);
+    };
+
+    const check = () => {
+      const off = distance();
+      if (off === null) return stop();
       const root = page.scrollingElement ?? page.documentElement;
       const atEnd =
         off > 0 && view.scrollY + view.innerHeight >= root.scrollHeight - 1;
@@ -124,9 +134,15 @@ export function createSectionScroller({
       run(page, name, ticket, true);
     };
 
+    const onScrollEnd = () => {
+      if (glide === null) check();
+    };
+
     const timer = view.setInterval(() => {
       looks += 1;
-      if (looks * GLIDE_CHECK_MS >= GLIDE_WATCH_MS) return stop();
+      const off = distance();
+      const isLanded = off === null || Math.abs(off) <= GLIDE_LANDED_PX;
+      if (isLanded || looks * GLIDE_CHECK_MS >= GLIDE_WATCH_MS) return stop();
       const y = view.scrollY;
       stillLooks = y === lastY ? stillLooks + 1 : 0;
       lastY = y;
@@ -136,7 +152,7 @@ export function createSectionScroller({
     for (const type of VISITOR_INPUTS) {
       view.addEventListener(type, stop, { capture: true, passive: true });
     }
-    if (hasScrollEnd) view.addEventListener("scrollend", check);
+    if (hasScrollEnd) view.addEventListener("scrollend", onScrollEnd);
     stopWatching = stop;
   }
 
@@ -153,16 +169,12 @@ export function createSectionScroller({
     if (ticket !== latest) return;
     const target = page.getElementById(id);
     if (target === null) return;
-    const view = page.defaultView;
     if (glide !== null) {
-      // Lenis keeps its own target through a refresh; no watch needed.
-      if (!again) stopWatching?.();
-      view?.dispatchEvent(new Event(SECTION_GLIDE_EVENT));
       glide(target);
+      if (!again) watchGlide(page, id, ticket);
       return;
     }
     const calm = isCalm();
-    if (!calm) view?.dispatchEvent(new Event(SECTION_GLIDE_EVENT));
     target.scrollIntoView({
       block: "start",
       behavior: calm ? "instant" : "smooth",

@@ -319,7 +319,7 @@ describe("SiteHeader", () => {
 
   it("REQ-NAV-01 one row on every width: the controls never take a row of their own", () => {
     const header = render(<SiteHeader />);
-    const row = header.querySelector("header > div");
+    const row = header.querySelector("nav")?.parentElement ?? null;
     expect(classesOf(row)).toEqual(
       expect.arrayContaining(["flex", "flex-wrap", "py-3", "lg:py-7"]),
     );

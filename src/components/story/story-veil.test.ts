@@ -13,6 +13,7 @@ import {
   VEIL_TEXT,
   VEIL_TEXT_SKY,
   clearAreas,
+  isVeilOpen,
   plateClip,
   plateColour,
   plates,
@@ -32,19 +33,24 @@ describe("the veil over the field", () => {
       1 - VEIL_TEXT_SKY,
       12,
     );
-    expect(veilFor("contact")).toEqual({
-      veil: VEIL_SKY,
-      plate: PLATE_ALPHA_SKY,
-    });
+    expect(veilFor(true)).toEqual({ veil: VEIL_SKY, plate: PLATE_ALPHA_SKY });
+    expect(veilFor(false)).toEqual({ veil: VEIL_OPEN, plate: PLATE_ALPHA });
+  });
+
+  it("REQ-ENG-09 REQ-A11Y-06 the veil opens over the contact sky and, in the making-of alone, while the field holds the mark, so a live strip is as bright as its picture", () => {
     for (const chapter of [
       "hero",
       "bloom",
       "work",
       "making-of",
       "about",
+      "contact",
       null,
     ] as const) {
-      expect(veilFor(chapter)).toEqual({ veil: VEIL_OPEN, plate: PLATE_ALPHA });
+      expect(isVeilOpen(chapter, false)).toBe(chapter === "contact");
+      expect(isVeilOpen(chapter, true)).toBe(
+        chapter === "contact" || chapter === "making-of",
+      );
     }
   });
 

@@ -155,8 +155,7 @@ export function spreadLabels(
 
 /**
  * True while one of these stretches fills the whole screen: a held screen,
- * whose page stands still while the scroll runs on (the field chapter), or
- * the making-of's slide while it holds the cards.
+ * whose page stands still while the scroll runs on (the field chapter).
  */
 export function fillsScreen(
   spans: readonly RailSpan[],

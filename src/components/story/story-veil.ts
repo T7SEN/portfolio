@@ -10,8 +10,8 @@ import { colors } from "@/tokens/colors";
 // contrast spec, which hides those three, still sees them. A study
 // frame holds no text and is where the field forms the study's shape, so no
 // plate reaches into it: the frame shows the field under the open veil alone.
-// The face of a making-of card the field draws a pass in is kept clear the
-// same way.
+// The making-of's frame, whose strips show the field's passes, is kept clear
+// the same way.
 
 /**
  * The veil behind text. A full glow cell behind muted text needs 0.75 (5.01
@@ -48,12 +48,23 @@ export const PLATE_ALPHA_SKY = 1 - (1 - VEIL_TEXT_SKY) / (1 - VEIL_SKY);
  */
 export const VEIL_FADE_MS = 700;
 
-/** The open veil and the plates' own opacity for the chapter in view. */
-export function veilFor(chapter: ChapterId | null): {
-  veil: number;
-  plate: number;
-} {
-  return chapter === "contact"
+/**
+ * Whether the veil is off the field altogether: over the contact chapter's
+ * sky, and while the field holds the T7 mark in the making-of's frame
+ * (mark-hold.ts). Every particle is in the mark by then or on its
+ * way into it, and the plates round the frame are darker, so the words beside
+ * it keep their contrast.
+ */
+export function isVeilOpen(
+  chapter: ChapterId | null,
+  isMarkHeld: boolean,
+): boolean {
+  return chapter === "contact" || (chapter === "making-of" && isMarkHeld);
+}
+
+/** The veil and the plates' own opacity, with the veil off or as it rests. */
+export function veilFor(isOpen: boolean): { veil: number; plate: number } {
+  return isOpen
     ? { veil: VEIL_SKY, plate: PLATE_ALPHA_SKY }
     : { veil: VEIL_OPEN, plate: PLATE_ALPHA };
 }
@@ -109,8 +120,8 @@ function grown(box: PageRect, by: number): PageRect {
 
 /**
  * The parts of the page the plates keep clear: the study frames, where the
- * field forms each study's shape on tiers 1 and 2, and the live pass cards'
- * faces, where it draws each pass. A frame that any line of text reaches
+ * field forms each study's shape on tiers 1 and 2, and the making-of's
+ * frame, where it draws each pass. A frame that any line of text reaches
  * into is left out, so a plate is never cut where text sits and text keeps
  * the measured veil behind it (REQ-A11Y-06).
  */
@@ -223,7 +234,7 @@ export function plates(
 
 /**
  * The plate colour: the void token at the plate layer's --plate-alpha, which
- * the story sets for the chapter in view (veilFor), PLATE_ALPHA without it.
+ * the story sets with the veil (veilFor), PLATE_ALPHA without it.
  */
 export function plateColour(): string {
   const hex = colors.void.slice(1);

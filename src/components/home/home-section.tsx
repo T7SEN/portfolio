@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { BAR_NUMBER_ATTRIBUTE } from "@/components/site/bar-marks";
 import { cx, RULE } from "@/components/site/class-names";
 import { story } from "@/content/story";
 import type { ChapterId } from "@/engine/types";
@@ -31,7 +32,9 @@ type HomeSectionProps = {
 // take focus there (palette-dialog.tsx), as the skip link does with main.
 // The scroll rail marks each chapter by its label's name and takes the
 // field's glow over every chapter but About, whose page is for reading
-// (D-228).
+// (D-228), and the bar by its label's number and name. A link to a chapter
+// brings its top to the screen's own top: the room it keeps over its first
+// line, or its held screen's own padding, clears the bar.
 export function HomeSection({
   id,
   chapter,
@@ -49,9 +52,17 @@ export function HomeSection({
       data-rail-part={
         chapter === "hero" ? undefined : story.labels[chapter].name
       }
+      {...{
+        [BAR_NUMBER_ATTRIBUTE]:
+          chapter === "hero" ? undefined : story.labels[chapter].number,
+      }}
       data-rail-tone={chapter === "about" ? undefined : "field"}
       data-rail-hold={hold ? "" : undefined}
-      className={cx("border-t focus:outline-none", RULE, className)}
+      className={cx(
+        "scroll-mt-[calc(-1*var(--bar-room))] border-t focus:outline-none",
+        RULE,
+        className,
+      )}
     >
       {children}
     </section>

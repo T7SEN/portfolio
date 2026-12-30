@@ -35,4 +35,21 @@ describe("what stands in front of the contact sky", () => {
       ]);
     },
   );
+
+  it("REQ-SCR-08 REQ-NAV-02 the bar's strip along the top, the same whether the bar is there or out of the way", () => {
+    document.body.innerHTML = `<header data-part="site-bar" data-live style="top: -20px"></header><section></section>`;
+    const bar = document.querySelector("header")!;
+    vi.spyOn(bar, "offsetHeight", "get").mockReturnValue(100);
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(
+      1280,
+    );
+    const strip = { left: 0, top: 0, right: 1280, bottom: 60 };
+    const section = document.querySelector("section")!;
+    expect(skyCovers(section)).toEqual([strip]);
+    bar.setAttribute("data-away", "");
+    expect(skyCovers(section)).toEqual([strip]);
+    // With no script holding it, it scrolls away with the page.
+    bar.removeAttribute("data-live");
+    expect(skyCovers(section)).toEqual([]);
+  });
 });

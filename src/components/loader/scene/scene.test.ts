@@ -5,9 +5,12 @@ import { colors } from "@/tokens/colors";
 
 import { ENTRANCE_MS } from "../loader-config";
 
-import { createLoaderScene, RIPPLE_MS, sceneLayout } from "./index";
-import type { SceneOptions } from "./types";
-import { buildWorld, PLATE_STOPS } from "./world";
+import { FALL_MS } from "./draw";
+import { EXIT_MS } from "./exit";
+import { createLoaderScene, MAX_FRAME_MS } from "./index";
+import { STEP_MS, WAVE_MS } from "./progress";
+import type { SceneOptions, SceneProgress } from "./types";
+import { buildWorld, PLATE_STOPS, sceneLayout } from "./world";
 
 // jsdom has no canvas, so the scene draws into a stub that counts its calls.
 function stubContext() {
@@ -18,6 +21,9 @@ function stubContext() {
   const transforms: number[][] = [];
   const moves: number[][] = [];
   const modes: string[] = [];
+  /** Every filled circle of a path, with its colour. */
+  const dots: { x: number; y: number; style: string }[] = [];
+  let path: number[][] = [];
   const state = {
     fillStyle: "" as unknown,
     strokeStyle: "" as unknown,
@@ -40,18 +46,24 @@ function stubContext() {
     fill() {
       count("fill")();
       modes.push(this.globalCompositeOperation);
+      const style = String(this.fillStyle);
+      for (const [x = 0, y = 0] of path) dots.push({ x, y, style });
     },
     clearRect: count("clearRect"),
     setTransform(...matrix: number[]) {
       count("setTransform")();
       transforms.push(matrix);
     },
-    beginPath: count("beginPath"),
+    beginPath() {
+      count("beginPath")();
+      path = [];
+    },
     moveTo: count("moveTo"),
     lineTo: count("lineTo"),
     arc(...circle: number[]) {
       count("arc")();
       arcs.push(circle);
+      path.push(circle);
     },
     ellipse: count("ellipse"),
     stroke: count("stroke"),
@@ -68,6 +80,7 @@ function stubContext() {
     calls.clear();
     fills.length = 0;
     modes.length = 0;
+    dots.length = 0;
     rects.length = 0;
     arcs.length = 0;
     transforms.length = 0;
@@ -78,6 +91,7 @@ function stubContext() {
     calls,
     fills,
     modes,
+    dots,
     rects,
     arcs,
     transforms,
@@ -101,6 +115,12 @@ function frame(time: number) {
   const due = queue;
   queue = [];
   for (const cb of due) cb(time);
+}
+
+/** Runs the frames a 60 Hz screen draws between two times, the end included. */
+function frames(from: number, to: number) {
+  for (let at = from; at < to; at += 16) frame(at);
+  frame(to);
 }
 
 beforeEach(() => {
@@ -150,12 +170,36 @@ describe("the loader's scene", () => {
     expect(onFirstFrame).toHaveBeenCalledTimes(1);
   });
 
+  test("REQ-LOAD-01 a warm scene draws its kinds of frame once before the first, each made to be drawn, and ends that frame on the bare void", () => {
+    const taken = vi.fn(() => Promise.resolve({ close() {} }));
+    vi.stubGlobal("createImageBitmap", taken);
+    const s = stubContext();
+    const onFirstFrame = vi.fn();
+    const scene = createLoaderScene(
+      stubCanvas(s.ctx),
+      desktop({ warm: true, onFirstFrame }),
+    );
+    frame(0);
+    expect(taken.mock.calls.length).toBeGreaterThan(1);
+    expect(s.n("stroke")).toBeGreaterThan(0);
+    expect(s.fills.at(-1)).toBe("rgba(7,7,10,1.000)");
+    expect(s.rects.at(-1)).toEqual([0, 0, 1280, 800]);
+    expect(onFirstFrame).toHaveBeenCalledTimes(1);
+    // Nothing of it is left in the frames that follow, nor drawn again.
+    taken.mockClear();
+    s.reset();
+    frame(16);
+    expect(taken).not.toHaveBeenCalled();
+    expect(s.n("stroke")).toBe(0);
+    scene.dispose();
+  });
+
   test("REQ-LOAD-01 the entrance brings the stars, the grid and the hole in", () => {
     const s = stubContext();
     const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
     frame(0);
     scene.enter();
-    frame(16);
+    frames(16, 1 + ENTRANCE_MS);
     s.reset();
     frame(16 + ENTRANCE_MS);
     // The grid alone draws lines before any step has ended.
@@ -164,9 +208,9 @@ describe("the loader's scene", () => {
     // The hole, a black disc at its place.
     const { cx, cy, hole } = sceneLayout(1280, 800, false);
     expect(s.arcs.map((arc) => arc.slice(0, 3))).toContainEqual([cx, cy, hole]);
-    // One dot for each star and each waiting piece of matter.
-    const { starCount, pieceCount } = buildWorld(false);
-    expect(s.n("arc")).toBeGreaterThanOrEqual(starCount + pieceCount);
+    // One dot for each star and each falling piece of matter.
+    const { starCount, falling } = buildWorld(false);
+    expect(s.n("arc")).toBeGreaterThanOrEqual(starCount + falling);
   });
 
   test("REQ-LOAD-01 frames repeat: the same reports at the same times draw the same", () => {
@@ -176,52 +220,139 @@ describe("the loader's scene", () => {
       frame(0);
       scene.enter();
       scene.setProgress({ done: 2, test: 0.4, ready: false });
-      frame(800);
+      frames(16, 800);
       s.reset();
-      frame(1300);
+      frame(816);
       return [...s.calls.entries()].sort();
     };
     expect(run()).toEqual(run());
   });
 
-  test("REQ-LOAD-01 light effort draws fewer streams and a coarser grid", () => {
-    const counts = (effort: "full" | "light") => {
+  test("REQ-LOAD-01 light effort draws a coarser grid", () => {
+    const lines = (effort: "full" | "light") => {
       const s = stubContext();
       const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
       frame(0);
       scene.enter();
       scene.setEffort(effort);
-      // The entrance over, so the matter draws: wave 3 streams, wave 4 waits.
-      frame(16);
-      scene.setProgress({ done: 2, test: 0.5, ready: false });
-      frame(1500);
+      frames(16, 1100);
       s.reset();
-      frame(1600);
-      return { lines: s.n("lineTo"), dots: s.n("arc") };
+      frame(1116);
+      return s.n("lineTo");
     };
-    const light = counts("light");
-    const full = counts("full");
-    // Lines are the grid's for the most part, dots the waiting matter's.
-    expect(light.lines).toBeLessThan(full.lines / 2);
-    expect(light.dots).toBeLessThan(full.dots);
+    expect(lines("light")).toBeLessThan(lines("full") / 2);
   });
 
-  test("REQ-LOAD-01 the ripple resolves only once the page is wholly uncovered, then stops drawing", async () => {
+  // The heads of the falling matter: the filled dots past the stars that
+  // show, apart from the hole itself.
+  function heads(s: ReturnType<typeof stubContext>) {
+    const opacity = (style: string) =>
+      Number(style.split(",")[3]?.slice(0, -1));
+    return s.dots
+      .slice(buildWorld(false).starCount)
+      .filter(({ style }) => opacity(style) > 0.1 && opacity(style) < 1);
+  }
+
+  test("REQ-LOAD-01 the same number of pieces falls in every step, from the end of the entrance to the exit, whether steps end or none does", () => {
+    const counted = (reports: [number, SceneProgress][]) => {
+      const s = stubContext();
+      const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
+      frame(0);
+      scene.enter();
+      const counts: number[] = [];
+      for (let at = 16; at < 12_000; at += 16) {
+        for (const [due, report] of reports) {
+          if (due > at - 16 && due <= at) scene.setProgress(report);
+        }
+        s.reset();
+        frame(at);
+        if (at > 16 + ENTRANCE_MS) counts.push(heads(s).length);
+      }
+      scene.dispose();
+      return counts;
+    };
+    const step = (done: number, test: number | null = null) => ({
+      done,
+      test,
+      ready: done === 4,
+    });
+    const { falling } = buildWorld(false);
+    const loading = counted([
+      [1500, step(1)],
+      [1900, step(2)],
+      [2500, step(2, 0.4)],
+      [4000, step(3)],
+      [9000, step(4)],
+    ]);
+    // Those near either end of their path are still fading in or out.
+    expect(Math.min(...loading)).toBeGreaterThan(falling * 0.85);
+    expect(Math.max(...loading) - Math.min(...loading)).toBeLessThanOrEqual(3);
+    // It keeps to the clock: no step brings a piece in or sends one away.
+    expect(counted([])).toEqual(loading);
+    // It draws 1,500 frames, about 3.5 s of work, more on a busy machine.
+  }, 30_000);
+
+  test("REQ-LOAD-01 a long frame moves the scene no further than MAX_FRAME_MS, so nothing jumps while the engine holds the page", () => {
+    const after = (gap: number) => {
+      const s = stubContext();
+      const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
+      frame(0);
+      scene.enter();
+      frames(16, 2000);
+      s.reset();
+      frame(2000 + gap);
+      scene.dispose();
+      return heads(s);
+    };
+    expect(after(1500)).toEqual(after(MAX_FRAME_MS));
+    expect(after(16)).not.toEqual(after(MAX_FRAME_MS));
+    // About half a percent of a piece's fall.
+    expect(MAX_FRAME_MS / FALL_MS).toBeLessThan(0.01);
+  });
+
+  test("REQ-LOAD-01 a finished step's wave lifts the grid as it passes, and leaves it as it was", () => {
+    const grid = (done: number, at: number) => {
+      const s = stubContext();
+      const lines: number[][] = [];
+      s.ctx.lineTo = (...to: number[]) => void lines.push(to);
+      const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
+      frame(0);
+      scene.enter();
+      frames(16, 2000);
+      scene.setProgress({ done, test: null, ready: false });
+      frames(2016, at - 16);
+      lines.length = 0;
+      frame(at);
+      scene.dispose();
+      return lines.length;
+    };
+    // The well is as deep in both once the step is in; only the wave, still
+    // on its way, differs, and it lights more of the grid.
+    const running = 2016 + STEP_MS + 100;
+    const over = 2016 + WAVE_MS + 200;
+    expect(grid(1, running)).toBeGreaterThan(grid(0, running));
+    expect(Math.abs(grid(1, over) - grid(0, over))).toBeLessThan(
+      grid(1, running) - grid(0, running),
+    );
+  });
+
+  test("REQ-LOAD-01 the exit resolves only once the page is wholly uncovered, then stops drawing", async () => {
     const s = stubContext();
     const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
     frame(0);
     scene.enter();
     scene.setProgress(ready);
-    frame(2000);
+    frames(16, 2000);
     const done = vi.fn();
     void scene.exit().then(done);
-    frame(2100);
-    frame(2100 + RIPPLE_MS * 0.6);
+    frame(2016);
+    frames(2032, 2016 + EXIT_MS * 0.6);
     await Promise.resolve();
     expect(done).not.toHaveBeenCalled();
     expect(s.modes).toContain("destination-out");
+    frames(2016 + EXIT_MS * 0.6, 2015 + EXIT_MS);
     s.reset();
-    frame(2100 + RIPPLE_MS);
+    frame(2016 + EXIT_MS);
     await Promise.resolve();
     expect(done).toHaveBeenCalledTimes(1);
     expect(s.n("clearRect")).toBe(1);
@@ -229,23 +360,44 @@ describe("the loader's scene", () => {
     expect(queue).toHaveLength(0);
   });
 
-  test("REQ-LOAD-01 a second exit call shares the ripple already playing", async () => {
+  test.each([100, 250])(
+    "REQ-LOAD-01 drawn at %i ms a frame, the exit takes at most twice its length, so a slow device never waits on it",
+    async (gap) => {
+      const s = stubContext();
+      const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
+      frame(0);
+      scene.enter();
+      scene.setProgress(ready);
+      frames(16, 2000);
+      const done = vi.fn();
+      void scene.exit().then(done);
+      let at = 2016;
+      frame(at);
+      while (queue.length > 0 && at < 10_000) frame((at += gap));
+      await Promise.resolve();
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(at - 2016).toBeLessThanOrEqual(2 * EXIT_MS + gap);
+      expect(at - 2016).toBeGreaterThanOrEqual(EXIT_MS);
+    },
+  );
+
+  test("REQ-LOAD-01 a second exit call shares the exit already playing", async () => {
     const s = stubContext();
     const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
     frame(0);
     scene.enter();
     scene.setProgress(ready);
-    frame(1500);
+    frames(16, 1500);
     const first = scene.exit();
     expect(scene.exit()).toBe(first);
     const done = vi.fn();
     void first.then(done);
-    frame(1600);
-    frame(1600 + RIPPLE_MS * 0.9);
+    frame(1516);
+    frames(1532, 1516 + EXIT_MS * 0.9);
     expect(s.modes).toContain("destination-out");
     await Promise.resolve();
     expect(done).not.toHaveBeenCalled();
-    frame(1600 + RIPPLE_MS);
+    frames(1516 + EXIT_MS * 0.9, 1516 + EXIT_MS);
     await Promise.resolve();
     expect(done).toHaveBeenCalledTimes(1);
   });
@@ -286,8 +438,7 @@ describe("the loader's scene", () => {
     const scene = createLoaderScene(stubCanvas(s.ctx), desktop());
     frame(0);
     scene.enter();
-    frame(16);
-    frame(16 + ENTRANCE_MS);
+    frames(16, 16 + ENTRANCE_MS);
     s.reset();
     scene.resize(375, 812, 3, true);
     const phone = sceneLayout(375, 812, true);

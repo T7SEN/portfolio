@@ -26,8 +26,10 @@ export const ANALYTICS_HOSTS = [
 
 /**
  * Empty, so no worker-src directive is sent and workers fall back to
- * script-src, which allows no blob: address. Add "'self'" and "blob:" here
- * only if a sweep of a production build shows a worker blocked.
+ * script-src, which allows no blob: address. The loader's scene draws in a
+ * worker from the site's own files, which script-src allows. Add "'self'"
+ * and "blob:" here only if a sweep of a production build shows a worker
+ * blocked.
  */
 export const WORKER_SOURCES: readonly string[] = [];
 

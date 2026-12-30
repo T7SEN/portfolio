@@ -29,7 +29,11 @@ export default function ContactPage() {
         <DotFloor />
         <Container className="grid gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-20">
           <div className="flex flex-col gap-5">
-            <PageTitle label={pages.contact.label} id="page-heading">
+            <PageTitle
+              label={pages.contact.label}
+              page={seo["/contact"].title}
+              id="page-heading"
+            >
               {pages.contact.heading}
             </PageTitle>
             <p className="max-w-measure text-lead text-muted">

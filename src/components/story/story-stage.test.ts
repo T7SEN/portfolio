@@ -426,6 +426,25 @@ describe("the page's text, for the plates", () => {
     expect(lines).toEqual([{ top: 10, bottom: 30, left: 0, right: 200 }]);
   });
 
+  it("REQ-A11Y-06 REQ-NAV-02 the bar holds on screen, but its words get the plate they stand on at the page's top, measured there wherever the page is", () => {
+    root.innerHTML = `
+      <header data-part="site-bar" style="position: sticky"><a id="logo">T7SEN</a><div data-plate="none"><span id="place">Work</span></div></header>
+      <p id="free">Free words</p>`;
+    // 3000 px down the page, held 20 px past the screen's top edge.
+    const bar = { top: 2980, bottom: 3080, left: 0, right: 1280 };
+    const logo = { top: 3018, bottom: 3042, left: 56, right: 180 };
+    const free = { top: 3400, bottom: 3420, left: 0, right: 200 };
+    place(root.querySelector("header")!, bar);
+    place(root.querySelector("#logo")!, logo);
+    place(root.querySelector("#place")!, logo);
+    place(root.querySelector("#free")!, free);
+    const { lines } = measureLayout(root, view(3000));
+    expect(lines).toEqual([
+      { top: 38, bottom: 62, left: 56, right: 180 },
+      free,
+    ]);
+  });
+
   it("REQ-A11Y-06 the page's own end is the body's bottom in page coordinates, and none where nothing is laid out", () => {
     root.innerHTML = `<p id="free">Free words</p>`;
     expect(measureLayout(root, view(0)).end).toBeUndefined();
@@ -521,6 +540,13 @@ describe("sameStages", () => {
     expect(
       sameStages({ work: stage }, { work: { ...stage, x: 0.50001 } }),
     ).toBe(true);
+    // The same frame, no longer one to form a mark in.
+    expect(
+      sameStages(
+        { "making-of": stage },
+        { "making-of": { ...stage, leaving: true } },
+      ),
+    ).toBe(false);
     expect(sameStages({ work: stage }, { work: { ...stage, x: 0.6 } })).toBe(
       false,
     );

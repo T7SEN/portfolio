@@ -17,9 +17,9 @@ import {
   skyFrame,
   traceProgress,
 } from "@/engine/sky/sky";
-import { EGG_SECONDS } from "@/engine/runtime/eggs";
 import { RIPPLE_SECONDS } from "@/engine/runtime/ripple";
 import {
+  EGG_SECONDS,
   CARRY_GATHER_MS,
   CARRY_REFORM_MS,
   CARRY_SCATTER_MS,
@@ -62,10 +62,9 @@ const SPLIT_STAGES: Stages = {
   work: { x: 0.45, y: 0, halfWidth: 0.45, halfHeight: 0.9 },
 };
 
-// The pass cards' test layouts: flat faces of 4:5, as the home page's making-of
-// row lays its cards. ?pass=<id>: one face in the middle of the canvas, 320 by
-// 400 CSS px, 208 by 260 below the md breakpoint, the largest the home page's
-// middle card grows on a desktop and on a phone; its box goes as the making-of
+// The passes' test layouts: flat faces of 4:5, the shape of the pass stills.
+// ?pass=<id>: one face in the middle of the canvas, 320 by 400 CSS px, 208 by
+// 260 below the md breakpoint; its box goes as the making-of
 // stage, so the T7 mark forms inside it, and as the one card, so the face shows
 // that pass of the mark one to one. A capture of the face is the tier 3 still
 // of the pass. ?passes=1: one face per pass in a row across the middle, the
@@ -880,12 +879,12 @@ export function EngineView() {
       </p>
       <div className="relative mt-4 group-data-[bare=true]:mt-0">
         {/* The engine owns this element and its canvas. With ?bare=1 it
-            covers the whole window, so a capture holds the field and
-            nothing else. */}
+            covers the whole window, the bar that holds on screen too, so a
+            capture holds the field and nothing else. */}
         <div
           ref={hostRef}
           data-part="host"
-          className="h-[70svh] w-full bg-void group-data-[bare=true]:fixed group-data-[bare=true]:inset-0 group-data-[bare=true]:z-40 group-data-[bare=true]:h-auto"
+          className="h-[70svh] w-full bg-void group-data-[bare=true]:fixed group-data-[bare=true]:inset-0 group-data-[bare=true]:z-50 group-data-[bare=true]:h-auto"
           onPointerMove={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
             engineRef.current?.setPointer(

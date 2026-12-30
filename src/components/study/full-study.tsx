@@ -5,6 +5,7 @@ import { Container } from "@/components/site/container";
 import { Label } from "@/components/site/label";
 import { studyNumber } from "@/content";
 import { studyPage } from "@/content/pages";
+import { studyName } from "@/content/seo";
 import type { FullStudy as FullStudyContent } from "@/content/types";
 import { MORPH_WORDS, studyMorph } from "@/lib/nav-direction";
 
@@ -67,7 +68,11 @@ export function FullStudy({ study }: FullStudyProps) {
   return (
     <Container className="pt-1 pb-16 sm:pt-4 sm:pb-24 lg:pt-6">
       <StudyBreadcrumb title={study.title} />
-      <article aria-labelledby={TITLE_ID} className="mt-2">
+      <article
+        aria-labelledby={TITLE_ID}
+        data-bar-page={studyName(study)}
+        className="mt-2"
+      >
         <div>
           <Label
             parts={[
@@ -100,7 +105,7 @@ export function FullStudy({ study }: FullStudyProps) {
             id={PART_IDS.summary}
             aria-labelledby={`${PART_IDS.summary}-heading`}
             data-rail-part={parts.summary}
-            className="mt-5 max-w-[47.5rem] scroll-mt-8"
+            className="mt-5 max-w-[47.5rem] scroll-mt-4"
           >
             <h2 id={`${PART_IDS.summary}-heading`} className="sr-only">
               {parts.summary}

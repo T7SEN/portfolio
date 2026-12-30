@@ -4,6 +4,7 @@ import { Container } from "@/components/site/container";
 import { Label } from "@/components/site/label";
 import { studyNumber } from "@/content";
 import { studyPage } from "@/content/pages";
+import { studyName } from "@/content/seo";
 import type { ShortStudy as ShortStudyContent } from "@/content/types";
 import { MORPH_WORDS, studyMorph } from "@/lib/nav-direction";
 
@@ -31,7 +32,11 @@ export function ShortStudy({ study }: ShortStudyProps) {
   return (
     <Container className="pt-1 pb-16 sm:pt-4 sm:pb-24 lg:pt-6">
       <StudyBreadcrumb title={study.title} />
-      <article aria-labelledby={TITLE_ID} className="mt-1">
+      <article
+        aria-labelledby={TITLE_ID}
+        data-bar-page={studyName(study)}
+        className="mt-1"
+      >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Label
             parts={[

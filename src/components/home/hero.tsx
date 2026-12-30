@@ -53,6 +53,7 @@ export function Hero() {
     <section
       aria-label={site.names.intro}
       data-chapter="hero"
+      data-bar-page={site.names.intro}
       data-rail-tone="field"
     >
       <Container

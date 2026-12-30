@@ -111,7 +111,7 @@ function expectCrop(
 
 describe("where a card's picture comes from", () => {
   test("REQ-ENG-09 a flat card shows the part of the frame right behind its face, its own rectangle in CSS pixels", () => {
-    // The desktop middle card, 320 by 400, in the middle of 1280 by 800.
+    // A face of 320 by 400 in the middle of 1280 by 800.
     const card = cardAt("final", 480, 200, 320, 400);
     expectCrop(faceCrop(card.corners, 1280, 800), {
       x: 480,
@@ -119,7 +119,7 @@ describe("where a card's picture comes from", () => {
       width: 320,
       height: 400,
     });
-    // A phone card, 208 by 260, low on a 375 by 812 frame.
+    // A face of 208 by 260, low on a 375 by 812 frame.
     const x = (px: number) => (px / 375) * 2 - 1;
     const y = (px: number) => 1 - (px / 812) * 2;
     expectCrop(

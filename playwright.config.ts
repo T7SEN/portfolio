@@ -62,7 +62,7 @@ export default defineConfig({
     },
     // The timed tests run after the main projects, two at a time each, so
     // their measured waits are not set by the CPU the other browsers take:
-    // the loader's minimum, limit and ripple, and the sound starting. Each
+    // the loader's minimum, limit and exit, and the sound starting. Each
     // failed only under the full parallel run and passed ten in ten with two
     // workers (D-204).
     {

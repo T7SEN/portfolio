@@ -66,6 +66,7 @@ describe("story with the pinned GSAP", () => {
         setStage: vi.fn(),
         setPasses: vi.fn(),
         setVeil: vi.fn(),
+        onEgg: () => () => undefined,
       };
 
       const stop = startStory(motion, {

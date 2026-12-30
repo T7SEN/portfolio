@@ -27,14 +27,10 @@ import {
   LOADER_ATTRIBUTE,
   LOADER_OFF_ATTRIBUTE,
 } from "./loader-config";
+import { loadLoaderScene } from "./load-scene";
 import type { CreateLoaderScene } from "./scene/types";
 
 const HOME = "/";
-
-// The scene loads only where a cover shows, so other routes, calm and
-// reduced motion never download it.
-const loadDefaultScene = (): Promise<CreateLoaderScene> =>
-  import("./scene").then((module) => module.createLoaderScene);
 
 /** What the inline script decided before the first paint (loader-script.ts). */
 type Verdict = { show: true } | { show: false; reason: CoverSkip | null };
@@ -60,13 +56,13 @@ const INITIAL_VIEW: CoverView = {
   owned: false,
   entering: true,
   leaving: false,
-  exit: "ripple",
+  exit: "through",
   drawn: false,
 };
 
 export type LoaderCoverProps = {
   /** Replaced by a fake scene in unit tests. */
-  loadScene?: () => Promise<CreateLoaderScene>;
+  loadScene?: (signal: AbortSignal) => Promise<CreateLoaderScene>;
 };
 
 /**
@@ -79,7 +75,9 @@ export type LoaderCoverProps = {
  * alone.
  */
 export function LoaderCover({
-  loadScene = loadDefaultScene,
+  // It loads only where a cover shows, so other routes, calm and reduced
+  // motion never download it.
+  loadScene = loadLoaderScene,
 }: LoaderCoverProps) {
   const pathname = usePathname();
   const isHome = pathname === HOME;
@@ -141,7 +139,7 @@ export function LoaderCover({
 
 type CoverProps = {
   from: CoverClock;
-  loadScene: () => Promise<CreateLoaderScene>;
+  loadScene: (signal: AbortSignal) => Promise<CreateLoaderScene>;
   onGone: () => void;
 };
 

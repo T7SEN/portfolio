@@ -58,10 +58,8 @@ function fakeScene({ fails = false, draws = true } = {}) {
     if (draws) options.onFirstFrame?.();
     return scene;
   });
-  const load = vi.fn(() =>
-    fails
-      ? Promise.reject(new Error("chunk failed"))
-      : Promise.resolve(create as CreateLoaderScene),
+  const load = vi.fn<(signal: AbortSignal) => Promise<CreateLoaderScene>>(() =>
+    fails ? Promise.reject(new Error("chunk failed")) : Promise.resolve(create),
   );
   return {
     scene,
@@ -227,7 +225,7 @@ describe("LoaderCover", () => {
     expect(element?.getAttribute("data-loader-step")).toBe("1");
     expect(element?.getAttribute("data-loader-done")).toBe("0");
     expect(element?.getAttribute("data-loader-test")).toBe("pending");
-    expect(element?.getAttribute("data-loader-exit")).toBe("ripple");
+    expect(element?.getAttribute("data-loader-exit")).toBe("through");
     // The failsafe runs until the island takes the cover over.
     expect(element?.hasAttribute("data-loader-owned")).toBe(false);
     expect(element?.querySelector("canvas")?.getAttribute("aria-hidden")).toBe(
@@ -418,7 +416,7 @@ describe("LoaderCover", () => {
     expect(cover()?.getAttribute("data-loader-test")).toBe("skipped");
   });
 
-  it("REQ-LOAD-01 never lifts before 2 s from the first paint, then plays the ripple", async () => {
+  it("REQ-LOAD-01 never lifts before 2 s from the first paint, then plays the fall through the hole", async () => {
     const fake = await mountCover();
     await advance(500);
     await act(async () => loaderStore.engineLoaded());
@@ -434,7 +432,7 @@ describe("LoaderCover", () => {
 
     await advance(1);
     expect(cover()?.getAttribute("data-loader-state")).toBe("leaving");
-    expect(cover()?.getAttribute("data-loader-exit")).toBe("ripple");
+    expect(cover()?.getAttribute("data-loader-exit")).toBe("through");
     expect(fake.scene.exit).toHaveBeenCalledExactlyOnceWith();
   });
 
@@ -463,7 +461,7 @@ describe("LoaderCover", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("REQ-LOAD-01 lifts at the time limit onto the page as it is, saying so, with the ripple", async () => {
+  it("REQ-LOAD-01 lifts at the time limit onto the page as it is, saying so, with the fall", async () => {
     const fake = await mountCover();
     await act(async () => loaderStore.engineLoaded());
 
@@ -472,7 +470,7 @@ describe("LoaderCover", () => {
     await advance(1);
     expect(cover()?.getAttribute("data-loader-state")).toBe("leaving");
     expect(cover()?.getAttribute("data-loader-outcome")).toBe("limit");
-    expect(cover()?.getAttribute("data-loader-exit")).toBe("ripple");
+    expect(cover()?.getAttribute("data-loader-exit")).toBe("through");
     expect(words()).toBe("Opening the page");
     expect(fake.scene.exit).toHaveBeenCalledTimes(1);
     await act(async () => fake.finishExit());
@@ -493,7 +491,7 @@ describe("LoaderCover", () => {
     expect(cover()?.getAttribute("data-loader-state")).not.toBe("leaving");
     await advance(1);
     expect(cover()?.getAttribute("data-loader-state")).toBe("leaving");
-    expect(cover()?.getAttribute("data-loader-exit")).toBe("ripple");
+    expect(cover()?.getAttribute("data-loader-exit")).toBe("through");
     expect(fake.scene.exit).toHaveBeenCalledTimes(1);
   });
 
@@ -508,7 +506,7 @@ describe("LoaderCover", () => {
     expect(words()).toBe("Opening the page");
     await advance(MIN_COVER_MS);
     expect(cover()?.getAttribute("data-loader-state")).toBe("leaving");
-    expect(cover()?.getAttribute("data-loader-exit")).toBe("ripple");
+    expect(cover()?.getAttribute("data-loader-exit")).toBe("through");
     expect(fake.scene.exit).toHaveBeenCalledTimes(1);
   });
 
@@ -529,7 +527,7 @@ describe("LoaderCover", () => {
     expect(fake.scene.exit).not.toHaveBeenCalled();
   });
 
-  it("REQ-LOAD-01 REQ-A11Y-04 calm that comes on while the cover is up fades it at the minimum instead of the ripple", async () => {
+  it("REQ-LOAD-01 REQ-A11Y-04 calm that comes on while the cover is up fades it at the minimum instead of the fall", async () => {
     const fake = await mountCover();
     await advance(500);
     await act(async () => calmStore.setChosen(true));
@@ -557,6 +555,8 @@ describe("LoaderCover", () => {
     await advance(MIN_COVER_MS);
     expect(cover()?.getAttribute("data-loader-exit")).toBe("fade");
     expect(fake.scene.exit).not.toHaveBeenCalled();
+    // A scene that would still come is no longer wanted.
+    expect(fake.load.mock.calls[0]?.[0].aborted).toBe(true);
     await advance(CALM_FADE_MS);
     expect(cover()).toBeNull();
   });
@@ -626,6 +626,7 @@ describe("LoaderCover", () => {
     root = null;
 
     expect(fake.scene.dispose).toHaveBeenCalledTimes(1);
+    expect(fake.load.mock.calls[0]?.[0].aborted).toBe(true);
     expect(container?.querySelector("a")).toBeNull();
     expect(html.style.getPropertyValue("overflow")).toBe("");
     expect(html.getAttribute("data-loader")).toBe("up");
@@ -734,7 +735,7 @@ describe("LoaderCover", () => {
       expect(words()).toBe("01 / 04Loading the engine");
     });
 
-    it("REQ-LOAD-01 times the minimum from the cover's own first frame, not the page's first paint, then lifts with the ripple and frees the page with focus at the top", async () => {
+    it("REQ-LOAD-01 times the minimum from the cover's own first frame, not the page's first paint, then lifts with the fall and frees the page with focus at the top", async () => {
       const paintedAt = performance.now();
       vi.spyOn(performance, "getEntriesByType").mockImplementation((type) =>
         type === "paint"
@@ -764,7 +765,7 @@ describe("LoaderCover", () => {
       // The first frame comes within one frame of the move.
       await advance(20);
       expect(cover()?.getAttribute("data-loader-state")).toBe("leaving");
-      expect(cover()?.getAttribute("data-loader-exit")).toBe("ripple");
+      expect(cover()?.getAttribute("data-loader-exit")).toBe("through");
       expect(fake.scene.exit).toHaveBeenCalledTimes(1);
 
       await act(async () => fake.finishExit());
@@ -777,7 +778,7 @@ describe("LoaderCover", () => {
       expect(document.activeElement).toBe(document.body);
     });
 
-    it("REQ-LOAD-01 lifts at the time limit from its own first frame, saying so, with the ripple", async () => {
+    it("REQ-LOAD-01 lifts at the time limit from its own first frame, saying so, with the fall", async () => {
       const fake = await moveHome();
       await act(async () => loaderStore.engineLoaded());
       await advance(LIFT_LIMIT_MS - 1);
@@ -785,13 +786,13 @@ describe("LoaderCover", () => {
       await advance(20);
       expect(cover()?.getAttribute("data-loader-state")).toBe("leaving");
       expect(cover()?.getAttribute("data-loader-outcome")).toBe("limit");
-      expect(cover()?.getAttribute("data-loader-exit")).toBe("ripple");
+      expect(cover()?.getAttribute("data-loader-exit")).toBe("through");
       expect(words()).toBe("Opening the page");
       await act(async () => fake.finishExit());
       expect(cover()).toBeNull();
     });
 
-    it("REQ-LOAD-01 REQ-ENG-08 an engine that never loaded lifts it at its minimum, with the ripple", async () => {
+    it("REQ-LOAD-01 REQ-ENG-08 an engine that never loaded lifts it at its minimum, with the fall", async () => {
       const fake = await moveHome();
       await report(
         { type: "tierChosen", tier: 3, reason: "no-backend" },

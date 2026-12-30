@@ -6,7 +6,7 @@
 // every one of them reads only the particle's own seed and place
 // (REQ-ENG-05).
 
-import { EGGS, type AudioLevels, type EggId } from "../story";
+import { EGG_SECONDS, EGGS, type AudioLevels, type EggId } from "../story";
 import type { FieldLook } from "../types";
 import { halftoneLight } from "./halftone-rules";
 import type { MarkId } from "./shapes/marks";
@@ -75,13 +75,6 @@ export const EGG_REST: EggFrame = {
   recall: 0,
   shown: 0,
   rain: 0,
-};
-
-/** Each egg's length in seconds of the field's own time. */
-export const EGG_SECONDS: Readonly<Record<EggId, number>> = {
-  gg: 4.8,
-  mark: 4.4,
-  flip: 4.8,
 };
 
 /**

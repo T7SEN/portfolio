@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { calmStore, createCalmStore } from "@/lib/calm-store";
 import { createOverlayStore, overlayStore } from "@/lib/overlay-store";
-import { wheelSteps } from "@/lib/wheel-steps";
 
 import {
   createSectionScroller,
@@ -12,7 +11,6 @@ import {
   GLIDE_LANDED_PX,
   GLIDE_RETRIES,
   GLIDE_WATCH_MS,
-  SECTION_GLIDE_EVENT,
   scrollToSection,
   type SectionGlide,
 } from "./scroll-to-section";
@@ -20,8 +18,6 @@ import { SmoothScroll } from "./smooth-scroll";
 import {
   createSmoothScroll,
   scrollsNatively,
-  stepWheel,
-  type LenisInput,
   type SmoothScrollModules,
 } from "./smooth-scroll-session";
 
@@ -291,15 +287,14 @@ describe("smooth scroll session", () => {
 
     expect(fake.instances).toHaveLength(1);
     const lenis = fake.instances[0];
-    // Lenis's defaults except three: a click on a link to another page stops
-    // the inertia, so the new page starts at its top; virtualScroll hands
-    // the making-of's slide its wheel steps; prevent leaves what scrolls by
-    // itself alone. The wheel keeps its distance and syncTouch stays false
-    // (REQ-SCR-02).
+    // Lenis's defaults except two: a click on a link to another page stops
+    // the inertia, so the new page starts at its top; prevent leaves what
+    // scrolls by itself alone. The wheel keeps its distance on every part of
+    // every page and syncTouch stays false (REQ-SCR-02): with no
+    // virtualScroll option, no part of a page can step or hold it.
     expect(lenis?.args).toEqual([
       {
         stopInertiaOnNavigate: true,
-        virtualScroll: expect.any(Function),
         prevent: scrollsNatively,
       },
     ]);
@@ -309,27 +304,6 @@ describe("smooth scroll session", () => {
 
     fake.tick(2.5);
     expect(lenis?.raf).toHaveBeenCalledWith(2500);
-  });
-
-  it("REQ-SCR-02 the Lenis made after first content hands every input to stepWheel with its own target", async () => {
-    const { fake } = setUp();
-    await passFirstContent();
-    await settle();
-    const lenis = fake.instances[0];
-    const options = lenis?.args[0] as {
-      virtualScroll: (data: LenisInput) => boolean;
-    };
-    if (lenis === undefined) throw new Error("No Lenis was made");
-    lenis.targetScroll = 300;
-    wheelSteps.set((target) => target + 50);
-    const data: LenisInput = {
-      deltaX: 0,
-      deltaY: 100,
-      event: { type: "wheel", ctrlKey: false } as WheelEvent,
-    };
-    expect(options.virtualScroll(data)).toBe(true);
-    expect(data.deltaY).toBe(50);
-    wheelSteps.reset();
   });
 
   it("REQ-SCR-03 never loads or creates Lenis on a coarse primary pointer", async () => {
@@ -784,7 +758,6 @@ describe("smooth scroll session", () => {
 
     function options(lenis: FakeLenis) {
       return lenis.args[0] as {
-        virtualScroll: (data: LenisInput) => boolean;
         prevent: (node: HTMLElement) => boolean;
       };
     }
@@ -837,36 +810,6 @@ describe("smooth scroll session", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
       expect(lenis.stop).toHaveBeenCalledTimes(1);
       expect(lenis.start).not.toHaveBeenCalled();
-    });
-
-    it("REQ-NAV-03 REQ-SCR-02 while held, every input passes Lenis's hook as it came and the making-of's wheel step is never asked", async () => {
-      const { device, lenis } = await withLenis();
-      const asked = vi.fn(() => 900);
-      wheelSteps.set(asked);
-      device.overlay.open("palette");
-      let prevented = false;
-      const data: LenisInput = {
-        deltaX: 0,
-        deltaY: 100,
-        event: {
-          type: "wheel",
-          ctrlKey: false,
-          cancelable: true,
-          preventDefault: () => {
-            prevented = true;
-          },
-        } as unknown as WheelEvent,
-      };
-
-      expect(options(lenis).virtualScroll(data)).toBe(true);
-      expect(data.deltaY).toBe(100);
-      expect(prevented).toBe(false);
-      expect(asked).not.toHaveBeenCalled();
-
-      device.overlay.close();
-      options(lenis).virtualScroll(data);
-      expect(asked).toHaveBeenCalledTimes(1);
-      wheelSteps.reset();
     });
 
     it("REQ-NAV-03 REQ-NAV-04 a dialog's panel scrolls natively, so a held Lenis never cancels its wheel", async () => {
@@ -988,38 +931,6 @@ describe("scroll to a section", () => {
     expect(still.calmStoreFake.subscribe).toHaveBeenCalled();
   });
 
-  it("REQ-NAV-04 REQ-SCR-02 a glide says so on the window as it starts, Lenis's or the browser's; a jump under calm does not (D-180)", () => {
-    const heard = vi.fn();
-    window.addEventListener(SECTION_GLIDE_EVENT, heard);
-    try {
-      const lenis = setUp();
-      const glide = vi.fn<SectionGlide>(() => {
-        expect(heard).toHaveBeenCalledTimes(1);
-      });
-      lenis.scroller.setGlide(glide);
-      lenis.scroller.scrollToSection("work");
-      expect(glide).toHaveBeenCalledTimes(1);
-      document.body.replaceChildren();
-
-      heard.mockClear();
-      const browser = setUp();
-      browser.work.scrollIntoView = vi.fn(() => {
-        expect(heard).toHaveBeenCalledTimes(1);
-      });
-      browser.scroller.scrollToSection("work");
-      expect(browser.work.scrollIntoView).toHaveBeenCalledTimes(1);
-      document.body.replaceChildren();
-
-      heard.mockClear();
-      const still = setUp({ calm: true });
-      still.scroller.scrollToSection("work");
-      expect(still.work.scrollIntoView).toHaveBeenCalledTimes(1);
-      expect(heard).not.toHaveBeenCalled();
-    } finally {
-      window.removeEventListener(SECTION_GLIDE_EVENT, heard);
-    }
-  });
-
   it("REQ-NAV-04 a release leaves a newer glide in place", () => {
     const { scroller, work } = setUp();
     const first = vi.fn<SectionGlide>();
@@ -1064,7 +975,7 @@ describe("scroll to a section", () => {
     expect(work.scrollIntoView).not.toHaveBeenCalled();
   });
 
-  describe("a browser glide cut short", () => {
+  describe("a glide cut short", () => {
     // jsdom has no scrollend and lays nothing out: the window says it has
     // one, and the page is long enough that the glide is not at its end.
     beforeEach(() => {
@@ -1118,19 +1029,12 @@ describe("scroll to a section", () => {
       expect(work.scrollIntoView).toHaveBeenCalledTimes(2);
     });
 
-    it("REQ-NAV-01 gives up after GLIDE_RETRIES, and says each glide on the window so the making-of's slide lets it pass", () => {
-      const heard = vi.fn();
-      window.addEventListener(SECTION_GLIDE_EVENT, heard);
-      try {
-        const { scroller, work } = setUp();
-        placed(work, () => 600);
-        scroller.scrollToSection("work");
-        for (let i = 0; i < GLIDE_RETRIES + 2; i += 1) scrollEnd();
-        expect(work.scrollIntoView).toHaveBeenCalledTimes(1 + GLIDE_RETRIES);
-        expect(heard).toHaveBeenCalledTimes(1 + GLIDE_RETRIES);
-      } finally {
-        window.removeEventListener(SECTION_GLIDE_EVENT, heard);
-      }
+    it("REQ-NAV-01 gives up after GLIDE_RETRIES", () => {
+      const { scroller, work } = setUp();
+      placed(work, () => 600);
+      scroller.scrollToSection("work");
+      for (let i = 0; i < GLIDE_RETRIES + 2; i += 1) scrollEnd();
+      expect(work.scrollIntoView).toHaveBeenCalledTimes(1 + GLIDE_RETRIES);
     });
 
     it("REQ-NAV-01 a glide cut before it moved fires no scrollend: two still looks short of its part aim it again, up to GLIDE_RETRIES times", () => {
@@ -1206,8 +1110,14 @@ describe("scroll to a section", () => {
       }
     });
 
-    it("REQ-SCR-02 the visitor's own wheel, touch, press or key ends the watch, so their scroll is never overridden", () => {
-      for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+    it("REQ-SCR-02 the visitor's own wheel, touch, press, key or step through the history ends the watch, so their scroll is never overridden", () => {
+      for (const type of [
+        "wheel",
+        "touchstart",
+        "pointerdown",
+        "keydown",
+        "popstate",
+      ]) {
         const { scroller, work } = setUp();
         placed(work, () => 600);
         scroller.scrollToSection("work");
@@ -1218,7 +1128,7 @@ describe("scroll to a section", () => {
       }
     });
 
-    it("REQ-NAV-01 a newer call ends the older watch; a jump under calm and Lenis's glide set none", () => {
+    it("REQ-NAV-01 a newer call ends the older watch; a jump under calm sets none", () => {
       const { scroller, work } = setUp();
       const about = document.createElement("section");
       about.id = "about";
@@ -1239,71 +1149,68 @@ describe("scroll to a section", () => {
       scrollEnd();
       expect(still.work.scrollIntoView).toHaveBeenCalledTimes(1);
       document.body.replaceChildren();
-
-      const lenis = setUp();
-      const glide = vi.fn<SectionGlide>();
-      lenis.scroller.setGlide(glide);
-      placed(lenis.work, () => 600);
-      lenis.scroller.scrollToSection("work");
-      scrollEnd();
-      expect(glide).toHaveBeenCalledTimes(1);
-      expect(lenis.work.scrollIntoView).not.toHaveBeenCalled();
     });
-  });
-});
 
-describe("the wheel's steps through Lenis", () => {
-  function input(
-    type: string,
-    deltaY: number,
-    ctrlKey = false,
-  ): LenisInput & { prevented: () => boolean } {
-    let prevented = false;
-    const event = {
-      type,
-      ctrlKey,
-      cancelable: true,
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as WheelEvent;
-    return { deltaX: 0, deltaY, event, prevented: () => prevented };
-  }
+    it("REQ-NAV-01 REQ-SCR-02 Lenis's glide, cut short by a scroll it did not write, is aimed again by its looks, never at the scrollend of its own frames, and left once it lands", () => {
+      vi.useFakeTimers();
+      let y = 0;
+      let isMoving = true;
+      Object.defineProperty(window, "scrollY", {
+        get: () => (isMoving ? (y += 1) : y),
+        configurable: true,
+      });
+      try {
+        const { scroller, work } = setUp();
+        const glide = vi.fn<SectionGlide>();
+        scroller.setGlide(glide);
+        let top = 600;
+        placed(work, () => top);
+        scroller.scrollToSection("work");
+        expect(glide).toHaveBeenCalledTimes(1);
 
-  afterEach(() => {
-    wheelSteps.reset();
-  });
+        // Under way: each frame Lenis writes ends as a scroll of its own.
+        for (let frame = 0; frame < 20; frame += 1) scrollEnd();
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 2);
+        expect(glide).toHaveBeenCalledTimes(1);
 
-  it("REQ-SCR-02 with no step a wheel input passes to Lenis as it came", () => {
-    const data = input("wheel", 100);
-    expect(stepWheel({ targetScroll: 500 }, data)).toBe(true);
-    expect(data.deltaY).toBe(100);
-    expect(data.prevented()).toBe(false);
-  });
+        // Cut short of the part.
+        isMoving = false;
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 3);
+        expect(glide).toHaveBeenCalledTimes(2);
+        expect(glide).toHaveBeenLastCalledWith(work);
+        expect(work.scrollIntoView).not.toHaveBeenCalled();
 
-  it("REQ-SCR-02 a step that sends the page elsewhere sets the delta so Lenis's target lands there, and Lenis glides on its own", () => {
-    wheelSteps.set((target, delta) => (delta > 0 ? 742 : target - delta));
-    const data = input("wheel", 100);
-    expect(stepWheel({ targetScroll: 500 }, data)).toBe(true);
-    expect(data.deltaY).toBe(242);
-    expect(data.prevented()).toBe(false);
-  });
+        // Landed at a look: the watch is over, and a later scroll stands.
+        top = 0;
+        vi.advanceTimersByTime(GLIDE_CHECK_MS);
+        top = 600;
+        vi.advanceTimersByTime(GLIDE_WATCH_MS);
+        expect(glide).toHaveBeenCalledTimes(2);
+      } finally {
+        Object.defineProperty(window, "scrollY", {
+          value: 0,
+          configurable: true,
+        });
+        vi.useRealTimers();
+      }
+    });
 
-  it("REQ-SCR-02 a step that holds the page still takes the input, which goes no further", () => {
-    wheelSteps.set((target) => target);
-    const data = input("wheel", 12);
-    expect(stepWheel({ targetScroll: 500 }, data)).toBe(false);
-    expect(data.prevented()).toBe(true);
-  });
-
-  it("REQ-SCR-03 touch and a zoom with Ctrl pass as they came, step or not", () => {
-    const asked = vi.fn(() => 900);
-    wheelSteps.set(asked);
-    for (const data of [input("touchmove", 40), input("wheel", 100, true)]) {
-      expect(stepWheel({ targetScroll: 500 }, data)).toBe(true);
-      expect(data.prevented()).toBe(false);
-    }
-    expect(asked).not.toHaveBeenCalled();
+    it("REQ-NAV-01 a browser glide that Lenis takes over half way is carried on to its part by Lenis", () => {
+      vi.useFakeTimers();
+      try {
+        const { scroller, work } = setUp();
+        placed(work, () => 600);
+        scroller.scrollToSection("work");
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+        const glide = vi.fn<SectionGlide>();
+        scroller.setGlide(glide);
+        vi.advanceTimersByTime(GLIDE_CHECK_MS * 2);
+        expect(glide).toHaveBeenCalledWith(work);
+        expect(work.scrollIntoView).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 

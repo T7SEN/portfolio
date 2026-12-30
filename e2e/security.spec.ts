@@ -28,6 +28,7 @@ import {
   tryMenu,
   tryPalette,
   trySound,
+  expectWorkers,
   watchPolicy,
 } from "./support/policy";
 import { ROUTES } from "./support/routes";
@@ -151,8 +152,8 @@ for (const route of ROUTES) {
     expect(watch.pageErrors, line).toEqual([]);
     expect(hydrationErrors(watch), line).toEqual([]);
     expect(ownConsoleErrors(watch), line).toEqual([]);
-    // No worker source is named in the policy, and none is needed.
-    expect(watch.workers, line).toEqual([]);
+    // The loader's scene, where the cover showed, and no other worker.
+    expectWorkers(watch, baseURL, route.path === "/", line);
     // The security check loads only where the form is, as the privacy page
     // says, and no page asks any other outside host.
     expect([...watch.outsideHosts].sort(), line).toEqual(

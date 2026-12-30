@@ -7,9 +7,10 @@ import {
   cornerOrder,
   innerRadius,
   isViewerNear,
-  measureMiddleStage,
+  measureFrameStage,
   measurePassCards,
   measurePassLayout,
+  FRAME_SHARE,
   PASS_REACH,
   samePasses,
   screenPoint,
@@ -59,20 +60,15 @@ function view({
   } as unknown as LayoutView;
 }
 
-/** A card of the sliding row as pass-card.tsx draws it. */
-function card(pass: string, { live = true, middle = false } = {}) {
+/** A strip of the frame as pass-strip.tsx draws it. */
+function strip(pass: string, { live = true } = {}) {
   const marks = FACE_CORNERS.map(
     (corner) => `<span data-corner="${corner}"></span>`,
   ).join("");
-  const marked = [live && 'data-live=""', middle && 'data-middle=""']
-    .filter(Boolean)
-    .join(" ");
   return `
-    <li data-pass="${pass}">
-      <button type="button" aria-label="${pass}">
-        <span data-pass-face="${pass}" aria-hidden="true" ${marked}>${marks}</span>
-      </button>
-      <div><div data-plate="own"><h3>${pass}</h3></div></div>
+    <li data-pass-strip="${pass}">
+      <button type="button" aria-label="${pass}"></button>
+      <span data-pass-face="${pass}" ${live ? 'data-live=""' : ""}>${marks}</span>
     </li>`;
 }
 
@@ -101,6 +97,10 @@ function face(pass: string) {
   return root.querySelector<HTMLElement>(`[data-pass-face="${pass}"]`)!;
 }
 
+function frame() {
+  return root.querySelector<HTMLElement>("[data-pass-stage]")!;
+}
+
 /** Puts a face's four marks where the screen shows them, by their names. */
 function placeMarks(pass: string, points: Record<string, Box>) {
   for (const [corner, box] of Object.entries(points)) {
@@ -112,7 +112,9 @@ beforeEach(() => {
   root = document.createElement("main");
   root.innerHTML = `
     <div data-pass-viewer="">
-      <ol>${card("points", { live: false })}${card("velocity", { middle: true })}${card("glow")}</ol>
+      <div data-pass-stage="">
+        <ol>${strip("points", { live: false })}${strip("velocity")}${strip("glow")}</ol>
+      </div>
     </div>`;
   document.body.append(root);
   Object.defineProperty(document.documentElement, "clientWidth", {
@@ -316,19 +318,20 @@ describe("corners in normalised device coordinates", () => {
 });
 
 describe("the making-of stage", () => {
-  it("REQ-ENG-09 the stage is the middle card's face as the screen shows it now, in normalised device coordinates", () => {
-    // A 320 by 400 face in the middle of the screen.
-    place(face("velocity"), { top: 200, bottom: 600, left: 480, right: 800 });
-    expect(measureMiddleStage(root, view())).toEqual({
-      x: 0,
-      y: 0,
-      halfWidth: 0.25,
-      halfHeight: 0.5,
-    });
+  it("REQ-ENG-09 the stage is the viewer's frame as the screen shows it now, in normalised device coordinates, whatever its strips do", () => {
+    place(frame(), { top: 200, bottom: 600, left: 480, right: 800 });
+    // A strip has a box of its own: never the stage.
+    place(face("glow"), { top: 0, bottom: 800, left: 0, right: 640 });
+    const middle = { x: 0, y: 0, halfWidth: 0.25, halfHeight: 0.5 };
+    expect(measureFrameStage(root, view())).toEqual(middle);
 
-    // The row slid it up and to the left: the stage follows on the next read.
-    place(face("velocity"), { top: 100, bottom: 300, left: 160, right: 480 });
-    expect(measureMiddleStage(root, view())).toEqual({
+    // Tier 2 shows velocity's picture: the mark keeps the whole frame.
+    delete face("velocity").dataset.live;
+    expect(measureFrameStage(root, view())).toEqual(middle);
+
+    // The page scrolled: the stage follows on the next read.
+    place(frame(), { top: 100, bottom: 300, left: 160, right: 480 });
+    expect(measureFrameStage(root, view())).toEqual({
       x: -0.5,
       y: 0.5,
       halfWidth: 0.25,
@@ -336,95 +339,71 @@ describe("the making-of stage", () => {
     });
   });
 
-  it("REQ-ENG-09 the stage comes from the middle card alone, live or on its still, so the mark keeps its place as the row passes a still", () => {
-    place(face("velocity"), { top: 200, bottom: 600, left: 480, right: 800 });
-    // glow is live but not in the middle: never the stage.
-    place(face("glow"), { top: 0, bottom: 800, left: 0, right: 640 });
-    const stage = measureMiddleStage(root, view());
-    expect(stage?.halfWidth).toBe(0.25);
-
-    // Tier 2 shows velocity's still in the middle card.
-    delete face("velocity").dataset.live;
-    expect(measureMiddleStage(root, view())).toEqual(stage);
+  it("REQ-ENG-09 REQ-SCR-01 there is a stage only while three quarters of the frame is on the screen, so a link that lands with its foot cut off still has one and no particle waits in a frame out of sight; while the pictures come back it is given wherever it is", () => {
+    const at = (top: number, bottom: number) =>
+      place(frame(), { top, bottom, left: 480, right: 800 });
+    expect(FRAME_SHARE).toBe(0.75);
+    at(0, HEIGHT);
+    expect(measureFrameStage(root, view())).toBeDefined();
+    // As a link lands on a laptop: the foot under the screen's edge.
+    at(HEIGHT - 360, HEIGHT + 40);
+    expect(measureFrameStage(root, view())).toBeDefined();
+    // To the pixel, rising from below and leaving above.
+    at(HEIGHT - 300, HEIGHT + 100);
+    expect(measureFrameStage(root, view())).toBeDefined();
+    at(HEIGHT - 299, HEIGHT + 101);
+    expect(measureFrameStage(root, view())).toBeUndefined();
+    at(-100, 300);
+    expect(measureFrameStage(root, view())).toBeDefined();
+    at(-101, 299);
+    expect(measureFrameStage(root, view())).toBeUndefined();
+    expect(measureFrameStage(root, view(), true)?.y).toBeCloseTo(0.7525, 6);
   });
 
-  it("REQ-ENG-09 REQ-SCR-01 the stage is sent only while the face is wholly on the screen from top to bottom, so no particle waits in a card out of sight; sideways it may run off, as it does while the row glides", () => {
-    const height = view().innerHeight;
-    // Wholly on the screen, to the pixel, and within a pixel of rounding.
-    place(face("velocity"), { top: 0, bottom: height, left: 480, right: 800 });
-    expect(measureMiddleStage(root, view())).toBeDefined();
-    place(face("velocity"), {
-      top: -0.5,
-      bottom: height + 0.5,
-      left: 480,
-      right: 800,
-    });
-    expect(measureMiddleStage(root, view())).toBeDefined();
-    // Still rising from below, or scrolled away above: the flow.
-    place(face("velocity"), {
-      top: height - 300,
-      bottom: height + 100,
-      left: 480,
-      right: 800,
-    });
-    expect(measureMiddleStage(root, view())).toBeUndefined();
-    place(face("velocity"), { top: -10, bottom: 390, left: 480, right: 800 });
-    expect(measureMiddleStage(root, view())).toBeUndefined();
-    // Half off the screen's end mid glide: still the stage.
-    place(face("velocity"), {
-      top: 200,
-      bottom: 600,
-      left: WIDTH - 160,
-      right: WIDTH + 160,
-    });
-    expect(measureMiddleStage(root, view())?.x).toBeCloseTo(1, 6);
-  });
+  it("REQ-ENG-09 no frame, a frame with no size or a screen with no size gives no stage", () => {
+    // jsdom lays nothing out: the frame has no size yet.
+    expect(measureFrameStage(root, view())).toBeUndefined();
 
-  it("REQ-ENG-09 REQ-A11Y-03 no middle card (the still grid, no viewer), a face with no size or a screen with no size gives no stage", () => {
-    // jsdom lays nothing out: the face has no size yet.
-    expect(measureMiddleStage(root, view())).toBeUndefined();
-
-    place(face("velocity"), { top: 200, bottom: 600, left: 480, right: 800 });
-    expect(measureMiddleStage(root, view())).toBeDefined();
+    place(frame(), { top: 200, bottom: 600, left: 480, right: 800 });
+    expect(measureFrameStage(root, view())).toBeDefined();
     expect(
-      measureMiddleStage(root, { ...view(), innerHeight: 0 }),
+      measureFrameStage(root, { ...view(), innerHeight: 0 }),
     ).toBeUndefined();
     Object.defineProperty(document.documentElement, "clientWidth", {
       configurable: true,
       value: 0,
     });
-    expect(measureMiddleStage(root, view())).toBeUndefined();
+    expect(measureFrameStage(root, view())).toBeUndefined();
     Object.defineProperty(document.documentElement, "clientWidth", {
       configurable: true,
       value: WIDTH,
     });
-
-    // The still grid marks no card.
-    delete face("velocity").dataset.middle;
-    expect(measureMiddleStage(root, view())).toBeUndefined();
     root.innerHTML = "<p>No viewer</p>";
-    expect(measureMiddleStage(root, view())).toBeUndefined();
+    expect(measureFrameStage(root, view())).toBeUndefined();
   });
 });
 
 describe("the viewer in the page's layout", () => {
-  it("REQ-ENG-09 REQ-A11Y-06 the viewer's box and each live face's box, in page coordinates, with the face's corner radius", () => {
+  it("REQ-ENG-09 REQ-A11Y-06 the viewer's box and, while any strip is live, the frame's one box with its corner radius, in page coordinates", () => {
     place(root.querySelector("[data-pass-viewer]")!, {
       top: 100,
       bottom: 900,
       left: 88,
       right: 1192,
     });
-    place(face("points"), { top: 124, bottom: 394, left: 100, right: 266 });
-    place(face("velocity"), { top: 124, bottom: 394, left: 274, right: 440 });
-    place(face("glow"), { top: 124, bottom: 394, left: 448, right: 614 });
+    place(frame(), { top: 124, bottom: 620, left: 100, right: 596 });
+    const viewer = { top: 4100, bottom: 4900, left: 88, right: 1192 };
 
     expect(measurePassLayout(root, view({ scrollY: 4000 }))).toEqual({
-      viewer: { top: 4100, bottom: 4900, left: 88, right: 1192 },
-      faces: [
-        { top: 4124, bottom: 4394, left: 274, right: 440, radius: 12 },
-        { top: 4124, bottom: 4394, left: 448, right: 614, radius: 12 },
-      ],
+      viewer,
+      faces: [{ top: 4124, bottom: 4620, left: 100, right: 596, radius: 12 }],
+    });
+
+    // Every strip on its picture: the plates keep no room for the frame.
+    for (const pass of ["velocity", "glow"]) delete face(pass).dataset.live;
+    expect(measurePassLayout(root, view({ scrollY: 4000 }))).toEqual({
+      viewer,
+      faces: [],
     });
   });
 

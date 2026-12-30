@@ -443,6 +443,21 @@ describe("story bridge", () => {
     expect(target.carry).toHaveBeenCalledTimes(1);
   });
 
+  it("REQ-NAV-05 REQ-ENG-09 a listener hears each egg the engine was given, and no other", () => {
+    const bridge = createStoryBridge();
+    const heard = vi.fn();
+    const stop = bridge.onEgg(heard);
+    bridge.playEgg("gg");
+    expect(heard).not.toHaveBeenCalled();
+    bridge.connect(recorder().target);
+    bridge.playEgg("konami" as EggId);
+    bridge.playEgg("flip");
+    expect(heard.mock.calls).toEqual([["flip"]]);
+    stop();
+    bridge.playEgg("mark");
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it("REQ-NAV-05 an id that is not an egg is dropped", () => {
     const bridge = createStoryBridge();
     const { target } = recorder();

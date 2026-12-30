@@ -19,6 +19,7 @@ import { SoundToggle } from "@/components/sound/sound-toggle";
 import { ArrowIcon } from "@/components/site/arrow-icon";
 import { Badge } from "@/components/site/badge";
 import { CalmToggle } from "@/components/site/calm-toggle";
+import { BAR_STUCK } from "@/components/site/bar-marks";
 import { cx, LINK_HOVER, RULE } from "@/components/site/class-names";
 import { Container } from "@/components/site/container";
 import { Label } from "@/components/site/label";
@@ -85,6 +86,10 @@ const MENU_MOTION = cx(
   "calm:data-[state=closed]:[animation:menu-fade-out_150ms_ease-out_both]!",
   "data-[instant=true]:animate-none!",
 );
+
+/** The page's own bar, which the menu's stands over. */
+const pageBar = (node: Element) =>
+  node.ownerDocument.querySelector<HTMLElement>('header[data-part="site-bar"]');
 
 const HOLD_NAME = "--menu-hold";
 const HOLD = { [HOLD_NAME]: `${MENU_CLOSE_HOLD_MS}ms` } as CSSProperties;
@@ -189,7 +194,8 @@ export default function MenuDialog() {
         node.setAttribute(SETTLED, "true");
         return;
       }
-      root.setAttribute(MENU_COVER_ATTRIBUTE, "");
+      const bar = pageBar(node);
+      bar?.setAttribute(MENU_COVER_ATTRIBUTE, "");
       sweep.current = openSweep(node, backdrop.current, () => {
         node.setAttribute(SETTLED, "true");
         sweep.current = null;
@@ -198,8 +204,8 @@ export default function MenuDialog() {
         sweep.current?.cancel();
         sweep.current = null;
         content.current = null;
-        root.removeAttribute(MENU_COVER_ATTRIBUTE);
-        root.setAttribute(MENU_STILL_ATTRIBUTE, "");
+        bar?.removeAttribute(MENU_COVER_ATTRIBUTE);
+        bar?.setAttribute(MENU_STILL_ATTRIBUTE, "");
         // A raised Close hands its look to Menu, which focus or the pointer
         // reach only a frame later (Radix gives focus back after the unmount;
         // a touch holds no hover), so Menu stands where Close stood.
@@ -212,7 +218,7 @@ export default function MenuDialog() {
         if (raised) menu?.setAttribute(HOVER_HELD_ATTRIBUTE, "");
         endStill();
         const end = () => {
-          root.removeAttribute(MENU_STILL_ATTRIBUTE);
+          bar?.removeAttribute(MENU_STILL_ATTRIBUTE);
           menu?.removeAttribute(HOVER_HELD_ATTRIBUTE);
         };
         stillEnd.current = {
@@ -249,7 +255,7 @@ export default function MenuDialog() {
     if (node === null) return;
     node.removeAttribute(SETTLED);
     node.removeAttribute("data-leaving");
-    const root = node.ownerDocument.documentElement;
+    const bar = pageBar(node);
     if (
       overlayStore.getSnapshot() === "palette" ||
       calmStore.getSnapshot().calm ||
@@ -258,12 +264,12 @@ export default function MenuDialog() {
       sweep.current?.cancel();
       sweep.current = null;
       // The page's bar is there under the menu as it fades.
-      root.removeAttribute(MENU_COVER_ATTRIBUTE);
+      bar?.removeAttribute(MENU_COVER_ATTRIBUTE);
       return;
     }
     // Closed while still opening, the halftone goes back from where it is.
     const from = sweep.current?.interrupt?.() ?? null;
-    if (!isBarInPlace(node)) root.removeAttribute(MENU_COVER_ATTRIBUTE);
+    if (!isBarInPlace(node)) bar?.removeAttribute(MENU_COVER_ATTRIBUTE);
     isClosing.current = true;
     const close = closeSweep(node, backdrop.current, from);
     sweep.current = close;
@@ -402,6 +408,20 @@ function MenuBody({ pathname }: { pathname: string | null }) {
   const shown = MENU_ROWS.find((row) => row.slug === active);
   const list = useRef<HTMLElement>(null);
   const band = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+
+  // The page's bar holds on screen with some of its padding past the edge,
+  // so the menu's starts as far up, before anything measures it: Close lands
+  // on Menu wherever the page is. A page bar that is out of the way comes
+  // back to that same place.
+  useLayoutEffect(() => {
+    if (bar.current === null) return;
+    const page = pageBar(bar.current);
+    if (page === null) return;
+    bar.current.style.marginBlockStart = page.hasAttribute(BAR_STUCK)
+      ? "calc(-1 * var(--bar-cut))"
+      : `${Math.min(0, page.getBoundingClientRect().top)}px`;
+  }, []);
 
   // The light behind the row in hover or focus, moved to it; it glides
   // there unless calm (REQ-MOT-07). One box as tall as the tallest row,
@@ -434,37 +454,39 @@ function MenuBody({ pathname }: { pathname: string | null }) {
           sits where Menu was. Through the halftone's open and close the
           whole bar stays on top in the page bar's place, black inside its
           controls, and the page's own bar hides under it (globals.css). */}
-      <Container
-        width="full"
-        className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 py-3 sm:gap-x-4 lg:py-7"
-      >
-        <div data-sweep-part="bar" className="flex shrink-0">
-          <HomeLink egg={false} />
-        </div>
-        <nav aria-label={site.names.siteControls}>
-          <ul className="flex flex-wrap items-center justify-end gap-1 sm:gap-2.5">
-            <li data-sweep-part="bar" className="relative flex">
-              <SoundToggle variant="menu" />
-            </li>
-            <li data-sweep-part="bar" className="flex">
-              <PaletteButton />
-            </li>
-            <li data-sweep-part="bar" className="flex">
-              {/* The dots grow from its rim and shrink back to it
+      <div ref={bar}>
+        <Container
+          width="full"
+          className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 py-3 sm:gap-x-4 lg:py-7"
+        >
+          <div data-sweep-part="bar" className="flex shrink-0">
+            <HomeLink egg={false} />
+          </div>
+          <nav aria-label={site.names.siteControls}>
+            <ul className="flex flex-wrap items-center justify-end gap-1 sm:gap-2.5">
+              <li data-sweep-part="bar" className="relative flex">
+                <SoundToggle variant="menu" />
+              </li>
+              <li data-sweep-part="bar" className="flex">
+                <PaletteButton />
+              </li>
+              <li data-sweep-part="bar" className="flex">
+                {/* The dots grow from its rim and shrink back to it
                   (menu-sweep.ts). With Menu's hover held over (data-hover-
                   held), it has the quiet pill's hover look from its first
                   frame: the lift, the paper text, the edge and the glow. */}
-              <Dialog.Close
-                data-part="menu-close"
-                aria-label={site.controls.close}
-                className={MENU_CONTROL}
-              >
-                <MenuCloseIcon className="size-5" />
-              </Dialog.Close>
-            </li>
-          </ul>
-        </nav>
-      </Container>
+                <Dialog.Close
+                  data-part="menu-close"
+                  aria-label={site.controls.close}
+                  className={MENU_CONTROL}
+                >
+                  <MenuCloseIcon className="size-5" />
+                </Dialog.Close>
+              </li>
+            </ul>
+          </nav>
+        </Container>
+      </div>
 
       <Container
         width="full"

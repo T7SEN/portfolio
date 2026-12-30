@@ -48,8 +48,8 @@ export interface Crop {
  * corners, in CSS pixels of the frame. For a flat face, as the page lays
  * every card, that is the face's own rectangle, so each pixel of the card
  * reads the frame at its own place, one to one, and the card shows its pass
- * of whatever sits right behind it: the T7 mark in the middle card, the
- * flow behind the others.
+ * of whatever sits right behind it: its strip's share of the T7 mark in the
+ * making-of's frame.
  */
 export function faceCrop(
   corners: Corners,

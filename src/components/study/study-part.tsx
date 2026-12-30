@@ -33,7 +33,7 @@ export function StudyPart({
       aria-labelledby={headingId}
       data-rail-part={title}
       data-reveal={isCompact ? "" : undefined}
-      className={cx("scroll-mt-8", className)}
+      className={cx("scroll-mt-4", className)}
     >
       <h2
         id={headingId}

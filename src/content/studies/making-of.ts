@@ -63,7 +63,7 @@ export const makingOf = {
       "About 200 KB of first-load JavaScript: three.js, GSAP and Lenis load after first content.",
       "A 3D payload of about 8 MB on desktop and 3 MB on phones.",
       "60 fps on desktop tier 1, and 30 fps or more on phones.",
-      "Reduced motion and calm mode honoured everywhere, and scrolling at the browser's own speed, except on the home page's pass cards, which move one at a time.",
+      "Reduced motion and calm mode honoured everywhere, and scrolling at the browser's own speed.",
     ],
     role: "A solo project, and I host it.",
   },

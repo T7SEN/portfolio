@@ -244,6 +244,23 @@ describe("loader store", () => {
       expect(store.getSnapshot().lift).toBe(true);
     });
 
+    it.each([100, 699])(
+      "REQ-LOAD-01 REQ-PERF-01 a field ready %i ms before the time limit still lifts at the limit, never past it",
+      (before) => {
+        const { store, advance } = setUp();
+        store.start(0);
+        advance(LIFT_LIMIT_MS - before);
+        store.apply(READY_1);
+        advance(before - 1);
+        expect(store.getSnapshot().lift).toBe(false);
+        advance(1);
+        expect(store.getSnapshot()).toMatchObject({
+          lift: true,
+          outcome: "field",
+        });
+      },
+    );
+
     it("REQ-LOAD-01 lifts at the time limit onto the page as it is, and says so", () => {
       const { store, advance } = setUp();
       store.start(0);

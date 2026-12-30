@@ -27,7 +27,7 @@ export interface StoryTargets {
    * Weights of the four formations: a sampled shape, the making-of sheet,
    * the about strands and the contact sky (D-146). What they leave goes to the
    * ambient field, and at most one of them is above 0. No chapter forms the
-   * sheet since the making-of forms the T7 mark in its middle pass card;
+   * sheet since the making-of forms the T7 mark in its pass viewer;
    * the simulation keeps it.
    */
   shape: number;
@@ -235,11 +235,10 @@ function formation(progress: number): number {
 
 /**
  * The making-of: the T7 mark, whole, at every scroll position. It forms
- * inside the middle pass card's face, the making-of stage (formationStage),
- * and the card shows its pass of it; the row of cards moves while the
- * chapter is held, so the mark rides with its card instead of gathering and
- * letting go with the scroll. stagedTargets lets it go when no card is in
- * the middle.
+ * inside the pass viewer's frame, the making-of stage (formationStage), and
+ * each strip of the frame shows its pass of it; the mark rides with the frame
+ * instead of gathering and letting go with the scroll. stagedTargets lets it
+ * go when the page sends no frame.
  */
 const MAKING_OF: StoryTargets = {
   ...AMBIENT,
@@ -283,8 +282,8 @@ export function chapterTargets(
  * Calm mode shows one still frame per chapter, and one per study in the
  * work chapter (REQ-A11Y-03). The frame is the chapter at its fullest, not
  * wherever the scroll happened to be when it began: the dot, the whole
- * wordmark, each study's shape whole, the mark in the middle pass card (the
- * ambient flow when calm shows no card in the middle, stagedTargets), the
+ * wordmark, each study's shape whole, the mark in the pass viewer's frame
+ * (the ambient flow while the page sends none, as in calm, stagedTargets), the
  * strands, the sky.
  */
 export function calmProgress(chapter: ChapterId, progress: number): number {
@@ -645,14 +644,13 @@ export const TRAITS = {
   acrossB: [19.73, 43.97, 5.83],
   /** Whether it is one of the particles a line keeps through a formation. */
   keep: [7.93, 23.31, 61.71],
-  /** When it leaves a pass card in the making-of's stream (streamShare). */
-  leave: [41.27, 5.39, 97.13],
   /** Star, constellation line or dust in the contact sky (SKY_STAR_SHARE). */
   sky: [29.37, 67.19, 83.41],
   /** The start of its seeded picks of a star or a line (SKY_STAR_TRIES). */
   skyTry: [61.13, 17.57, 47.83],
   /**
-   * When it lets go of an easter egg (eggs.ts, letGoShare), or starts to
+   * When it lets go of an easter egg (eggs.ts, letGoShare) or of the
+   * making-of's mark (markKept), or starts to
    * rise inside its column's start in the flip's rain (eggs.ts, rainAt).
    */
   egg: [47.17, 89.29, 3.41],
@@ -1005,6 +1003,49 @@ export function bloomStage(aspect: number): Stage {
     : BLOOM_STAGE;
 }
 
+/**
+ * How long the making-of's mark takes to let go once its frame is leaving,
+ * in seconds: the field would otherwise be pulled out of it all at once, and
+ * the mark, drawn ahead of its particles while the page scrolls (index.ts,
+ * trail), would jump back to them.
+ */
+export const MARK_LET_GO_SECONDS = 1.1;
+/** The same once none of the frame is on the screen, after a jump. */
+export const MARK_LET_GO_AWAY_SECONDS = 0.45;
+/** How long a mark that was letting go takes to be whole again. */
+export const MARK_BACK_SECONDS = 0.35;
+/** Each particle lets go over this share of that time, at its own moment. */
+export const MARK_LET_GO_SOFT = 0.6;
+
+/**
+ * How much of the mark a particle still keeps, 1 to 0, with loose the clock
+ * of the mark letting go, 0 to 1, and its own trait (TRAITS.egg), which sets
+ * its moment. Its target, its pull and its draw ahead all follow this one
+ * number, so nothing of it jumps. simulation.ts uses the same rule.
+ */
+export function markKept(loose: number, own: number): number {
+  const start = unit(own) * (1 - MARK_LET_GO_SOFT);
+  return 1 - smoothstep(start, start + MARK_LET_GO_SOFT, unit(loose));
+}
+
+/**
+ * The targets while the mark lets go: the mark alone, whatever chapter the
+ * page has gone on to, with that chapter's release, camera and noise.
+ */
+export function lettingGo(next: StoryTargets): StoryTargets {
+  return {
+    ...next,
+    shapeFrom: "logo",
+    shapeTo: "logo",
+    shapeMix: 0,
+    shape: 1,
+    sheet: 0,
+    strands: 0,
+    sky: 0,
+    keep: 0,
+  };
+}
+
 function finiteIn(value: number, low: number, high: number, fallback: number) {
   return Number.isFinite(value)
     ? Math.min(Math.max(value, low), high)
@@ -1014,19 +1055,22 @@ function finiteIn(value: number, low: number, high: number, fallback: number) {
 /**
  * A stage the page sent, kept on the screen: its centre inside -1 to 1 and
  * its halves inside 0 to 1. Anything not a number falls back to the whole
- * screen's value, so a broken measure never throws a shape off screen. The
- * making-of's stage is sent only while its card's face is wholly on the
- * screen (story-passes.ts, measureMiddleStage), so it needs no more room.
+ * screen's value, so a broken measure never throws a shape off screen. reach
+ * widens the room for the centre: the making-of's mark rides out of the screen
+ * with its frame while it lets go (MARK_REACH).
  */
-export function cleanStage(stage: Stage | undefined): Stage {
+export function cleanStage(stage: Stage | undefined, reach = 1): Stage {
   if (stage === undefined) return FULL_STAGE;
   return {
-    x: finiteIn(stage.x, -1, 1, 0),
-    y: finiteIn(stage.y, -1, 1, 0),
+    x: finiteIn(stage.x, -reach, reach, 0),
+    y: finiteIn(stage.y, -reach, reach, 0),
     halfWidth: finiteIn(stage.halfWidth, 0, 1, 1),
     halfHeight: finiteIn(stage.halfHeight, 0, 1, 1),
   };
 }
+
+/** A frame as tall as the screen is just out of it with its centre here. */
+export const MARK_REACH = 2;
 
 export interface StagedFrame {
   /** The stage's centre at the focus plane, in world units. */
@@ -1040,8 +1084,9 @@ export interface StagedFrame {
 export function stagedFrame(
   stage: Stage | undefined,
   frame: Frame,
+  reach = 1,
 ): StagedFrame {
-  const clean = cleanStage(stage);
+  const clean = cleanStage(stage, reach);
   return {
     centreX: clean.x * frame.halfWidth,
     centreY: clean.y * frame.halfHeight,
@@ -1078,7 +1123,7 @@ export function glideStage(
  * stage to the middle (glideStage) and blooms there; the field chapter
  * forms in its bloom stage for the frame's width over height;
  * study shapes form inside the work stage, the frame of the row in view;
- * the making-of's mark forms inside its stage, the middle pass card's face;
+ * the making-of's mark forms inside its stage, the pass viewer's frame;
  * everything else uses the whole screen, the contact sky too, which places
  * its stars on its own band (D-146).
  */
@@ -1101,9 +1146,9 @@ export function formationStage(
 
 /**
  * A chapter's targets on the stages the page has sent. The making-of's mark
- * forms only inside the middle pass card (formationStage); with no card in
- * the middle (the viewer away, calm mode's still grid, tier 3) it has
- * nowhere to form, and the chapter is the ambient flow. Every other
+ * forms only inside the pass viewer's frame (formationStage); while the page
+ * sends none (the viewer away, calm mode, tier 3) or one that is leaving, it
+ * has nowhere to form, and the chapter is the ambient flow. Every other
  * chapter's targets pass through as they are.
  */
 export function stagedTargets(
@@ -1111,64 +1156,18 @@ export function stagedTargets(
   targets: StoryTargets,
   stages: Stages,
 ): StoryTargets {
-  if (chapter === "making-of" && stages["making-of"] === undefined) {
+  if (chapter === "making-of" && !formsMark(chapter, stages)) {
     return { ...targets, shape: 0 };
   }
   return targets;
 }
 
-/**
- * The making-of's stream from card to card. When the next card reaches the
- * middle of the sliding row, the mark forms in that card at once (the
- * runtime takes the move with no glide), and each formed particle is drawn
- * back toward the card it left by the share of its way still to go: it
- * leaves at its own moment within PASS_STREAM.spread seconds (its leave
- * trait) and takes PASS_STREAM.each seconds, quick as it leaves and gentle
- * as it settles (a cubic ease out): on a wide screen the way runs behind the
- * card's words, so the particles cross that part fast and are seen pouring
- * into the next card, which starts to fill about a tenth of a second after
- * it reaches the middle. So the mark
- * pours from one card into the next, particle by particle, instead of
- * jumping or sliding over as one piece, and the next card fills within
- * PASS_STREAM_SECONDS. Only the drawn place moves; the simulation is the
- * same (REQ-ENG-05).
- */
-export const PASS_STREAM = { spread: 0.3, each: 0.35 } as const;
-export const PASS_STREAM_SECONDS = PASS_STREAM.spread + PASS_STREAM.each;
-
-/**
- * How far one particle is along the stream, 0 at the card it left and 1 at
- * the next, so many seconds after the stream began; leave is its trait, 0
- * to 1. Not a number counts as the stream's end.
- */
-export function streamShare(seconds: number, leave: number): number {
-  if (!Number.isFinite(seconds)) return 1;
-  const share = Math.min(
-    Math.max(
-      (seconds - Math.min(Math.max(leave, 0), 1) * PASS_STREAM.spread) /
-        PASS_STREAM.each,
-      0,
-    ),
-    1,
+/** Whether the field forms the T7 mark: the making-of, its frame there to stay. */
+export function formsMark(chapter: ChapterId | null, stages: Stages): boolean {
+  const frame = stages["making-of"];
+  return (
+    chapter === "making-of" && frame !== undefined && frame.leaving !== true
   );
-  const left = 1 - share;
-  return 1 - left * left * left;
-}
-
-const STREAM_SAMPLES = 64;
-
-/**
- * How far the stream has come as a whole: streamShare's mean over the
- * particles' leave traits, which are close to even from 0 to 1. A stream
- * that starts while another is under way begins from where this says the
- * mark is drawn.
- */
-export function meanStreamShare(seconds: number): number {
-  let sum = 0;
-  for (let sample = 0; sample < STREAM_SAMPLES; sample += 1) {
-    sum += streamShare(seconds, (sample + 0.5) / STREAM_SAMPLES);
-  }
-  return sum / STREAM_SAMPLES;
 }
 
 /**

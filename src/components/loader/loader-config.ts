@@ -18,7 +18,7 @@ export const ENTRANCE_MS = 1000;
 /** The label fades as the exit begins, while the scene fades its patch. */
 export const LABEL_FADE_MS = 300;
 
-/** Calm mode and reduced motion: a fade replaces the ripple. */
+/** Calm mode and reduced motion: a fade replaces the fall through the hole. */
 export const CALM_FADE_MS = 300;
 
 /**
@@ -29,7 +29,8 @@ export const FAILSAFE_MARGIN_MS = 1000;
 
 /**
  * An exit that never resolves is cut off here, so the cover cannot stay
- * up: the ripple takes 1.8 s (RIPPLE_MS in scene/ripple.ts).
+ * up: the fall takes 1 s (EXIT_MS in scene/exit.ts), and at most twice that
+ * where every frame is slow to draw (EXIT_PACE in scene/index.ts).
  */
 export const EXIT_LIMIT_MS = 4000;
 

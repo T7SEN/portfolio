@@ -1,10 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import {
-  middleCard,
-  slideAt,
-  STRETCH_SCREENS,
-} from "../src/components/home/pass-slide";
 import { fullStudies, shortStudies, studyNumber } from "../src/content";
 import { contactFormCopy } from "../src/content/contact-form";
 import { heroCopy, STATIC_TIER } from "../src/content/hero";
@@ -48,9 +43,6 @@ import {
   scrollDuring,
   scrollPositionsFor,
   scrollToPlace,
-  SLIDE_SCREEN,
-  SLIDE_STRETCH,
-  slideScreenAt,
   STORY_TIMEOUT_MS,
   waitForStory,
   type StoryPlace,
@@ -118,7 +110,7 @@ async function expectTitlesShown(page: Page) {
     .toEqual([]);
 }
 
-test("REQ-SCR-01 the six chapters run in order, each but the field chapter as tall as its content, the field chapter and the making-of slide each with a held stretch whose screen keeps its words, no other screen's height without text, and the field's wrapper follows the scroll into each", async ({
+test("REQ-SCR-01 the six chapters run in order, each but the field chapter as tall as its content, the field chapter alone with a held stretch, whose screen keeps its words, no other screen's height without text, and the field's wrapper follows the scroll into each", async ({
   page,
 }, testInfo) => {
   test.setTimeout(ENGINE_TIMEOUT_MS + 90_000);
@@ -158,17 +150,14 @@ test("REQ-SCR-01 the six chapters run in order, each but the field chapter as ta
   for (const room of rooms) {
     if (room.chapter === "bloom") continue;
     // As tall as its content and its own padding, with no room of its own.
-    // The making-of's slide stretch is part of its content: the chapter has
-    // no room beyond it.
     expect(
       room.height - room.content,
       `${room.chapter} is taller than its content. ${line}`,
     ).toBeLessThanOrEqual(ROOM_TOLERANCE_PX);
-    // No stretch a screen high without a line of text. Measured at the top
-    // of the page, the slide's screen sits at the start of its stretch, so
-    // the rest of the stretch shows no text there; its screen's words are
-    // checked through the stretch below.
-    if (room.chapter === "making-of") continue;
+    // Only the field chapter holds a screen: the page scrolls past the rest
+    // at its own speed (REQ-SCR-02).
+    expect(room.held, `${room.chapter} holds a screen. ${line}`).toBe(0);
+    // No stretch a screen high without a line of text.
     expect(
       room.emptiest,
       `${room.chapter} has a screen without text. ${line}`,
@@ -214,62 +203,6 @@ test("REQ-SCR-01 the six chapters run in order, each but the field chapter as ta
         },
       )
       .toEqual([true, true, true]);
-  }
-
-  // The making-of's second held stretch: the slide (home/pass-viewer.tsx),
-  // STRETCH_SCREENS screens, one of them its own screen, which holds while
-  // the row of pass cards moves through the rest. The story leaves calm
-  // off, so the row slides.
-  await expect(page.locator(SLIDE_STRETCH)).toHaveCount(1);
-  const making = rooms.find(({ chapter }) => chapter === "making-of");
-  const slide = await page.locator(SLIDE_STRETCH).evaluate((stretch) => ({
-    height: stretch.getBoundingClientRect().height,
-    screens: stretch.querySelectorAll('[data-part="pass-screen"]').length,
-  }));
-  expect(slide.screens, line).toBe(1);
-  expect(
-    Math.abs(slide.height - STRETCH_SCREENS * view),
-    `the slide's stretch is ${STRETCH_SCREENS} screens, ${slide.height} px. ${line}`,
-  ).toBeLessThanOrEqual(ROOM_TOLERANCE_PX);
-  expect(
-    Math.abs((making?.held ?? 0) - (STRETCH_SCREENS - 1) * view),
-    `the slide's screen holds for ${STRETCH_SCREENS - 1} screens. ${line}`,
-  ).toBeLessThanOrEqual(ROOM_TOLERANCE_PX);
-  await expect(page.locator(`${SLIDE_STRETCH} ${SLIDE_SCREEN}`)).toHaveCSS(
-    "position",
-    "sticky",
-  );
-
-  // Through its held stretch, the card in the middle of the screen keeps
-  // its pass's words whole and in view: at the start, halfway and at the
-  // end, each where a card rests (pass-slide.ts).
-  for (const at of [0, 0.5, 1]) {
-    const pass = PASSES[middleCard(slideAt(at))];
-    await expect
-      .poll(
-        async () => {
-          const { viewWidth, viewHeight, middle, texts } = await slideScreenAt(
-            page,
-            at,
-          );
-          return {
-            middle,
-            shown: texts.map(
-              ({ text, top, bottom, left, right }) =>
-                text !== "" &&
-                top >= 0 &&
-                bottom <= viewHeight &&
-                left >= 0 &&
-                right <= viewWidth,
-            ),
-          };
-        },
-        {
-          message: `the slide's screen and its words at ${at} of its stretch`,
-          timeout: 5_000,
-        },
-      )
-      .toEqual({ middle: pass, shown: [true] });
   }
 
   for (const chapter of chapterOrder) {
@@ -482,24 +415,22 @@ test("REQ-SCR-02 REQ-SCR-03 a wheel moves the page exactly its own distance whil
   }
 });
 
-test("REQ-SCR-02 the story pins nothing and never moves the page by itself, the making-of slide's settle apart (making-of.spec.ts)", async ({
+test("REQ-SCR-02 the story pins nothing and never moves the page by itself, over the making-of's frame too", async ({
   page,
 }, testInfo) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   // The static page's own fixed and sticky elements, such as the field and
-  // the field chapter's held screen. The making-of slide's screen is sticky
-  // by its own CSS once the page's script turns the pass grid into the
-  // sliding row, which may happen before this reads the page or after, so
-  // it is counted apart.
-  const isSlideScreen = (element: string) =>
-    element.includes(`[data-part="pass-screen"]`);
+  // the field chapter's held screen.
   // The site's own scrollbar (D-228) is chrome, not a pin: it mounts after
   // first content on a fine pointer, so it too may come before this reads
   // the page or after, and is counted apart.
   const isRail = (element: string) =>
     element.startsWith(`div[data-part="scroll-rail"]`);
-  const isApart = (element: string) =>
-    isSlideScreen(element) || isRail(element);
+  // So is the site's bar, which holds on screen by its own CSS once its
+  // script runs (REQ-NAV-02).
+  const isBar = (element: string) =>
+    element.startsWith(`header[data-part="site-bar"]`);
+  const isApart = (element: string) => isRail(element) || isBar(element);
   const before = (await fixedElements(page)).filter(
     (element) => !isApart(element),
   );
@@ -510,9 +441,9 @@ test("REQ-SCR-02 the story pins nothing and never moves the page by itself, the 
     { chapter: "bloom", progress: 0.97 },
     { step: 1, local: 0.03 },
     { step: 2, local: 0.95 },
-    // The making-of's title and intro, above its slide: the slide settles
-    // its row on a card once the scroll stops (D-131).
     { chapter: "making-of", progress: 0.02 },
+    { chapter: "making-of", progress: 0.4 },
+    { chapter: "making-of", progress: 0.6 },
     { chapter: "about", progress: 0.98 },
   ];
   for (const place of places) {
@@ -529,17 +460,13 @@ test("REQ-SCR-02 the story pins nothing and never moves the page by itself, the 
     description: `fixed or sticky before the story: ${before.join(", ")}; after: ${after.join(", ")}`,
   });
   expect(after.filter((element) => !isApart(element))).toEqual(before);
+  expect(after.filter(isBar)).toEqual(['header[data-part="site-bar"] sticky']);
   const finePointer = await page.evaluate(
     () => matchMedia("(pointer: fine)").matches,
   );
   expect(after.filter(isRail)).toEqual(
     finePointer ? ['div[data-part="scroll-rail"] fixed'] : [],
   );
-  // The slide's one screen, held by CSS position sticky inside its stretch,
-  // never by script: the page scrolls it at its own speed (REQ-SCR-02).
-  expect(after.filter(isSlideScreen)).toEqual([
-    'div[data-part="pass-screen"] sticky',
-  ]);
 });
 
 test("REQ-SCR-03 REQ-A11Y-04 Lenis starts after first content on desktop, leaves with calm mode and returns without it", async ({
@@ -746,6 +673,11 @@ test("REQ-NAV-01 with the story running, Skip intro reaches the work chapter and
     timeout: FIELD_FOLLOW_MS,
   });
 
+  // Once it has landed: a glide cut short is aimed again (the test below).
+  await expect
+    .poll(() => topOf(page.locator("#work")), { timeout: SKIP_GLIDE_LIMIT_MS })
+    .toBeLessThanOrEqual(2);
+  await page.waitForTimeout(GLIDE_WATCH_LOOKS_MS);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(page.locator(FIELD)).toHaveAttribute("data-chapter", "hero", {
     timeout: FIELD_FOLLOW_MS,
@@ -756,6 +688,89 @@ test("REQ-NAV-01 with the story running, Skip intro reaches the work chapter and
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     pages.work.title,
   );
+});
+
+/** Two looks of the glide's watch, which ends at the first that finds it landed. */
+const GLIDE_WATCH_LOOKS_MS = 500;
+
+/** How far a part's top is from the screen's, either way, in whole px. */
+function topOf(part: Locator): Promise<number> {
+  return part.evaluate((element) =>
+    Math.abs(Math.round(element.getBoundingClientRect().top)),
+  );
+}
+
+// This near its place a glide counts as landed (motion/scroll-to-section.ts).
+const GLIDE_LANDED_PX = 4;
+
+/**
+ * Presses Skip intro and writes one scroll the visitor did not make, as the
+ * story's measurements write one, once the page is half way down: it ends the
+ * glide, Lenis's or the browser's. isLanded says the page had already arrived
+ * when its first frame past half way was drawn, so nothing was cut.
+ */
+function cutSkipGlide(page: Page) {
+  return page.evaluate(
+    (landedPx) =>
+      new Promise<{ from: number; to: number; isLanded: boolean }>(
+        (resolve) => {
+          const link = document.querySelector<HTMLAnchorElement>(
+            'main section[data-chapter="hero"] a[href="#work"]',
+          );
+          const work = document.getElementById("work");
+          if (link === null || work === null) throw new Error("No Skip intro");
+          const end = work.getBoundingClientRect().top + window.scrollY;
+          link.click();
+          const look = () => {
+            if (window.scrollY < end / 2) {
+              requestAnimationFrame(look);
+              return;
+            }
+            const from = window.scrollY;
+            const isLanded = Math.abs(end - from) <= landedPx;
+            if (!isLanded) {
+              window.scrollTo({ top: from - 60, behavior: "instant" });
+            }
+            resolve({
+              from: Math.round(from),
+              to: Math.round(window.scrollY),
+              isLanded,
+            });
+          };
+          look();
+        },
+      ),
+    GLIDE_LANDED_PX,
+  );
+}
+
+test("REQ-NAV-01 REQ-SCR-02 Skip intro reaches the work chapter when something else moves the page during its glide", async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  // The field's work can hold the page for longer than a glide takes, and a
+  // glide that has landed cannot be cut: the page is then loaded again.
+  let cut = { from: 0, to: 0, isLanded: true };
+  for (let load = 0; load < 5 && cut.isLanded; load += 1) {
+    await page.goto("/");
+    await waitForField(page);
+    await waitForStory(page);
+    if (!isMobile) {
+      await expect(page.locator("html")).toHaveClass(LENIS_CLASS, {
+        timeout: STORY_TIMEOUT_MS,
+      });
+    }
+    cut = await cutSkipGlide(page);
+  }
+  const line = `the glide cut at ${cut.from} px, put back to ${cut.to} px`;
+  testInfo.annotations.push({ type: "glide", description: line });
+  expect(cut.isLanded, "every glide had landed before it was cut").toBe(false);
+  await expect
+    .poll(() => topOf(page.locator("#work")), {
+      timeout: SKIP_GLIDE_LIMIT_MS,
+      message: line,
+    })
+    .toBeLessThanOrEqual(2);
 });
 
 test("REQ-NAV-01 REQ-A11Y-04 with calm mode on, Skip intro still reaches the work chapter, in one jump: calm asks for no smooth scroll", async ({
@@ -935,8 +950,9 @@ test("REQ-NAV-01 REQ-SCR-02 Skip intro clicked and End pressed while a wheel gli
   testInfo.annotations.push({ type: "glide", description: lines.join("; ") });
 });
 
-// A Page Down moves the page by most of a viewport: the browser keeps a
-// little of the screen before it in view.
+// A Page Down moves the page by most of the screen the bar leaves it (the
+// page's scroll padding): the browser keeps a little of what was there in
+// view.
 const PAGE_STEP = { least: 0.8, most: 1 } as const;
 // At most this many Tab presses from the last full study to the first pass
 // card: more than the links between, each short study's link and the
@@ -999,7 +1015,13 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-A11Y-04 REQ-NAV-01 REQ-NAV-02 REQ-ENG-09 with L
   // viewport each time, and the field's wrapper follows the chapter at the
   // middle of the viewport, on to the work chapter.
   await recordLenisClasses(page);
-  const view = await page.evaluate(() => window.innerHeight);
+  const view = await page.evaluate(
+    () =>
+      window.innerHeight -
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingBlockStart,
+      ),
+  );
   const visited: string[] = [await chapterInLayout(page)];
   for (let press = 1; press <= 10 && visited.at(-1) !== "work"; press += 1) {
     const before = await page.evaluate(() => window.scrollY);
@@ -1008,7 +1030,7 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-A11Y-04 REQ-NAV-01 REQ-NAV-02 REQ-ENG-09 with L
     const chapter = await chapterInLayout(page);
     const line =
       `Page Down ${press}: ${before} to ${after} px, ${after - before} px or ` +
-      `${(((after - before) / view) * 100).toFixed(1)}% of the ${view} px viewport, chapter ${chapter}`;
+      `${(((after - before) / view) * 100).toFixed(1)}% of the ${view} px under the bar, chapter ${chapter}`;
     lines.push(line);
     expect(after - before, line).toBeGreaterThanOrEqual(PAGE_STEP.least * view);
     expect(after - before, line).toBeLessThanOrEqual(PAGE_STEP.most * view);
@@ -1116,19 +1138,28 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-A11Y-04 REQ-NAV-01 REQ-NAV-02 REQ-ENG-09 with L
     .toEqual([]);
 
   // On past the short studies and the archive link, Tab reaches the
-  // making-of's pass cards in order. Each card's face is a button, and Tab
-  // takes the page at once to where its card rests in the middle of the
-  // slide: the card marked current, whole, in view and no longer dimmed, and
-  // the field's wrapper in the making-of (REQ-ENG-09).
+  // making-of's five strips in order, then the five names beside them. Each
+  // is whole on the screen with the focus on it, and the field's wrapper is
+  // in the making-of (REQ-ENG-09).
   const making = page.locator('main section[data-chapter="making-of"]');
-  const passButton = (index: number) =>
-    making.locator(`li[data-pass="${PASSES[index]}"]`).getByRole("button");
-  const isOnFirstCard = () =>
-    passButton(0).evaluate((button) => button === document.activeElement);
+  const passStops = PASSES.flatMap((pass) => [
+    {
+      name: `the ${pass} strip`,
+      button: making.locator(`[data-pass-strip="${pass}"]`).getByRole("button"),
+    },
+  ]).concat(
+    PASSES.map((pass) => ({
+      name: `the ${pass} name`,
+      button: making.locator(`[data-pass-name="${pass}"]`),
+    })),
+  );
+  const first = passStops[0]?.button;
+  const isOnFirstStrip = () =>
+    first?.evaluate((button) => button === document.activeElement);
   const between: string[] = [];
   for (
     let press = 0;
-    press < MOST_TABS_TO_PASSES && !(await isOnFirstCard());
+    press < MOST_TABS_TO_PASSES && !(await isOnFirstStrip());
     press += 1
   ) {
     await page.keyboard.press("Tab");
@@ -1139,34 +1170,21 @@ test("REQ-SCR-02 REQ-A11Y-02 REQ-A11Y-04 REQ-NAV-01 REQ-NAV-02 REQ-ENG-09 with L
     );
   }
   lines.push(`Tab on from the studies through: ${between.join(" | ")}`);
-  for (const [index, pass] of PASSES.entries()) {
+  for (const [index, { name, button }] of passStops.entries()) {
     if (index > 0) await page.keyboard.press("Tab");
-    const card = making.locator(`li[data-pass="${pass}"]`);
-    await expect(passButton(index), `Tab to the ${pass} card`).toBeFocused();
-    await expect(card).toHaveAttribute("aria-current", "step");
-    await expect
-      .poll(
-        async () => {
-          const focus = await focusedView(page);
-          return {
-            whole:
-              focus.top >= 0 &&
-              focus.bottom <= focus.viewHeight &&
-              focus.left >= 0 &&
-              focus.right <= focus.viewWidth,
-            hidden: focus.hiddenParts,
-          };
-        },
-        { message: `the ${pass} card in view and whole`, timeout: 5_000 },
-      )
-      .toEqual({ whole: true, hidden: [] });
+    await expect(button, `Tab to ${name}`).toBeFocused();
+    await scrollAtRest(page, { quietMs: 300 });
     const focus = await focusedView(page);
     const chapter = await chapterInLayout(page);
     const line =
-      `Tab to the ${pass} card: box ${Math.round(focus.left)} to ${Math.round(focus.right)} px across, ` +
+      `Tab to ${name}: box ${Math.round(focus.left)} to ${Math.round(focus.right)} px across, ` +
       `${Math.round(focus.top)} to ${Math.round(focus.bottom)} px down the ${focus.viewWidth} by ${focus.viewHeight} px viewport ` +
       `at scroll ${focus.scrollY}, chapter ${chapter}`;
     lines.push(line);
+    expect(focus.top, line).toBeGreaterThanOrEqual(0);
+    expect(focus.bottom, line).toBeLessThanOrEqual(focus.viewHeight);
+    expect(focus.left, line).toBeGreaterThanOrEqual(0);
+    expect(focus.right, line).toBeLessThanOrEqual(focus.viewWidth);
     expect(chapter, line).toBe("making-of");
     await expect(field, line).toHaveAttribute("data-chapter", "making-of", {
       timeout: FIELD_FOLLOW_MS,

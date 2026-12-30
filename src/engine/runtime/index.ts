@@ -9,7 +9,7 @@ import {
 
 import { colors } from "@/tokens/colors";
 
-import { LIVE_PASSES } from "../story";
+import { EGG_SECONDS, LIVE_PASSES } from "../story";
 import { adapterPowerPreference } from "../tier/environment";
 import { median } from "../tier/probe";
 import type {
@@ -60,7 +60,6 @@ import { sampleTitle } from "./carry-title";
 import {
   EGG_CHUNK,
   EGG_REST,
-  EGG_SECONDS,
   EGG_SHAPE,
   SILENT,
   cleanLevels,
@@ -98,6 +97,10 @@ import { FORM_DRAG, FORM_PULL, createSimulation } from "./simulation";
 import {
   AMBIENT,
   FLOW_SHARE,
+  MARK_BACK_SECONDS,
+  MARK_LET_GO_AWAY_SECONDS,
+  MARK_LET_GO_SECONDS,
+  MARK_REACH,
   calmKey,
   calmProgress,
   chapterTargets,
@@ -107,11 +110,11 @@ import {
   formationStage,
   formedArea,
   formedLight,
+  formsMark,
   glideStage,
-  meanStreamShare,
+  lettingGo,
   openLineClear,
   orbitAxes,
-  PASS_STREAM_SECONDS,
   releaseRankScale,
   stagedFrame,
   stagedTargets,
@@ -162,12 +165,9 @@ const CENTRE_PAIRS: ReadonlyArray<CentrePair> = [
   ["dotX", "dotY"],
   ["shapeX", "shapeY"],
 ];
-// The making-of's stage is the face of the pass card in the middle of the
-// sliding row. It moves with that face on every scroll frame, and when the
-// next card reaches the middle it moves to that card's face at once, which
-// is a long move: the mark forms in the new card from that frame, while its
-// particles catch up unseen (the trail below), and it is drawn pouring over
-// from the card it left, particle by particle (story.ts, streamShare).
+// The making-of's stage is the pass viewer's frame. It moves with the page on
+// every scroll frame, and a long move, a fast flick or a new layout, is taken
+// at once too, so the mark never leaves its strips.
 // The particles still fly to a stage taken at once with their own inertia,
 // so they would trail a moving frame by about half a second of its motion.
 // The runtime follows the formed particles' own centre with the spring a
@@ -333,17 +333,20 @@ function startRuntime(
   // The formed particles' own centre and its speed, in world units (see
   // FORM_PULL).
   const trail = { x: 0, y: 0, speedX: 0, speedY: 0 };
-  // The making-of's stream (story.ts, streamShare): how far back toward the
-  // card it left the mark is drawn as it begins, and its clock.
-  const stream = { x: 0, y: 0, seconds: PASS_STREAM_SECONDS };
   // Where the page puts the dot, the work chapter's shapes and the
   // making-of's mark (types.ts, Stage); none until the page has measured
   // its layout.
   let stages: Stages = {};
+  // The making-of's mark letting go of its particles (story.ts, markKept):
+  // loose runs from 0 to 1, or back to 0 when its frame returns meanwhile;
+  // null while it stands or there is none. markStage is the last frame the
+  // page sent for it, which it rides until its last particle has left.
+  let letGo: { loose: number; back: boolean } | null = null;
+  let markStage: Stage | undefined;
   // The dot's centre and how many times its size it is drawn (story.ts,
   // glideStage and dotSwell), and the formation's centre.
   const centre = { dotX: 0, dotY: 0, dotSwell: 1, shapeX: 0, shapeY: 0 };
-  // The making-of's pass cards as the page last sent them (types.ts,
+  // The making-of's live strips as the page last sent them (types.ts,
   // PassCard); null while none are on screen, and then no pass is drawn.
   let cards: PassCard[] | null = null;
   // The page's view of the contact sky (types.ts, SkyView); null until it
@@ -403,9 +406,13 @@ function startRuntime(
       glideStage(stages.hero, targets.travel, aspect),
       view,
     );
+    const isMark = letGo !== null || story?.chapter === "making-of";
     const shapes = stagedFrame(
-      formationStage(story?.chapter ?? null, stages, aspect),
+      letGo !== null
+        ? markStage
+        : formationStage(story?.chapter ?? null, stages, aspect),
       view,
+      isMark ? MARK_REACH : 1,
     );
     centre.dotX = dot.centreX;
     centre.dotY = dot.centreY;
@@ -494,50 +501,20 @@ function startRuntime(
     simulation.dotSeed.value.set(seedX, seedY);
     simulation.rankScale.value = releaseRankScale(seedX, seedY);
     field.setDrawOffset(followed.shapeX - trail.x, followed.shapeY - trail.y);
-    field.setStream(stream.x, stream.y, stream.seconds);
     // A carried field turns about no pointer: the page under it has gone.
     field.setSwirl(carrying === null ? followed.swirl : 0);
     showLook();
   };
 
-  /** Ends the making-of's stream: the mark is drawn where it forms. */
-  const endStream = () => {
-    stream.x = 0;
-    stream.y = 0;
-    stream.seconds = PASS_STREAM_SECONDS;
-  };
-
   /**
-   * Starts the making-of's stream after the mark's stage moved this far at
-   * once: the mark is drawn back at the card it left and pours into the new
-   * one. One that starts while another is under way begins from where the
-   * mark is drawn, on average, so a quick scroll past several cards streams
-   * on from wherever the mark was.
-   */
-  const startStream = (moveX: number, moveY: number) => {
-    const left = 1 - meanStreamShare(stream.seconds);
-    stream.x = stream.x * left - moveX;
-    stream.y = stream.y * left - moveY;
-    stream.seconds = 0;
-  };
-
-  /** One step of the stream's clock; at its end the mark is drawn home. */
-  const stepStream = (seconds: number) => {
-    if (stream.seconds >= PASS_STREAM_SECONDS) return;
-    stream.seconds = Math.min(stream.seconds + seconds, PASS_STREAM_SECONDS);
-    if (stream.seconds >= PASS_STREAM_SECONDS) endStream();
-  };
-
-  /**
-   * Puts the formed particles' modelled centre on the stage, at rest, and
-   * ends any stream, so a seated mark is drawn where it forms.
+   * Puts the formed particles' modelled centre on the stage, at rest, so a
+   * seated mark is drawn where it forms.
    */
   const seatTrail = () => {
     trail.x = followed.shapeX;
     trail.y = followed.shapeY;
     trail.speedX = 0;
     trail.speedY = 0;
-    endStream();
   };
 
   /** One step of the trail, as the compute node steps a formed particle. */
@@ -565,8 +542,7 @@ function startRuntime(
    * STAGE_STEP): the followed centre moves by the same amount, so a glide
    * still under way keeps its course and the move is not slowed by it. The
    * dot's swell goes with its place. The making-of's mark takes every move
-   * of its stage at once, and a long one, the next card reaching the
-   * middle, streams there (startStream).
+   * of its stage at once, however long, while it lets go too.
    */
   const takeSmallMoves = (
     before: typeof centre,
@@ -580,17 +556,25 @@ function startRuntime(
         followed.dotSwell += centre.dotSwell - before.dotSwell;
       }
       if (!(moved > 0)) continue;
-      const isMark = x === "shapeX" && story?.chapter === "making-of";
+      const isMark =
+        x === "shapeX" && (letGo !== null || story?.chapter === "making-of");
       if (moved <= STAGE_STEP || isMark) {
         followed[x] += moveX;
         followed[y] += moveY;
       }
-      if (isMark && moved > STAGE_STEP && !still) startStream(moveX, moveY);
     }
+  };
+
+  /** The mark has let go of its last particle, or stands again. */
+  const endLetGo = () => {
+    letGo = null;
+    simulation.shapeLoose.value = 0;
   };
 
   /** Points the field at new targets; `now` skips the follow. */
   const aim = (next: StoryTargets, now: boolean) => {
+    // Put straight on its targets, a field has nothing left to let go of.
+    if (now) endLetGo();
     targets = next;
     simulation.applyTargets(next, atlas.index);
     refit();
@@ -615,15 +599,63 @@ function startRuntime(
   };
 
   // Both on the stages the page has sent: the making-of forms its mark only
-  // while a pass card is in the middle (story.ts, stagedTargets).
-  const liveTargets = () =>
-    story === null
-      ? AMBIENT
-      : stagedTargets(
-          story.chapter,
-          chapterTargets(story.chapter, story.progress),
-          stages,
-        );
+  // while the pass viewer's frame is sent (story.ts, stagedTargets).
+  const liveTargets = () => {
+    if (story === null) return AMBIENT;
+    const next = stagedTargets(
+      story.chapter,
+      chapterTargets(story.chapter, story.progress),
+      stages,
+    );
+    return letGo === null ? next : lettingGo(next);
+  };
+
+  const hasMark = () => formsMark(story?.chapter ?? null, stages);
+
+  /**
+   * The mark was there before this command and is not now, or the other way
+   * round. A running field lets go of it over a moment, and takes it back
+   * from there if its frame returns meanwhile. One that nobody sees move, and
+   * one whose particles an easter egg or a carry has, drops it at once.
+   */
+  const turnMark = (had: boolean) => {
+    const has = hasMark();
+    if (has === had) return;
+    if (has) {
+      if (letGo !== null) letGo.back = true;
+      return;
+    }
+    if (!running || seatPending || egg !== null || carrying !== null) {
+      endLetGo();
+      return;
+    }
+    letGo = { loose: letGo?.loose ?? 0, back: false };
+  };
+
+  /**
+   * One step of the mark letting go. Its particles are the flow's by the end
+   * of it, so the story's own targets take over with nothing to jump.
+   */
+  const stepLetGo = (seconds: number) => {
+    if (letGo === null) return;
+    const isAway = stages["making-of"] === undefined;
+    letGo.loose += letGo.back
+      ? -seconds / MARK_BACK_SECONDS
+      : seconds / (isAway ? MARK_LET_GO_AWAY_SECONDS : MARK_LET_GO_SECONDS);
+    if (letGo.loose > 0 && letGo.loose < 1) {
+      simulation.shapeLoose.value = letGo.loose;
+      // Its white goes with the particles, so none flares as it thins.
+      whiteTarget = 1 - letGo.loose;
+      return;
+    }
+    const isGone = letGo.loose >= 1;
+    endLetGo();
+    aim(liveTargets(), false);
+    if (!isGone) return;
+    followed.shapeX = centre.shapeX;
+    followed.shapeY = centre.shapeY;
+    seatTrail();
+  };
 
   const calmTargets = () =>
     story === null
@@ -849,6 +881,7 @@ function startRuntime(
   // frameSeconds: the frame's own length, which seconds may be capped from.
   const step = (seconds: number, frameSeconds = seconds) => {
     elapsedSeconds += seconds;
+    stepLetGo(seconds);
     followed.release = follow(
       followed.release,
       targets.release,
@@ -903,7 +936,6 @@ function startRuntime(
       );
     }
     stepTrail(seconds);
-    stepStream(seconds);
     stepEgg(seconds);
     stepRipple(seconds);
     stepAudio(seconds);
@@ -974,7 +1006,7 @@ function startRuntime(
       renderer.render(field.scene, field.camera);
     } else {
       halftone.render(renderer, field.scene, field.camera);
-      // The first draw builds the field's own pipelines; the pass cards'
+      // The first draw builds the field's own pipelines; the passes'
       // are built beside them, in the background, so the first time each
       // pass is drawn live costs no frame (passes.ts, warm; D-124).
       if (passes !== null && !passesWarmed) {
@@ -1268,10 +1300,11 @@ function startRuntime(
       // frame, or, after the tier 1 probe, while the probe's frames of the
       // ambient field are still on a hidden canvas (controller.ts, adopt).
       const fresh = story === null || seatPending;
-      const was = story?.chapter ?? null;
+      const hadMark = hasMark();
       story = { chapter, progress };
       if (!still) {
         const before = { ...centre };
+        turnMark(hadMark);
         aim(liveTargets(), fresh);
         if (fresh) {
           seatPending = true;
@@ -1280,15 +1313,11 @@ function startRuntime(
         // The hero's glide moves the dot a little on every scroll frame:
         // taken at once, it keeps to the scroll; a jump glides.
         takeSmallMoves(before, DOT_PAIR);
-        // Coming into the making-of with a card already in the middle, the
-        // mark forms anew: gathered from the flow into its card, as when
-        // the card comes (setStage), not glided in from the last shape's
+        // Coming into the making-of with its frame already sent, the mark
+        // forms anew: gathered from the flow into the frame, as when the
+        // frame comes (setStage), not glided in from the last shape's
         // centre with a trail drawn ahead of it.
-        if (
-          chapter === "making-of" &&
-          was !== "making-of" &&
-          stages["making-of"] !== undefined
-        ) {
+        if (!hadMark && hasMark() && letGo === null) {
           followed.shapeX = centre.shapeX;
           followed.shapeY = centre.shapeY;
           seatTrail();
@@ -1302,29 +1331,25 @@ function startRuntime(
     },
     setStage(next) {
       if (disposal !== null || loss.message !== null) return;
-      // The making-of forms its mark only while a pass card is in the
-      // middle (story.ts, stagedTargets), so a making-of stage that comes or
-      // goes changes what the field forms, not only where.
-      const reaim =
-        story?.chapter === "making-of" &&
-        (stages["making-of"] === undefined) !==
-          (next["making-of"] === undefined);
+      // The making-of forms its mark only while the pass viewer's
+      // frame is sent to stay (story.ts, formsMark), so a making-of stage that
+      // comes or goes changes what the field forms, not only where.
+      const hadMark = hasMark();
       stages = next;
+      markStage = next["making-of"] ?? markStage;
+      const reaim = hasMark() !== hadMark;
       const before = { ...centre };
-      if (reaim && !still) aim(liveTargets(), seatPending);
-      else refit();
-      takeSmallMoves(before);
       if (reaim && !still) {
-        if (stages["making-of"] !== undefined) {
-          // A mark that forms anew is gathered from the flow into its card:
-          // its particles fly there for real, with no trail to draw ahead
-          // and no stream.
-          followed.shapeX = centre.shapeX;
-          followed.shapeY = centre.shapeY;
-          seatTrail();
-        } else {
-          endStream();
-        }
+        turnMark(hadMark);
+        aim(liveTargets(), seatPending);
+      } else refit();
+      takeSmallMoves(before);
+      if (reaim && !still && hasMark() && letGo === null) {
+        // A mark that forms anew is gathered from the flow into its frame:
+        // its particles fly there for real, with no trail to draw ahead.
+        followed.shapeX = centre.shapeX;
+        followed.shapeY = centre.shapeY;
+        seatTrail();
       }
       // Before its first story a field has nothing on screen to glide from.
       if (story === null || seatPending) {
@@ -1408,6 +1433,10 @@ function startRuntime(
       // A carry takes every particle: an egg or a ripple ends where it is.
       if (egg !== null) endEgg();
       endRipple();
+      if (letGo !== null) {
+        endLetGo();
+        aim(liveTargets(), false);
+      }
       // A move starts from wherever the last one has the particles: one
       // still under way hands on its light, its dot and its lattice; one
       // that has not stepped yet, what it was to start from; a held end, the

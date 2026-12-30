@@ -4,17 +4,18 @@
 // cover tells it how far loading has come and when to leave.
 
 /**
- * Where loading stands. Each finished step sends its wave of matter in and
- * deepens the well; nothing moves between steps except during the GPU test,
- * the only step with a known length, so the scene never shows progress it
- * does not know.
+ * Where loading stands. Each finished step fills the disk, deepens the well
+ * and sends one wave over the grid; between steps they rest, except during
+ * the GPU test, the only step with a known length, so the scene never shows
+ * progress it does not know. The matter falls at one steady rate throughout
+ * and shows no progress.
  */
 export interface SceneProgress {
   /** Steps finished, 0 to 4. A step skipped on this device counts once passed. */
   done: number;
   /**
-   * The GPU test's share of its known length, 0 to 1, while it runs: matter
-   * streams in and the well deepens steadily with it. Null when no test runs.
+   * The GPU test's share of its known length, 0 to 1, while it runs: the disk
+   * fills and the well deepens steadily with it. Null when no test runs.
    */
   test: number | null;
   /** The field has drawn under the cover: a full disk and the deepest well. */
@@ -29,12 +30,18 @@ export interface SceneOptions {
   pixelRatio: number;
   /** The phone sizing: a narrow screen, as the mockup's phone frame. */
   phone: boolean;
+  /**
+   * Has the browser build all it needs to draw the scene before the first
+   * frame, so the exit never waits for it. It takes up to half a second, so
+   * only the worker asks: on the page it would hold the first paint.
+   */
+  warm?: boolean;
   /** Called once, after the scene's first frame has painted the void. */
   onFirstFrame?: () => void;
 }
 
 /**
- * How much the scene draws. light: fewer streams and a coarser grid, for the
+ * How much the scene draws. light: a coarser grid, for the
  * GPU test's time; not used, since the full scene was measured to change
  * neither the test's verdict nor its median frame time (D-142).
  */
@@ -51,11 +58,10 @@ export interface LoaderScene {
   setProgress(progress: SceneProgress): void;
   setEffort(effort: SceneEffort): void;
   /**
-   * Plays the ripple and resolves when the page is wholly uncovered: the
-   * hole closes with a soft flash, the grid springs flat and a wave runs out
-   * from the hole, the page showing behind it. From the call on, the scene
-   * cuts its reveal out of the void it paints. A second call shares the
-   * first.
+   * Plays the fall through the hole and resolves when the page is wholly
+   * uncovered: the hole grows past the corners of the screen with the page
+   * inside it, and the grid and the disk grow with it. A second call shares
+   * the first.
    */
   exit(): Promise<void>;
   /** phone as in SceneOptions, since a turned phone can cross the breakpoint. */
@@ -69,6 +75,7 @@ export interface LoaderScene {
   dispose(): void;
 }
 
+/** Makes the scene on the cover's canvas, in a worker or on the page (load-scene.ts). */
 export type CreateLoaderScene = (
   canvas: HTMLCanvasElement,
   options: SceneOptions,

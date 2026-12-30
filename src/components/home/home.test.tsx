@@ -1314,22 +1314,21 @@ describe("MakingOfSection", () => {
     expect(heightClasses(section)).toEqual([]);
   });
 
-  it("REQ-ENG-09 REQ-CNT-01 the pass viewer across the whole width, headed by its words in the page's column, then one panel with the link to the full study and the tier table", () => {
+  it("REQ-ENG-09 REQ-CNT-01 its words in the page's column, then the pass viewer, then one panel with the link to the full study and the tier table", () => {
     const section = render(<MakingOfSection />).querySelector("section");
-    const [viewer, closing, ...rest] = [...(section?.children ?? [])];
+    const [words, viewer, closing, ...rest] = [...(section?.children ?? [])];
     expect(rest).toEqual([]);
 
-    // No column round the viewer: its row runs from edge to edge. Its words
-    // head it in the page's column, so they can stay in view with the cards.
-    expect(viewer?.hasAttribute("data-pass-viewer")).toBe(true);
-    expect(viewer?.getAttribute("class")).toBeNull();
-    expect(viewer?.querySelectorAll("a, dl")).toHaveLength(0);
-    const words = viewer?.querySelector("h2")?.closest(".max-w-7xl");
     expect(classesOf(words)).toEqual(
       expect.arrayContaining(["mx-auto", "max-w-7xl"]),
     );
     expect(words?.querySelector("h2")?.id).toBe("making-of-heading");
     expect(words?.querySelector("[data-story-intro]")).not.toBeNull();
+    expect(viewer?.hasAttribute("data-pass-viewer")).toBe(true);
+    expect(classesOf(viewer?.firstElementChild)).toEqual(
+      expect.arrayContaining(["mx-auto", "max-w-7xl"]),
+    );
+    expect(viewer?.querySelectorAll("a, dl")).toHaveLength(0);
 
     expect(classesOf(closing)).toEqual(
       expect.arrayContaining(["mx-auto", "max-w-7xl"]),
@@ -1516,7 +1515,7 @@ describe("HomePage", () => {
     expect(hero?.children).toHaveLength(1);
   });
 
-  it("REQ-SCR-01 every chapter is as tall as its content but the field chapter, whose room is on the section; the making-of's slide holds its stretch inside its viewer, only once the script runs", () => {
+  it("REQ-SCR-01 every chapter is as tall as its content but the field chapter, the one held screen, whose room is on the section", () => {
     const host = page();
     for (const section of host.querySelectorAll("section")) {
       const heights = heightClasses(section);
@@ -1527,9 +1526,14 @@ describe("HomePage", () => {
         expect(heights, section.dataset.chapter).toEqual([]);
       }
     }
-    // The static HTML has the still grid, so no stretch yet (pass-viewer.test.tsx
-    // checks the stretch the sliding row adds).
-    expect(host.querySelector('[data-part="pass-stretch"]')).toBeNull();
+    // Nothing else in the page holds the screen: one element sticks, the
+    // field chapter's.
+    const held = [...host.querySelectorAll("section *")].filter((element) =>
+      classesOf(element).some((name) => /(?:^|:)sticky$/.test(name)),
+    );
+    expect(
+      held.map((element) => element.closest("section")?.dataset.chapter),
+    ).toEqual(["bloom"]);
   });
 
   it("REQ-A11Y-05 each chapter holds one visually hidden scene line, true on every tier", () => {
@@ -1589,7 +1593,15 @@ describe("HomePage", () => {
 
   it("REQ-CNT-01 every chapter's text is in the static HTML, with nothing hidden by style and no tier 1 and 2 claim", () => {
     const host = page();
-    expect(host.querySelectorAll("[style]")).toHaveLength(0);
+    // The one use of a style attribute: the making-of's five strips, each
+    // with its place in the frame.
+    const styled = [...host.querySelectorAll<HTMLElement>("[style]")];
+    expect(styled.every((item) => item.matches("[data-pass-strip]"))).toBe(
+      true,
+    );
+    expect(new Set(styled.flatMap((item) => [...item.style]))).toEqual(
+      new Set(["--at", "--wide"]),
+    );
     expect(host.querySelector("h1")?.textContent).toBe(headlines.still);
     const text = host.textContent ?? "";
     expect(text).not.toContain(headlineParts.second.gpu);

@@ -4,9 +4,9 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { median, percentile } from "../../src/engine/tier/probe";
-import { EGG_SECONDS, GG_CRUMBLE } from "../../src/engine/runtime/eggs";
+import { GG_CRUMBLE } from "../../src/engine/runtime/eggs";
 import { gridFor } from "../../src/engine/runtime/halftone-rules";
-import { EGGS, type EggId } from "../../src/engine/story";
+import { EGG_SECONDS, EGGS, type EggId } from "../../src/engine/story";
 import { compareImages } from "./cards";
 import { PASS_MEDIAN_MS, watchErrors } from "./frame-times";
 import { LIT_CELL_LUMINANCE } from "./pixels";

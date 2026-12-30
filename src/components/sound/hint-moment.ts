@@ -1,5 +1,6 @@
 import { afterFirstContent } from "@/components/engine/after-first-content";
 import { LOADER_ATTRIBUTE } from "@/components/loader/loader-config";
+import { BAR_AWAY } from "@/components/site/bar-marks";
 import { overlayStore } from "@/lib/overlay-store";
 
 /** Where the hint is remembered as seen, for this visitor (REQ-SND-02). */
@@ -79,7 +80,9 @@ export type HintMomentOptions = {
  * HINT_DELAY_MS. The menu and the palette lie over the page as the cover does,
  * so all three count as one: whatever comes up while it waits (a move to "/"
  * from inside the site, Menu pressed early) starts the wait again once it goes,
- * and the one hint is not spent where nobody sees it. It shows only while
+ * and the one hint is not spent where nobody sees it. So does the bar, slid
+ * away while the page is read downwards: the words hang from its Sound pill,
+ * so they wait until it is back. It shows only while
  * canShow says so; the hint is remembered at once for the visitor, the note for
  * this page load. It goes on the first scroll, after HINT_SHOW_MS, or when the
  * page is covered. Returns the cancel, which ends it without onHide.
@@ -99,9 +102,11 @@ export function watchHintMoment(options: HintMomentOptions): () => void {
   let stopOverlay: (() => void) | null = null;
   let cancelFirstContent: (() => void) | null = null;
 
+  const bar = doc.querySelector('[data-part="site-bar"]');
   const isCovered = () =>
     doc.documentElement.getAttribute(LOADER_ATTRIBUTE) === "up" ||
-    overlayStore.getSnapshot() !== null;
+    overlayStore.getSnapshot() !== null ||
+    bar?.hasAttribute(BAR_AWAY) === true;
 
   function clearTimer() {
     if (timer !== null) win.clearTimeout(timer);
@@ -115,6 +120,9 @@ export function watchHintMoment(options: HintMomentOptions): () => void {
       attributes: true,
       attributeFilter: [LOADER_ATTRIBUTE],
     });
+    if (bar !== null) {
+      observer.observe(bar, { attributes: true, attributeFilter: [BAR_AWAY] });
+    }
     stopOverlay = overlayStore.subscribe(onChange);
   }
 

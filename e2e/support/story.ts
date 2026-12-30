@@ -229,7 +229,7 @@ export interface ChapterRoom {
   /**
    * How far the page scrolls while a sticky screen in the section holds
    * still, px; 0 without one. The field chapter's screen is a child of the
-   * section; the making-of slide's screen sits inside its stretch.
+   * section.
    */
   held: number;
   /** The tallest stretch of the section with no line of text in it, px. */
@@ -428,115 +428,24 @@ export function heldScreenAt(
   }, share);
 }
 
-// The making-of slide (home/pass-viewer.tsx): a stretch of the page holding
-// a sticky screen, the row of pass cards in it moving sideways as the page
-// scrolls through the stretch. These read it as the viewer does.
-export const SLIDE_STRETCH = '[data-pass-viewer] [data-part="pass-stretch"]';
-export const SLIDE_SCREEN = '[data-part="pass-screen"]';
+/** The making-of's frame, where the field forms the T7 mark (REQ-ENG-09). */
+export const PASS_STAGE = "[data-pass-stage]";
 
 /**
- * The scroll position, clamped to the page, at which the slide stands at a
- * progress from 0 to 1 through its stretch: 0 where its screen first fills
- * the view, 1 where it starts to leave. The viewer measures its progress the
- * same way.
+ * Puts the making-of's frame in the middle of the screen, or this many pixels
+ * further down the page than there, at once, and returns the position.
  */
-export function slideTop(page: Page, progress: number): Promise<number> {
-  return page.evaluate(
-    ({ selector, at }) => {
-      const stretch = document.querySelector(selector);
-      if (stretch === null) throw new Error(`Nothing matches ${selector}`);
-      const box = stretch.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
-      const top = box.top + window.scrollY + at * travel;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      return Math.round(Math.min(Math.max(top, 0), max));
-    },
-    { selector: SLIDE_STRETCH, at: progress },
-  );
-}
-
-/**
- * Puts a finger on the page, or lifts it, as the making-of viewer reads it:
- * while one is down the slide never settles on a card (pass-viewer.tsx,
- * D-131). A plain event carrying the touch count, so it works on a desktop
- * project too.
- */
-export function touchPage(page: Page, down: boolean): Promise<void> {
-  return page.evaluate((isDown) => {
-    const event = new Event(isDown ? "touchstart" : "touchend");
-    Object.defineProperty(event, "touches", {
-      value: { length: isDown ? 1 : 0 },
-    });
-    window.dispatchEvent(event);
-  }, down);
-}
-
-/** Jumps the page to a progress through the slide and returns the position. */
-export async function scrollToSlide(
-  page: Page,
-  progress: number,
-): Promise<number> {
-  const top = await slideTop(page, progress);
-  await page.evaluate(
-    (y) => window.scrollTo({ top: y, behavior: "instant" }),
-    top,
-  );
-  return top;
-}
-
-/**
- * Scrolls the slide to a progress through its stretch and returns what its
- * held screen shows there: the card in the middle (aria-current), named by
- * its pass, and the text on that card's own plate with its box in the
- * viewport. The middle is set on the frame after a scroll, so read it with
- * expect.poll.
- */
-export function slideScreenAt(
-  page: Page,
-  progress: number,
-): Promise<{
-  viewWidth: number;
-  viewHeight: number;
-  middle: string | null;
-  texts: HeldText[];
-}> {
-  return page.evaluate(
-    ({ selector, screenSelector, at }) => {
-      const stretch = document.querySelector<HTMLElement>(selector);
-      const screen = stretch?.querySelector<HTMLElement>(screenSelector);
-      if (!stretch || !screen) {
-        throw new Error("No sliding pass viewer in the making-of chapter");
-      }
-      const box = stretch.getBoundingClientRect();
-      const travel = box.height - screen.getBoundingClientRect().height;
-      window.scrollTo({
-        top: Math.round(box.top + window.scrollY + at * travel),
-        behavior: "instant",
-      });
-      const middle = screen.querySelector<HTMLElement>(
-        'li[aria-current="step"]',
-      );
-      return {
-        viewWidth: document.documentElement.clientWidth,
-        viewHeight: window.innerHeight,
-        middle: middle?.dataset.pass ?? null,
-        texts: [
-          ...(middle?.querySelectorAll<HTMLElement>('[data-plate="own"]') ??
-            []),
-        ].map((plate) => {
-          const rect = plate.getBoundingClientRect();
-          return {
-            text: (plate.textContent ?? "").trim(),
-            top: rect.top,
-            bottom: rect.bottom,
-            left: rect.left,
-            right: rect.right,
-          };
-        }),
-      };
-    },
-    { selector: SLIDE_STRETCH, screenSelector: SLIDE_SCREEN, at: progress },
-  );
+export function scrollToPassStage(page: Page, past = 0): Promise<number> {
+  return page.locator(PASS_STAGE).evaluate((stage, extra) => {
+    const box = stage.getBoundingClientRect();
+    const middle = box.top + window.scrollY + box.height / 2;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const top = Math.round(
+      Math.min(Math.max(middle - window.innerHeight / 2 + extra, 0), max),
+    );
+    window.scrollTo({ top, behavior: "instant" });
+    return top;
+  }, past);
 }
 
 /**
@@ -780,7 +689,7 @@ export function hiddenTitleParts(page: Page): Promise<string[]> {
 
 /**
  * Every element positioned fixed or sticky, named by tag, its marks and its
- * position, such as `div[data-part="pass-screen"] sticky`. The loader's
+ * position, such as `header[data-part="site-bar"] sticky`. The loader's
  * cover is left out: it is fixed by design and comes and goes with each
  * load (REQ-LOAD-01, D-144), whatever the story does.
  */

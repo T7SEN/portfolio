@@ -32,7 +32,11 @@ export default function AboutPage() {
       <Container className="flex flex-col gap-16 py-12 sm:gap-18 sm:py-16">
         <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-18">
           <div className="flex flex-col gap-5">
-            <PageTitle label={pages.about.label} id="page-heading">
+            <PageTitle
+              label={pages.about.label}
+              page={seo["/about"].title}
+              id="page-heading"
+            >
               {pages.about.heading}
             </PageTitle>
             {about.paragraphs.map((paragraph) => (

@@ -75,20 +75,27 @@ export interface Stage {
   y: number;
   halfWidth: number;
   halfHeight: number;
+  /**
+   * The making-of's only: the frame is leaving the screen or not there yet, so
+   * no mark forms in it. A mark that stands in it is let go, and rides with the
+   * frame while its particles leave.
+   */
+  leaving?: boolean;
 }
 
 /**
- * The stages the page has measured. hero: the dot's place beside the
- * headline, its centre the dot's and its halves the halo's reach; the bloom
- * grows from there. work: the frame of the study row in view, sent again on
- * every scroll frame while the row moves, and each shape forms inside it.
- * making-of: the face of the pass card in the middle of the making-of row,
- * sent again on every scroll frame while the row slides; the T7 mark forms
- * inside it, and that card shows its pass of the mark. Absent when no card
- * is in the middle (the viewer away, calm mode's still grid, tier 3), and
- * then the making-of chapter is the ambient flow. Any other chapter uses
- * the whole screen; the contact sky places its stars on its own band
- * (D-146, SkyView).
+ * The stages the page has measured. hero: the dot's place beside the headline,
+ * its centre the dot's and its halves the halo's reach; the bloom grows from
+ * there. work: the frame of the study row in view, sent again on every scroll
+ * frame while the row moves, and each shape forms inside it. making-of: the
+ * pass viewer's frame, sent again on every scroll frame while it moves; the T7
+ * mark forms inside it, and each strip of it shows its own pass of the mark.
+ * Marked leaving while less than most of the frame is on the screen, but for a
+ * moment after the mark had formed (mark-hold.ts). Absent while none of it is,
+ * and where nothing is drawn live in it (calm mode, tier 3). The making-of
+ * chapter is the ambient flow in both cases, once the mark has let go. Any
+ * other chapter uses the whole screen; the contact sky places its stars on
+ * its own band (D-146, SkyView).
  */
 export type Stages = Partial<Record<ChapterId, Stage>>;
 
@@ -99,13 +106,13 @@ export interface Point {
 }
 
 /**
- * One card of the making-of pass viewer as the page lays it out: the four
- * corners of its face in normalised device coordinates, in the order top
- * left, top right, bottom right, bottom left of the face. The card shows its
- * pass of the part of the frame right behind its face, one to one: the
- * middle card the T7 mark that forms inside it (Stages, making-of), the
- * others the flow behind them. The page lays every face flat; a face turned
- * in 3D keeps its pass on it the right way round (a projective map) and
+ * One card the field draws a pass in, as the page lays it out (a strip of the
+ * making-of's frame): the four corners of its face in normalised device
+ * coordinates, in the order top left, top right, bottom right, bottom left of
+ * the face. The card shows its pass of the part of the frame right behind its
+ * face, one to one: the strip's share of the T7 mark that forms in the
+ * viewer's frame (Stages, making-of). The page lays every face flat; a face
+ * turned in 3D keeps its pass on it the right way round (a projective map) and
  * shows the box round its corners.
  */
 export interface PassCard {
@@ -207,27 +214,27 @@ export interface Engine {
   /** Scroll position: the chapter in view and how far through it, 0 to 1. */
   setStory(chapter: ChapterId, progress: number): void;
   /**
-   * Where the hero's dot sits, where the work chapter's shapes form and
-   * where the making-of's T7 mark forms (the middle pass card's face), from
-   * the page's layout. Sent again when the
-   * layout changes and on every scroll frame while the work row or the
-   * making-of row moves; each call replaces the last. A stage that moves a
-   * little between frames is taken at once, so a shape stays inside its
-   * frame or card while the page scrolls; a work frame's jump, such as the
+   * Where the hero's dot sits, where the work chapter's shapes form and where
+   * the making-of's T7 mark forms (the pass viewer's frame), from the page's
+   * layout. Sent again when the layout changes and on every scroll frame while
+   * the work row or that frame moves; each call replaces the last. A stage
+   * that moves a little between frames is taken at once, so a shape stays
+   * inside its frame while the page scrolls; a work frame's jump, such as the
    * next row, glides (REQ-SCR-05). In the making-of every move is taken at
-   * once: when the next card reaches the middle the mark forms there and
-   * its particles stream over from the card it left (D-127). The making-of
-   * forms its mark only while its stage is sent, gathered from the flow
-   * into its card whenever it forms anew.
+   * once, however long, so the mark never leaves its strips. The making-of
+   * forms its mark only while its stage is sent and not leaving, gathered from
+   * the flow into its frame whenever it forms anew; after that its particles
+   * let go one by one, over MARK_LET_GO_SECONDS (runtime/story.ts).
    */
   setStage(stages: Stages): void;
   /**
-   * The making-of pass viewer (REQ-ENG-09): the cards to draw a live pass
-   * in, measured from the page's layout and sent again on every scroll frame
-   * while they move; each call replaces the last. null when the viewer is
-   * off screen, so the passes cost nothing elsewhere. The engine draws only
-   * the passes LIVE_PASSES lists for its tier (story.ts) and ignores the
-   * rest; the page shows a still of each pass the engine does not draw.
+   * The making-of pass viewer (REQ-ENG-09): the cards to draw a live pass in,
+   * the live strips, measured from the page's layout and sent again on every
+   * scroll frame while they move; each call replaces the last. null when the
+   * viewer is off screen, so the passes cost nothing elsewhere. The engine
+   * draws only the passes LIVE_PASSES lists for its tier (story.ts) and
+   * ignores the rest; the page shows a still of each pass the engine does not
+   * draw.
    */
   setPasses(cards: readonly PassCard[] | null): void;
   /**

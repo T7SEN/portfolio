@@ -24,8 +24,8 @@ import type {
   SceneEffort,
 } from "./scene/types";
 
-/** The exit the cover plays: the scene's ripple, or the plain fade. */
-export type CoverExit = "ripple" | "fade";
+/** The exit the cover plays: the scene's fall through the hole, or the plain fade. */
+export type CoverExit = "through" | "fade";
 
 /** What the cover's markup shows of the session (loader-cover.tsx). */
 export type CoverView = {
@@ -51,7 +51,8 @@ export type CoverSessionOptions = {
   canvas: HTMLCanvasElement;
   /** paint unless said otherwise. */
   from?: CoverClock;
-  loadScene: () => Promise<CreateLoaderScene>;
+  /** signal: the cover needs no scene any more. */
+  loadScene: (signal: AbortSignal) => Promise<CreateLoaderScene>;
   onView(view: CoverView): void;
   /** The cover has lifted and the page is free: remove the cover. */
   onDone(): void;
@@ -87,11 +88,11 @@ function isPhone(win: Window): boolean {
  * The cover's life once the island has taken it over (REQ-LOAD-01): it holds
  * the page still under it, starts the loader store again from what the engine
  * has reported and times its lift from the first paint (from), draws the scene
- * with the store's progress, and when the store says it may go, plays the
- * ripple on every outcome (a 0.3 s fade in calm mode, under reduced motion or
- * with no scene), then frees the page and moves focus to the top. Nothing the
- * visitor does lifts it. Returns the teardown, for an unmount before the lift,
- * as when the visitor goes back from "/": it frees the page.
+ * with the store's progress, and when the store says it may go, plays the fall
+ * through the hole on every outcome (a 0.3 s fade in calm mode, under reduced
+ * motion or with no scene), then frees the page and moves focus to the top.
+ * Nothing the visitor does lifts it. Returns the teardown, for an unmount
+ * before the lift, as when the visitor goes back from "/": it frees the page.
  */
 export function startCoverSession({
   cover,
@@ -142,7 +143,7 @@ export function startCoverSession({
     owned: true,
     entering: now() < paintedAt + ENTRANCE_MS,
     leaving: false,
-    exit: "ripple",
+    exit: "through",
     drawn: false,
   };
   const update = (part: Partial<CoverView>) => {
@@ -162,6 +163,7 @@ export function startCoverSession({
     timers.add(handle);
   }
 
+  const wanted = new AbortController();
   let scene: LoaderScene | null = null;
   let effort: SceneEffort = "full";
   let streamFrame = 0;
@@ -184,11 +186,11 @@ export function startCoverSession({
   function syncScene() {
     if (scene === null) return;
     const snapshot = store.getSnapshot();
-    const wanted: SceneEffort =
+    const next: SceneEffort =
       LIGHT_DURING_TEST && snapshot.test === "running" ? "light" : "full";
-    if (wanted !== effort) {
-      effort = wanted;
-      scene.setEffort(wanted);
+    if (next !== effort) {
+      effort = next;
+      scene.setEffort(next);
     }
     scene.setProgress(sceneProgress(snapshot, now()));
   }
@@ -220,7 +222,7 @@ export function startCoverSession({
   function beginLift() {
     if (isOver || view.leaving) return;
     const live = scene;
-    // The ripple is drawn by the scene, so a scene that never drew a frame
+    // The fall is drawn by the scene, so a scene that never drew a frame
     // (no 2D context, or not yet painted) fades the cover, as no scene does.
     const kind: CoverExit =
       live === null || !view.drawn || calm.getSnapshot().calm
@@ -228,6 +230,7 @@ export function startCoverSession({
         : view.exit;
     stopFrames();
     update({ leaving: true, exit: kind });
+    if (live === null) wanted.abort();
     if (live === null || kind === "fade") {
       later(CALM_FADE_MS, close);
       return;
@@ -328,7 +331,7 @@ export function startCoverSession({
     scene = made;
     onStore();
   }
-  loadScene().then(draw, logFailure);
+  loadScene(wanted.signal).then(draw, logFailure);
 
   // A state reached before the cover was taken over counts at once.
   onCalm();
@@ -346,6 +349,7 @@ export function startCoverSession({
     win.removeEventListener("resize", onResize);
     scene?.dispose();
     scene = null;
+    wanted.abort();
     releasePage();
   }
 

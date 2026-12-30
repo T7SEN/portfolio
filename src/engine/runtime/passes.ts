@@ -67,8 +67,8 @@ import {
 // projective map to its place on the face (homography.ts), then to the part
 // of the frame the face shows (pass-rules layoutCards), where it reads its
 // pass: the part right behind the face, so a flat face reads the frame at
-// its own pixel, one to one, and shows its pass of what it covers, the T7
-// mark in the middle card. Nothing is drawn past the face's rounded
+// its own pixel, one to one, and shows its pass of what it covers, its
+// strip's share of the T7 mark. Nothing is drawn past the face's rounded
 // corners. Every card draws in one render, so the frame is copied to the
 // canvas once more, not once per card. Each pass reads the halftone's own
 // targets as this frame left them; only the velocity pass draws anything
@@ -402,7 +402,7 @@ export function createPasses(
      * Builds every card's pipeline, and the velocity draw's, in the
      * background, so the first time each pass is drawn live costs no frame.
      * Built on first use, they held single frames for up to 92 ms on WebGL2
-     * as the making-of row reached each card (D-124). Call it once, after
+     * as each pass was first shown (D-124). Call it once, after
      * the halftone has drawn, with the canvas as the render target. A build
      * that fails here is left to the first draw, as before.
      */

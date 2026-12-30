@@ -185,8 +185,6 @@ const TEXT_ELEMENTS =
  * round it, else its outermost text element (a link in a paragraph is
  * covered by the paragraph, a title's split words by the title), else the
  * list item it sits in directly, else null for the run's own line boxes.
- * A pass card is a button whose box also holds its face, where the field
- * draws, so its label marks its own box.
  */
 function holderOf(text: Node, body: Element): Element | null {
   const marked = text.parentElement?.closest('[data-plate="box"]');
@@ -219,9 +217,16 @@ function measureLines(view: LayoutView): PageRect[] {
   // shorter window, a phone's layout and back), and its plate, past the new
   // end, held the page long. Such text brings its own surface (the skip link,
   // the menu, the palette) or its own plate.
+  //
+  // The site's bar is the one exception: it holds on screen over a ground of
+  // its own, and at the page's top, where it has none, its words need the
+  // plate they stand on. So they are measured where the bar lies in the page,
+  // its very start, wherever it is on screen now.
+  const bar = body.querySelector('[data-part="site-bar"]');
+  const barTop = bar === null ? 0 : bar.getBoundingClientRect().top;
   const pinned = new Map<Element, boolean>();
   const isPinned = (element: Element | null): boolean => {
-    if (element === null || element === body) return false;
+    if (element === null || element === body || element === bar) return false;
     const known = pinned.get(element);
     if (known !== undefined) return known;
     const { position } = view.getComputedStyle(element);
@@ -237,11 +242,14 @@ function measureLines(view: LayoutView): PageRect[] {
     NodeFilter.SHOW_TEXT,
   );
   const range = view.document.createRange();
-  const add = (rect: Pick<DOMRect, "top" | "bottom" | "left" | "right">) => {
+  const add = (
+    rect: Pick<DOMRect, "top" | "bottom" | "left" | "right">,
+    toPage: number,
+  ) => {
     if (rect.right - rect.left <= 1 || rect.bottom - rect.top <= 1) return;
     lines.push({
-      top: rect.top + view.scrollY,
-      bottom: rect.bottom + view.scrollY,
+      top: rect.top + toPage,
+      bottom: rect.bottom + toPage,
       left: rect.left + view.scrollX,
       right: rect.right + view.scrollX,
     });
@@ -259,17 +267,18 @@ function measureLines(view: LayoutView): PageRect[] {
     // and keeps its own halo (D-146).
     if (parent.closest('[data-plate="none"]') !== null) continue;
     if (isPinned(parent)) continue;
+    const toPage = bar?.contains(parent) ? -barTop : view.scrollY;
     const holder = holderOf(node, body);
     if (holder !== null) {
       if (held.has(holder)) continue;
       held.add(holder);
-      add(holder.getBoundingClientRect());
+      add(holder.getBoundingClientRect(), toPage);
       continue;
     }
     // A DOM without layout (a unit test) has no line boxes to read.
     if (typeof range.getClientRects !== "function") continue;
     range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) add(rect);
+    for (const rect of range.getClientRects()) add(rect, toPage);
   }
   return lines;
 }
@@ -363,6 +372,7 @@ export function sameStages(a: Stages | null, b: Stages): boolean {
       continue;
     }
     if (
+      left.leaving !== right.leaving ||
       Math.abs(left.x - right.x) > 1e-4 ||
       Math.abs(left.y - right.y) > 1e-4 ||
       Math.abs(left.halfWidth - right.halfWidth) > 1e-4 ||

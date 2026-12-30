@@ -1,4 +1,3 @@
-import { SLIDE_MOVED } from "@/components/home/pass-slide";
 import { overlayStore, type OverlayStore } from "@/lib/overlay-store";
 
 import {
@@ -42,12 +41,6 @@ export type ScrollRailOptions = {
 
 type Part = { id: string; name: string; top: number };
 
-// The making-of's slide while it holds its row, and its five ticks, whose
-// data-middle names the card in the middle (pass-viewer.tsx).
-const SLIDE_SELECTOR = '[data-part="pass-stretch"]';
-const TICKS_SELECTOR = '[data-part="pass-rail"]';
-const CARDS = 5;
-
 // A stretch's place in the page from its layout, never its transform: a
 // block waiting to rise sits 18 px low until it reveals (page-reveals), and
 // the rail would keep that offset, since a transform resizes nothing.
@@ -84,8 +77,7 @@ function piece(doc: Document, name: string, tag = "div"): HTMLElement {
  * part the visitor is in lit, and its name shows with the pointer near; a
  * name goes to its part. The rail takes the field's glow over the field,
  * the paper colour on reading parts and turns dark with a glow ring over a
- * light picture; it gives way to five squares while the making-of holds
- * its row, and hides where a held screen fills the screen, while the menu
+ * light picture; it hides where a held screen fills the screen, while the menu
  * or the palette is open and when the page fits the screen. The loader
  * and a page move hide it in CSS (globals.css), and calm keeps its fades
  * alone. Decorative to assistive technology: the page scrolls and its
@@ -109,13 +101,7 @@ export function startScrollRail({
   const track = piece(doc, "track");
   const marks = piece(doc, "marks");
   const thumb = piece(doc, "thumb");
-  const cards = piece(doc, "cards");
-  const squares = Array.from({ length: CARDS }, () => {
-    const square = piece(doc, "card", "span");
-    cards.append(square);
-    return square;
-  });
-  rail.append(track, marks, thumb, cards);
+  rail.append(track, marks, thumb);
   doc.body.append(rail);
 
   let parts: Part[] = [];
@@ -124,7 +110,6 @@ export function startScrollRail({
   let tones: RailToneSpan[] = [];
   let lights: RailSpan[] = [];
   let holds: RailSpan[] = [];
-  let slide: RailSpan | null = null;
   let trackHeight = 0;
   // The bar lies above the track, so a pointer over it leaves the rail be.
   let trackTop = 0;
@@ -182,8 +167,6 @@ export function startScrollRail({
     holds = [...doc.querySelectorAll(`[${RAIL_HOLD_ATTRIBUTE}]`)]
       .filter(isShown)
       .map((element) => span(element));
-    const stretch = doc.querySelector(SLIDE_SELECTOR);
-    slide = stretch !== null && isShown(stretch) ? span(stretch) : null;
     drawMarks();
     update();
   }
@@ -243,19 +226,6 @@ export function startScrollRail({
     const tone = toneAt(middle, tones, lights);
     if (rail.getAttribute("data-tone") !== tone) {
       rail.setAttribute("data-tone", tone);
-    }
-
-    const inSlide =
-      slide !== null && fillsScreen([slide], now.scrollY, now.viewHeight);
-    flag("data-cards", inSlide);
-    if (inSlide) {
-      cards.style.transform = `translateY(${thumbAt + thumbSize / 2}px) translateY(-50%)`;
-      const card = Number(
-        doc.querySelector(TICKS_SELECTOR)?.getAttribute("data-middle"),
-      );
-      squares.forEach((square, index) =>
-        square.toggleAttribute("data-on", index === card),
-      );
     }
 
     flag(
@@ -372,7 +342,6 @@ export function startScrollRail({
     resize?.disconnect();
     view.removeEventListener("scroll", onScroll);
     view.removeEventListener("resize", measure);
-    view.removeEventListener(SLIDE_MOVED, schedule);
     view.removeEventListener("pointermove", onPointerMove);
     doc.documentElement.removeEventListener("pointerleave", onLeave);
     unsubscribeOverlay?.();
@@ -396,7 +365,6 @@ export function startScrollRail({
     resize.observe(doc.body);
     view.addEventListener("scroll", onScroll, { passive: true });
     view.addEventListener("resize", measure);
-    view.addEventListener(SLIDE_MOVED, schedule);
     view.addEventListener("pointermove", onPointerMove, { passive: true });
     doc.documentElement.addEventListener("pointerleave", onLeave);
     rail.addEventListener("pointerdown", onPointerDown);

@@ -10,11 +10,12 @@ import {
 } from "vitest";
 
 import HomePage from "@/app/page";
-import { SLIDE_MOVED } from "@/components/home/pass-slide";
 import { about } from "@/content/about";
+import { EGG_SECONDS, type EggId, MARK_FORM_MS, PASSES } from "@/engine/story";
 import type { ChapterId, PassCard, Stage, Stages } from "@/engine/types";
 import type { CalmSnapshot } from "@/lib/calm-store";
 
+import { DRAWN_ATTRIBUTE, PICTURE_AWAY_MS } from "./mark-hold";
 import { REVEAL_START } from "./motion-timing";
 import { startStory, type StoryMotion } from "./story-runner";
 import { screenStage, type PageLayout } from "./story-stage";
@@ -260,7 +261,9 @@ let bridge: {
   setStage: Mock<(stages: Stages) => void>;
   setPasses: Mock<(cards: readonly PassCard[] | null) => void>;
   setVeil: Mock<(veil: number | null) => void>;
+  onEgg: (listener: (egg: EggId) => void) => () => void;
 };
+let eggListeners: Set<(egg: EggId) => void>;
 
 function chapterSections() {
   return [...root.querySelectorAll<HTMLElement>("section[data-chapter]")];
@@ -321,11 +324,16 @@ beforeEach(() => {
       end: 2300 + index * 300,
     });
   });
+  eggListeners = new Set();
   bridge = {
     setStory: vi.fn<(chapter: ChapterId, progress: number) => void>(),
     setStage: vi.fn<(stages: Stages) => void>(),
     setPasses: vi.fn<(cards: readonly PassCard[] | null) => void>(),
     setVeil: vi.fn<(veil: number | null) => void>(),
+    onEgg: (listener) => {
+      eggListeners.add(listener);
+      return () => eggListeners.delete(listener);
+    },
   };
   placeTitles(3000);
 });
@@ -813,8 +821,8 @@ describe("the field's layout", () => {
         page.position = position;
         fake.triggers[0]?.vars.onUpdate?.();
       };
-      const open = veilFor(null);
-      const sky = veilFor("contact");
+      const open = veilFor(false);
+      const sky = veilFor(true);
       expect(order).toEqual([`veil ${open.veil} plates ${open.plate}`]);
 
       // Into the contact chapter: the plates darken in the same task as
@@ -1122,37 +1130,49 @@ describe("the field's layout", () => {
   });
 
   describe("the pass viewer", () => {
-    // The making-of chapter's viewer on the page, and one live card in it,
-    // its face 166 by 270 px.
+    // The making-of's viewer on the page, and its frame, 400 px square with
+    // its top 4,300 px down: wholly on the 800 px screen with the page
+    // between 3,900 and 4,300 px, inside the making-of chapter.
     const VIEWER = { top: 4100, bottom: 4900, left: 88, right: 1192 };
-    const FACE = { top: 4124, bottom: 4394, left: 300, right: 466, radius: 12 };
+    const FRAME = {
+      top: 4300,
+      bottom: 4700,
+      left: 440,
+      right: 840,
+      radius: 16,
+    };
+    const WHOLE_FROM = 3900;
+    const REST = 4100;
 
-    /** The live card where the screen shows it with the page at position. */
-    function cardAt(position: number): PassCard {
+    /** A live strip where the screen shows it with the page at position. */
+    function stripAt(position: number, width = 100): PassCard {
       const x = (value: number) => (2 * value) / WIDTH - 1;
       const y = (value: number) =>
         1 - (2 * (value - position)) / VIEW.innerHeight;
+      const right = FRAME.left + width;
       return {
-        pass: "velocity",
+        pass: "points",
         corners: [
-          { x: x(FACE.left), y: y(FACE.top) },
-          { x: x(FACE.right), y: y(FACE.top) },
-          { x: x(FACE.right), y: y(FACE.bottom) },
-          { x: x(FACE.left), y: y(FACE.bottom) },
+          { x: x(FRAME.left), y: y(FRAME.top) },
+          { x: x(right), y: y(FRAME.top) },
+          { x: x(right), y: y(FRAME.bottom) },
+          { x: x(FRAME.left), y: y(FRAME.bottom) },
         ],
       };
     }
 
-    // The middle card's face of the sliding row, 320 by 400 px, centred
-    // across the screen; its centre is 4,500 px down the page.
-    const MIDDLE_CENTRE = 4500;
+    /** The same while the field may form no mark in it. */
+    const leavingAt = (position: number): Stage => ({
+      ...markAt(position),
+      leaving: true,
+    });
 
-    /** The making-of stage with the page at position, as the screen shows it. */
-    function middleAt(position: number, nudge = 0): Stage {
+    /** The making-of stage with the page at position. */
+    function markAt(position: number): Stage {
       return {
         x: 0,
-        y: 1 - (2 * (MIDDLE_CENTRE - position)) / VIEW.innerHeight + nudge,
-        halfWidth: 0.25,
+        y: 1 - (2 * (4500 - position)) / VIEW.innerHeight,
+        halfWidth: 400 / WIDTH,
         halfHeight: 0.5,
       };
     }
@@ -1160,11 +1180,10 @@ describe("the field's layout", () => {
     function startViewer({
       calm = createCalm(false),
       isLive = true,
-      hasMiddle = false,
+      isWhole: hasEvery = false,
       lines = [] as PageLayout["lines"],
-      withRows = false,
     } = {}) {
-      const state = { isLive, hasMiddle, nudge: 0, reads: 0, middleReads: 0 };
+      const state = { isLive, width: 100, reads: 0, frameReads: 0 };
       const fake = createFakeMotion(page);
       const tier = fakeTier(1);
       const stop = startStory(fake.motion, {
@@ -1176,21 +1195,25 @@ describe("the field's layout", () => {
         tier: tier.store,
         measure: () => ({
           stages: { hero },
-          frames: withRows ? FRAMES : [],
+          frames: [],
           width: WIDTH,
           lines,
           viewer: VIEWER,
-          faces: state.isLive ? [FACE] : [],
+          faces: state.isLive ? [FRAME] : [],
         }),
         passes: () => {
           state.reads += 1;
-          return state.isLive ? [cardAt(page.position)] : [];
+          if (!state.isLive) return [];
+          const strip = stripAt(page.position, state.width);
+          return hasEvery
+            ? PASSES.map((id) => ({ ...strip, pass: id }))
+            : [strip];
         },
-        middle: () => {
-          state.middleReads += 1;
-          return state.hasMiddle
-            ? middleAt(page.position, state.nudge)
-            : undefined;
+        frame: (leaving) => {
+          state.frameReads += 1;
+          const top = FRAME.top - page.position;
+          const isWhole = top >= 0 && top + 400 <= VIEW.innerHeight;
+          return leaving || isWhole ? markAt(page.position) : undefined;
         },
       });
       const scrollTo = (position: number) => {
@@ -1200,112 +1223,335 @@ describe("the field's layout", () => {
       return { stop, scrollTo, tier, state, fake };
     }
 
-    it("REQ-ENG-09 REQ-SCR-01 while the viewer is near, each scroll frame sends the live cards where the screen shows them, only when they moved; well off screen the field gets none, once", () => {
+    const viewer = () => root.querySelector("[data-pass-viewer]")!;
+    const drawn = () => viewer().getAttribute(DRAWN_ATTRIBUTE);
+    /** Runs the frames and timers of this long. */
+    const pass = (ms: number) => vi.advanceTimersByTime(ms);
+    // Frames come every 16 ms and the first only starts the clock.
+    const FORM_MS = MARK_FORM_MS + 100;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("REQ-ENG-09 REQ-SCR-01 the field gets the live strips as soon as any of the frame is on the screen, on every scroll frame that moves them, so the particles are seen going in; the frame itself once it stands whole; and the mark counts as formed when it has had its time", () => {
       page.position = 1000;
       const { stop, scrollTo, state } = startViewer();
       // Far above the viewer: nothing read, nothing sent.
+      expect(bridge.setStage.mock.calls).toEqual([[{ hero }]]);
       expect(bridge.setPasses).not.toHaveBeenCalled();
+      expect(state.frameReads).toBe(0);
       expect(state.reads).toBe(0);
 
-      // Half a screen before its top reaches the screen.
-      scrollTo(2901);
-      expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(2901)]);
-      scrollTo(3800);
-      expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(3800)]);
-      // A card that did not move sends nothing.
-      scrollTo(3800);
-      expect(bridge.setPasses).toHaveBeenCalledTimes(2);
+      // Near, its top still at the screen's foot: nothing to draw in yet.
+      scrollTo(3499);
+      expect(bridge.setPasses).not.toHaveBeenCalled();
+      // Partly on the screen: the strips draw the flow behind them.
+      scrollTo(3600);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(3600)]);
+      scrollTo(WHOLE_FROM - 1);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([
+        stripAt(WHOLE_FROM - 1),
+      ]);
+      // The frame goes with them, with no mark to form in it yet.
+      expect(bridge.setStage.mock.calls.slice(1)).toEqual([
+        [{ hero, "making-of": leavingAt(3600) }],
+        [{ hero, "making-of": leavingAt(WHOLE_FROM - 1) }],
+      ]);
 
-      // Well past the viewer: none, once.
-      scrollTo(5400);
+      scrollTo(WHOLE_FROM);
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": markAt(WHOLE_FROM),
+      });
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(WHOLE_FROM)]);
+      expect(drawn()).toBeNull();
+      pass(MARK_FORM_MS - 100);
+      expect(drawn()).toBeNull();
+      scrollTo(REST);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST)]);
+      // Nothing moved: nothing sent.
+      scrollTo(REST);
+      expect(bridge.setPasses).toHaveBeenCalledTimes(4);
+      expect(bridge.setStage).toHaveBeenCalledTimes(5);
+      // The scroll did not start the wait again.
+      pass(200);
+      expect(drawn()).toBe("in");
+      stop();
+    });
+
+    it("REQ-ENG-09 as the frame leaves the screen the mark is marked as going first, then let go, once; the strips stay the field's until the last of the frame is off the screen", () => {
+      page.position = REST;
+      const { stop, scrollTo } = startViewer();
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+
+      scrollTo(4310);
+      expect(drawn()).toBe("out");
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": markAt(4310),
+      });
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(4310)]);
+      pass(PICTURE_AWAY_MS);
+      expect(drawn()).toBeNull();
+      // The frame still goes to the field, so the mark rides out with it
+      // while its particles leave.
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(4310),
+      });
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(4310)]);
+
+      scrollTo(4699);
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(4699),
+      });
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(4699)]);
+      scrollTo(4701);
+      expect(bridge.setStage).toHaveBeenLastCalledWith({ hero });
       expect(bridge.setPasses).toHaveBeenLastCalledWith(null);
-      const reads = state.reads;
-      scrollTo(5600);
+      const stages = bridge.setStage.mock.calls.length;
+      const passes = bridge.setPasses.mock.calls.length;
       scrollTo(6000);
-      expect(bridge.setPasses).toHaveBeenCalledTimes(3);
+      pass(FORM_MS);
+      expect(bridge.setStage).toHaveBeenCalledTimes(stages);
+      expect(bridge.setPasses).toHaveBeenCalledTimes(passes);
+      stop();
+    });
+
+    it("REQ-ENG-09 with every strip live there is no picture to wait for: the mark is let go on the frame that takes it off the screen", () => {
+      page.position = REST;
+      const { stop, scrollTo } = startViewer({ isWhole: true });
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+      scrollTo(4310);
+      expect(drawn()).toBeNull();
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(4310),
+      });
+      stop();
+    });
+
+    it("REQ-ENG-09 REQ-NAV-05 while an egg has the particles the field holds no mark, the strips still its own, then the mark forms again by itself", () => {
+      page.position = REST;
+      const { stop, scrollTo } = startViewer();
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+
+      for (const listener of eggListeners) listener("gg");
+      expect(drawn()).toBe("out");
+      pass(PICTURE_AWAY_MS);
+      expect(drawn()).toBeNull();
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(REST),
+      });
+      scrollTo(REST + 5);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST + 5)]);
+      pass(EGG_SECONDS.gg * 1000 - PICTURE_AWAY_MS - 100);
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(REST + 5),
+      });
+
+      pass(200);
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": markAt(REST + 5),
+      });
+      expect(drawn()).toBeNull();
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+      stop();
+      expect(eggListeners.size).toBe(0);
+    });
+
+    it("REQ-ENG-09 on a tall screen the next chapter can reach the middle with the frame still whole: the mark is let go the same way, and the strips stay the field's", () => {
+      page.position = REST;
+      page.spans.set(root.querySelector('section[data-chapter="making-of"]')!, {
+        start: 3500,
+        end: 4200,
+      });
+      page.spans.set(root.querySelector('section[data-chapter="about"]')!, {
+        start: 4200,
+        end: 4900,
+      });
+      const { stop, scrollTo } = startViewer();
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+      scrollTo(4250);
+      expect(bridge.setStory).toHaveBeenLastCalledWith(
+        "about",
+        expect.any(Number),
+      );
+      expect(drawn()).toBe("out");
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": markAt(4250),
+      });
+      pass(PICTURE_AWAY_MS);
+      expect(drawn()).toBeNull();
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(4250),
+      });
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(4250)]);
+      stop();
+    });
+
+    it("REQ-ENG-09 a flick past the frame lets the mark go at once: it never formed, so nothing is held for it", () => {
+      page.position = 3000;
+      const { stop, scrollTo } = startViewer();
+      scrollTo(REST);
+      pass(300);
+      scrollTo(4600);
+      expect(drawn()).toBeNull();
+      expect(bridge.setStage).toHaveBeenLastCalledWith({
+        hero,
+        "making-of": leavingAt(4600),
+      });
+      pass(FORM_MS);
+      expect(drawn()).toBeNull();
+      stop();
+    });
+
+    it("REQ-ENG-09 REQ-SCR-01 the stage goes out before the strips, and both before the story moves on", () => {
+      page.position = 3000;
+      const { stop, scrollTo } = startViewer();
+      scrollTo(REST);
+      const [stageOrder] = bridge.setStage.mock.invocationCallOrder.slice(-1);
+      const [passesOrder] = bridge.setPasses.mock.invocationCallOrder.slice(-1);
+      const [storyOrder] = bridge.setStory.mock.invocationCallOrder.slice(-1);
+      expect(stageOrder).toBeLessThan(passesOrder ?? 0);
+      expect(passesOrder).toBeLessThan(storyOrder ?? 0);
+      expect(bridge.setStory).toHaveBeenLastCalledWith("making-of", 0.75);
+      stop();
+    });
+
+    it("REQ-ENG-09 REQ-A11Y-06 the veil opens over the frame while the field holds the mark, the plates darkening first, and closes with it", () => {
+      const order: string[] = [];
+      bridge.setVeil.mockImplementation((veil) => {
+        order.push(
+          `veil ${veil} plates ${layer()?.style.getPropertyValue("--plate-alpha")}`,
+        );
+      });
+      page.position = 3600;
+      const { stop, scrollTo } = startViewer({
+        lines: [{ top: 100, bottom: 140, left: 88, right: 400 }],
+      });
+      const rest = veilFor(false);
+      const open = veilFor(true);
+      expect(order).toEqual([`veil ${rest.veil} plates ${rest.plate}`]);
+      scrollTo(REST);
+      expect(order.at(-1)).toBe(`veil ${open.veil} plates ${open.plate}`);
+      pass(FORM_MS);
+      // The next chapter reaches the middle: its shape is the field's now.
+      scrollTo(4310);
+      expect(order).toHaveLength(3);
+      expect(order.at(-1)).toBe(`veil ${rest.veil} plates ${open.plate}`);
+      pass(VEIL_FADE_MS);
+      expect(layer()?.style.getPropertyValue("--plate-alpha")).toBe(
+        String(rest.plate),
+      );
+      stop();
+    });
+
+    it("REQ-A11Y-03 REQ-A11Y-04 calm lets the mark go at once and holds none; calm off forms it again, with the whole wait", () => {
+      const calm = createCalm(false);
+      page.position = REST;
+      const { stop, scrollTo } = startViewer({ calm });
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+
+      calm.set(true);
+      pass(50);
+      expect(drawn()).toBeNull();
+      expect(bridge.setStage.mock.lastCall?.[0]).not.toHaveProperty(
+        "making-of",
+      );
+      expect(bridge.setPasses).toHaveBeenLastCalledWith(null);
+      const sent = bridge.setPasses.mock.calls.length;
+      scrollTo(REST + 10);
+      expect(bridge.setPasses).toHaveBeenCalledTimes(sent);
+
+      calm.set(false);
+      pass(50);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST + 10)]);
+      expect(drawn()).toBeNull();
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+      stop();
+    });
+
+    it("REQ-ENG-08 REQ-ENG-09 strips that turn live once the field is ready are read on the next task; a tier with none, or a lost device, lets the mark go", () => {
+      page.position = REST;
+      const { stop, tier, state } = startViewer({ isLive: false });
+      expect(bridge.setPasses).not.toHaveBeenCalled();
+      expect(bridge.setStage.mock.calls).toEqual([[{ hero }]]);
+
+      // React draws the live strips after the tier store reports.
+      state.isLive = true;
+      tier.set(2);
+      expect(bridge.setPasses).not.toHaveBeenCalled();
+      pass(50);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST)]);
+      pass(FORM_MS);
+      expect(drawn()).toBe("in");
+
+      state.isLive = false;
+      tier.set(3);
+      pass(50);
+      expect(drawn()).toBeNull();
+      expect(bridge.setPasses).toHaveBeenLastCalledWith(null);
+      expect(bridge.setStage).toHaveBeenLastCalledWith({ hero });
+      stop();
+    });
+
+    it("REQ-ENG-09 while a strip opens or closes the field follows every strip on every frame, and once more when it rests", () => {
+      page.position = REST;
+      const { stop, state } = startViewer();
+      pass(FORM_MS);
+      const item = root.querySelector('[data-pass-strip="points"]')!;
+      const transition = (type: string, propertyName: string) => {
+        const event = new Event(type, { bubbles: true });
+        Object.defineProperty(event, "propertyName", { value: propertyName });
+        item.dispatchEvent(event);
+      };
+      const sent = bridge.setPasses.mock.calls.length;
+      state.width = 140;
+      pass(100);
+      expect(bridge.setPasses).toHaveBeenCalledTimes(sent);
+
+      transition("transitionrun", "width");
+      pass(20);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST, 140)]);
+      state.width = 200;
+      pass(20);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST, 200)]);
+      transition("transitionend", "width");
+      state.width = 300;
+      pass(20);
+      expect(bridge.setPasses).toHaveBeenLastCalledWith([stripAt(REST, 300)]);
+      const reads = state.reads;
+      pass(200);
       expect(state.reads).toBe(reads);
       stop();
     });
 
-    it("REQ-ENG-09 REQ-SCR-01 the cards go out before the story moves on", () => {
-      page.position = 3000;
-      const { stop, scrollTo } = startViewer();
-      scrollTo(3600);
-      const [passesOrder] = bridge.setPasses.mock.invocationCallOrder.slice(-1);
-      const [storyOrder] = bridge.setStory.mock.invocationCallOrder.slice(-1);
-      expect(passesOrder).toBeLessThan(storyOrder ?? 0);
-      expect(bridge.setStory).toHaveBeenLastCalledWith("making-of", 0.125);
-      stop();
-    });
-
-    it("REQ-A11Y-03 REQ-ENG-09 in calm the cards still go to the field as they scroll, so its still keeps each pass in its card", () => {
-      const calm = createCalm(true);
-      page.position = 4000;
-      const { stop, scrollTo } = startViewer({ calm });
-      expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(4000)]);
-      scrollTo(4010);
-      expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(4010)]);
-
-      // A change of calm alone moves no card.
-      calm.set(false);
-      calm.set(true);
-      expect(bridge.setPasses).toHaveBeenCalledTimes(2);
-      stop();
-    });
-
-    it("REQ-ENG-09 cards that turn live once the field is ready are read on the next task, and none is sent while every card shows its still", () => {
-      vi.useFakeTimers();
-      try {
-        page.position = 4000;
-        const { stop, tier, state } = startViewer({ isLive: false });
-        expect(bridge.setPasses).not.toHaveBeenCalled();
-
-        // React draws the live faces after the tier store reports.
-        state.isLive = true;
-        tier.set(2);
-        expect(bridge.setPasses).not.toHaveBeenCalled();
-        vi.runOnlyPendingTimers();
-        expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(4000)]);
-
-        // Tier 3: the faces show stills again.
-        state.isLive = false;
-        tier.set(3);
-        vi.runOnlyPendingTimers();
-        expect(bridge.setPasses).toHaveBeenLastCalledWith(null);
-        stop();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("REQ-SCR-04 teardown takes the passes off the field, and no scroll after it sends any", () => {
-      page.position = 4000;
-      const { stop, scrollTo } = startViewer();
-      expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(4000)]);
-
-      stop();
-      expect(bridge.setPasses).toHaveBeenLastCalledWith(null);
-      const count = bridge.setPasses.mock.calls.length;
-      scrollTo(4100);
-      stop();
-      expect(bridge.setPasses).toHaveBeenCalledTimes(count);
-    });
-
-    it("REQ-SCR-04 a story stopped away from the viewer sends nothing on teardown", () => {
-      page.position = 1000;
-      const { stop } = startViewer();
-      stop();
-      expect(bridge.setPasses).not.toHaveBeenCalled();
-    });
-
-    it("REQ-A11Y-06 REQ-ENG-09 a plate whose soft edge reaches a live face is cut there, so the pass shows; with the card on its still the plate keeps its edge", () => {
-      // The chapter's intro above the cards, past the row's 24 px.
-      const intro = { top: 3990, bottom: 4040, left: 88, right: 648 };
-      page.position = 4000;
+    it("REQ-A11Y-06 REQ-ENG-09 a plate whose soft edge reaches the live frame is cut there, so its strips show; with every strip on its picture the plate keeps its edge", () => {
+      const intro = { top: 4240, bottom: 4270, left: 440, right: 800 };
+      page.position = REST;
       const live = startViewer({ lines: [intro] });
       const [plate] = [...(layer()?.children ?? [])] as HTMLElement[];
       expect(plate?.style.clipPath).toMatch(/^path\(evenodd, /);
-      expect(plate?.style.clipPath).toContain("A 12 12 0 0 1");
+      expect(plate?.style.clipPath).toContain("A 16 16 0 0 1");
       live.stop();
 
       const still = startViewer({ lines: [intro], isLive: false });
@@ -1314,179 +1560,30 @@ describe("the field's layout", () => {
       still.stop();
     });
 
-    it("REQ-ENG-09 REQ-SCR-01 while the viewer is near, the middle card's face goes to the field as the making-of stage with the others, on every frame it moves; away from the viewer it is dropped, once", () => {
-      page.position = 1000;
-      const { stop, scrollTo, state } = startViewer({ hasMiddle: true });
-      // Far above the viewer: not read, not sent.
-      expect(bridge.setStage.mock.calls).toEqual([[{ hero }]]);
-      expect(state.middleReads).toBe(0);
-
-      scrollTo(2901);
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        "making-of": middleAt(2901),
-      });
-      scrollTo(3800);
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        "making-of": middleAt(3800),
-      });
-      expect(bridge.setStage).toHaveBeenCalledTimes(3);
-
-      // A face that did not move, or moved by less than a hair, sends
-      // nothing (sameStages).
-      scrollTo(3800);
-      state.nudge = 1e-5;
-      scrollTo(3800);
-      expect(bridge.setStage).toHaveBeenCalledTimes(3);
-      state.nudge = 0;
-
-      // Well past the viewer the field gets the other stages alone, once.
-      scrollTo(5400);
-      expect(bridge.setStage).toHaveBeenCalledTimes(4);
-      expect(bridge.setStage).toHaveBeenLastCalledWith({ hero });
-      const reads = state.middleReads;
-      scrollTo(5600);
-      scrollTo(6000);
-      expect(bridge.setStage).toHaveBeenCalledTimes(4);
-      expect(state.middleReads).toBe(reads);
+    it("REQ-SCR-04 REQ-ENG-07 teardown takes the passes off the field and the mark off the viewer, and leaves no frame, timer or later message", () => {
+      page.position = REST;
+      const { stop, scrollTo } = startViewer();
+      pass(FORM_MS);
+      scrollTo(4310);
+      expect(drawn()).toBe("out");
       stop();
-    });
-
-    it("REQ-ENG-09 REQ-SCR-01 the making-of stage goes out before the cards, and both before the story moves on", () => {
-      page.position = 3000;
-      const { stop, scrollTo } = startViewer({ hasMiddle: true });
-      scrollTo(3600);
-      const [stageOrder] = bridge.setStage.mock.invocationCallOrder.slice(-1);
-      const [passesOrder] = bridge.setPasses.mock.invocationCallOrder.slice(-1);
-      const [storyOrder] = bridge.setStory.mock.invocationCallOrder.slice(-1);
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        "making-of": middleAt(3600),
-      });
-      expect(stageOrder).toBeLessThan(passesOrder ?? 0);
-      expect(passesOrder).toBeLessThan(storyOrder ?? 0);
-      stop();
-    });
-
-    it("REQ-A11Y-03 REQ-A11Y-04 with no middle card, as in the still grid, the field gets no making-of stage; the row's arrival brings it with the refresh, calm drops it on the next task and calm off brings it back", () => {
-      vi.useFakeTimers();
-      try {
-        const calm = createCalm(false);
-        page.position = 4000;
-        const { stop, state, fake } = startViewer({ calm });
-        expect(bridge.setStage.mock.lastCall?.[0]).toEqual({ hero });
-
-        // The still grid becomes the sliding row once the page's script
-        // runs; main grows, and the refresh that follows finds its middle
-        // card.
-        state.hasMiddle = true;
-        fake.ScrollTrigger.refresh();
-        expect(bridge.setStage).toHaveBeenLastCalledWith({
-          hero,
-          "making-of": middleAt(4000),
-        });
-
-        // Calm turns it back into the still grid, which marks no card.
-        state.hasMiddle = false;
-        calm.set(true);
-        vi.runOnlyPendingTimers();
-        expect(bridge.setStage).toHaveBeenLastCalledWith({ hero });
-
-        state.hasMiddle = true;
-        calm.set(false);
-        vi.runOnlyPendingTimers();
-        expect(bridge.setStage).toHaveBeenLastCalledWith({
-          hero,
-          "making-of": middleAt(4000),
-        });
-        stop();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("REQ-ENG-09 REQ-SCR-02 when the viewer says its row has moved or a new card is in the middle, the faces are read again with the page where it is, so a jump never leaves the field on the card before it", () => {
-      page.position = 4000;
-      const { stop, state } = startViewer({ hasMiddle: true });
-      const viewer = root.querySelector("[data-pass-viewer]");
-      expect(viewer).not.toBeNull();
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        "making-of": middleAt(4000),
-      });
-      const stages = bridge.setStage.mock.calls.length;
-      const reads = state.reads;
-
-      // A Tab jump: the scroll reached the story before the row moved, so
-      // the story read the old card. The row then moves with no scroll, and
-      // says so.
-      state.nudge = 0.4;
-      viewer?.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
-      expect(bridge.setStage).toHaveBeenCalledTimes(stages + 1);
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        "making-of": middleAt(4000, 0.4),
-      });
-      expect(state.reads).toBe(reads + 1);
-
-      // The card turned live after React drew it: read with the same event.
-      state.isLive = false;
-      viewer?.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
+      expect(drawn()).toBeNull();
       expect(bridge.setPasses).toHaveBeenLastCalledWith(null);
-      state.isLive = true;
-      viewer?.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
-      expect(bridge.setPasses).toHaveBeenLastCalledWith([cardAt(4000)]);
-
-      // Nothing moved: nothing sent.
-      const sent = bridge.setPasses.mock.calls.length;
-      viewer?.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
-      expect(bridge.setStage).toHaveBeenCalledTimes(stages + 1);
-      expect(bridge.setPasses).toHaveBeenCalledTimes(sent);
-
-      // After teardown the event is not heard.
+      expect(vi.getTimerCount()).toBe(0);
+      const passes = bridge.setPasses.mock.calls.length;
+      const stages = bridge.setStage.mock.calls.length;
+      scrollTo(REST);
       stop();
-      const after = bridge.setStage.mock.calls.length;
-      state.nudge = 0;
-      viewer?.dispatchEvent(new Event(SLIDE_MOVED, { bubbles: true }));
-      expect(bridge.setStage).toHaveBeenCalledTimes(after);
+      pass(FORM_MS);
+      expect(bridge.setPasses).toHaveBeenCalledTimes(passes);
+      expect(bridge.setStage).toHaveBeenCalledTimes(stages);
     });
 
-    it("REQ-ENG-03 REQ-SCR-05 with a study row and the viewer both on screen, a scroll frame that moves both stages sends them once", () => {
-      page.position = 2950;
-      const { stop, scrollTo } = startViewer({
-        hasMiddle: true,
-        withRows: true,
-      });
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        work: frameAt(2, 2950),
-        "making-of": middleAt(2950),
-      });
-      const count = bridge.setStage.mock.calls.length;
-      scrollTo(2960);
-      expect(bridge.setStage).toHaveBeenCalledTimes(count + 1);
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        work: frameAt(2, 2960),
-        "making-of": middleAt(2960),
-      });
+    it("REQ-SCR-04 a story stopped away from the viewer sends no passes on teardown", () => {
+      page.position = 1000;
+      const { stop } = startViewer();
       stop();
-    });
-
-    it("REQ-SCR-04 after teardown the making-of stage is never sent again", () => {
-      page.position = 4000;
-      const { stop, scrollTo, state } = startViewer({ hasMiddle: true });
-      expect(bridge.setStage).toHaveBeenLastCalledWith({
-        hero,
-        "making-of": middleAt(4000),
-      });
-      const count = bridge.setStage.mock.calls.length;
-      stop();
-      scrollTo(4100);
-      state.hasMiddle = false;
-      scrollTo(5400);
-      expect(bridge.setStage).toHaveBeenCalledTimes(count);
+      expect(bridge.setPasses).not.toHaveBeenCalled();
     });
   });
 });
@@ -1540,7 +1637,7 @@ describe("the page's height", () => {
     Reflect.deleteProperty(root.ownerDocument.body, "getBoundingClientRect");
   });
 
-  it("REQ-SCR-01 REQ-SCR-02 when main's height changes with no resize, as when the pass viewer turns from its grid into its row, every trigger is measured again once, on the next frame", () => {
+  it("REQ-SCR-01 REQ-SCR-02 when main's height changes with no resize, as when the pass viewer's words fold into one panel, every trigger is measured again once, on the next frame", () => {
     const fake = createFakeMotion(page);
     const stop = start(fake);
     const [observer] = FakeResizeObserver.made;

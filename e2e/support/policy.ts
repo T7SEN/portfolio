@@ -52,7 +52,7 @@ export type PolicyWatch = {
   pageErrors: string[];
   /** Console errors, each with the address it came from. */
   consoleErrors: { text: string; url: string }[];
-  /** Workers the page started. The policy names no worker source. */
+  /** Workers the page started, by address (expectWorkers). */
   workers: string[];
   /** Hosts other than the site's own that the page's own document asked. */
   outsideHosts: Set<string>;
@@ -62,6 +62,24 @@ export type PolicyWatch = {
 // development build and, as numbered errors, in the production one.
 const HYDRATION =
   /hydrat|did not match|Minified React error #(?:418|419|421|422|423|425)\b/i;
+
+/**
+ * The policy names no worker source, so only a file of the site itself may
+ * start a worker. The loader's scene is the one that does, on a page that
+ * showed the cover; nothing else on the site starts one.
+ */
+export function expectWorkers(
+  watch: PolicyWatch,
+  site: string,
+  cover: boolean,
+  line: string,
+): void {
+  const built = `${new URL(site).origin}/_next/static/`;
+  const from = watch.workers.map((address) =>
+    address.startsWith(built) ? built : address,
+  );
+  expect(from, line).toEqual(cover ? [built] : []);
+}
 
 /**
  * Watches a page from before its first script: policy violations (reported

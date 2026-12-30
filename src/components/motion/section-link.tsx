@@ -68,8 +68,7 @@ export function glideToPart(event: ReactMouseEvent<HTMLAnchorElement>) {
 
 /**
  * A link to a part of this page that scrolls there (glideToPart): every
- * skip link on the site, Skip to content, the hero's Skip intro and the
- * making-of's Skip to About (D-176).
+ * skip link on the site, Skip to content and the hero's Skip intro (D-176).
  */
 export function SectionLink({ href, children, ...rest }: SectionLinkProps) {
   return (

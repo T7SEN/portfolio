@@ -70,6 +70,7 @@ import {
   FLOW_RELEASE_DONE,
   FLOW_SHARE,
   FLOW_WIDTH,
+  MARK_LET_GO_SOFT,
   openLineNearest,
   openLineSide,
   orbitAxes,
@@ -322,6 +323,7 @@ function traitsFor(seed: Node<"vec3">) {
       .add(traitOf(TRAITS.acrossB, seed))
       .sub(1),
     keepPick: traitOf(TRAITS.keep, seed),
+    letGo: traitOf(TRAITS.egg, seed),
     isFlow: float(1).sub(step(FLOW_SHARE, pick)),
     line: chosen(LINE_STARTS, pick.div(FLOW_SHARE)),
     strand: chosen(STRAND_STARTS, pick),
@@ -382,6 +384,8 @@ export function createSimulation(
   const shapeScaleFrom = uniform(1);
   const shapeScaleTo = uniform(1);
   const shapeWeight = uniform(0);
+  // How far the making-of's mark has let go, 0 to 1 (story.ts, markKept).
+  const shapeLoose = uniform(0);
   const sheetWeight = uniform(0);
   const strandsWeight = uniform(0);
   const skyWeight = uniform(0);
@@ -523,6 +527,8 @@ export function createSimulation(
    * How much of each formation a particle takes, and whether its line
    * keeps it out of them: a kept particle streams on through a formation.
    * skyFound is 1 for a star or line particle with its star or line in view.
+   * The making-of's mark lets go of each particle at its own moment (story.ts,
+   * markKept).
    */
   const formsFor = (
     traits: ReturnType<typeof traitsFor>,
@@ -532,7 +538,13 @@ export function createSimulation(
       .mul(lineValue((line) => line.keeps, traits.line))
       .mul(float(1).sub(step(keep, traits.keepPick)));
     const free = float(1).sub(kept);
-    const shape = shapeWeight.mul(free);
+    const goes = traits.letGo.mul(1 - MARK_LET_GO_SOFT);
+    const held = smoothstep(
+      goes,
+      goes.add(MARK_LET_GO_SOFT),
+      shapeLoose,
+    ).oneMinus();
+    const shape = shapeWeight.mul(free).mul(held);
     const sheet = sheetWeight.mul(free);
     const strands = strandsWeight.mul(free);
     const skyForm = skyWeight.mul(free).mul(skyFound);
@@ -947,6 +959,7 @@ export function createSimulation(
     shapeScaleFrom,
     shapeScaleTo,
     shapeWeight,
+    shapeLoose,
     sheetWeight,
     strandsWeight,
     skyWeight,
@@ -1157,27 +1170,26 @@ export function createSimulation(
     },
 
     /**
-     * Per particle values for the material, read from the particle's seed
-     * and its own index (use them in the vertex stage, as the rim is used
-     * today). rim: 0 to 1, how near the particle sits to its formation's
-     * outline. layer: 0 to 1, how far forward its layer sits, 1 for the
-     * front layer, the logo, the wordmark, the sheet, the bright strand,
-     * the sky and every particle not in a formation. line: 0 to 1,
-     * the light of the flow line the particle is streaming on, times flowIn
-     * and the share not in a formation; 0 for the backdrop. form: how much
-     * of a formation the particle takes, 0 to 1, lit by the formation's
-     * light: an easter egg's included, and its trail (eggs.ts EggFrame).
-     * carry: the share that is the story's shape, the one formation
-     * placed at the stage (shapeCentre), which the stage follow's trail
-     * and the making-of's stream carry; the sheet, the strands and the sky
-     * sit on the screen and stay where they are. isFlow: 1 for a flow
-     * particle, 0 for the backdrop. flowIn: how far the lines have taken
-     * over from the noise homes, 0 until the bloom's release nears its end.
-     * gain: what the particle's light is multiplied by, 1 outside the sky; in
-     * the contact sky a star's light by its magnitude, a line's shown light,
-     * and the faint dust between (story.ts, SKY_DIM). steady: 0 to 1, how
-     * much of an egg's falling piece the particle is, which keeps its light
-     * at any speed (EggFrame keep).
+     * Per particle values for the material, read from the particle's seed and
+     * its own index (use them in the vertex stage, as the rim is used today).
+     * rim: 0 to 1, how near the particle sits to its formation's outline.
+     * layer: 0 to 1, how far forward its layer sits, 1 for the front layer,
+     * the logo, the wordmark, the sheet, the bright strand, the sky and every
+     * particle not in a formation. line: 0 to 1, the light of the flow line
+     * the particle is streaming on, times flowIn and the share not in a
+     * formation; 0 for the backdrop. form: how much of a formation the
+     * particle takes, 0 to 1, lit by the formation's light: an easter egg's
+     * included, and its trail (eggs.ts EggFrame). carry: the share that is the
+     * story's shape, the one formation placed at the stage (shapeCentre),
+     * which the stage follow's trail carries; the sheet, the strands and the
+     * sky sit on the screen and stay where they are. isFlow: 1 for a flow
+     * particle, 0 for the backdrop. flowIn: how far the lines have taken over
+     * from the noise homes, 0 until the bloom's release nears its end. gain:
+     * what the particle's light is multiplied by, 1 outside the sky; in the
+     * contact sky a star's light by its magnitude, a line's shown light, and
+     * the faint dust between (story.ts, SKY_DIM). steady: 0 to 1, how much of
+     * an egg's falling piece the particle is, which keeps its light at any
+     * speed (EggFrame keep).
      */
     look(seed: Node<"vec3">) {
       const traits = traitsFor(seed);

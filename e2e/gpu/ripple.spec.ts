@@ -388,15 +388,23 @@ test("REQ-FORM-05 ?ripple=1 plays one ripple once a live tier is ready, on tier 
   const loads: number[][][] = [];
   for (const query of ["&ripple=1", ""]) {
     await open(page, `tier=1&bare=1${query}`);
-    if (query === "") {
-      await expect(settled(page, 1)).toHaveCount(1, { timeout: 90_000 });
-      await expect(view).toHaveAttribute("data-ripple", "");
-    } else {
-      await expect(view).toHaveAttribute("data-ripple", "playing", {
-        timeout: 90_000,
-      });
-    }
+    // Looked for on every frame: a waiting expect can look a whole second
+    // apart, and the ring would then be past the last one read.
+    await page.waitForFunction(
+      ({ selector, isPlaying }) => {
+        const { ready, ripple, tier } =
+          document.querySelector<HTMLElement>(selector)?.dataset ?? {};
+        return (
+          tier === "1" &&
+          ready === "true" &&
+          (!isPlaying || ripple === "playing")
+        );
+      },
+      { selector: VIEW, isPlaying: query !== "" },
+      { polling: "raf", timeout: 90_000 },
+    );
     const start = Date.now();
+    if (query === "") await expect(view).toHaveAttribute("data-ripple", "");
     const shots: Buffer[] = [];
     for (const moment of MOMENTS) {
       await waitUntil(page, start, moment);

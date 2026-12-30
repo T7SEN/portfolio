@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { LIVE_PASSES, PASSES } from "@/engine/story";
 
 import { isMarker } from "./markers";
-import { passHint, passNumber, passPosition, passViewer } from "./passes";
+import { passNumber, passPosition, passViewer } from "./passes";
 
 function strings(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -19,7 +19,7 @@ describe("pass viewer copy", () => {
     expect(Object.keys(passViewer.passes)).toEqual([...PASSES]);
     for (const pass of PASSES) {
       const copy = passViewer.passes[pass];
-      // The card's number and title name it; there is no second, short name.
+      // The strip's number and title name it; there is no second, short name.
       expect(Object.keys(copy).sort()).toEqual(["body", "shows", "title"]);
       expect(copy.title.length).toBeGreaterThan(0);
       expect(copy.shows.length).toBeGreaterThan(0);
@@ -30,7 +30,7 @@ describe("pass viewer copy", () => {
     }
   });
 
-  it("REQ-ENG-09 REQ-A11Y-05 the cards read Pass 1 of 5 Point splat to Pass 5 of 5 Final frame, numbered in the frame's order", () => {
+  it("REQ-ENG-09 REQ-A11Y-05 the strips read Pass 1 of 5 Point splat to Pass 5 of 5 Final frame, numbered in the frame's order", () => {
     expect(PASSES.map((pass) => passNumber(pass))).toEqual([1, 2, 3, 4, 5]);
     expect(
       PASSES.map(
@@ -47,25 +47,22 @@ describe("pass viewer copy", () => {
     expect(passViewer.group).toBe("Render passes");
   });
 
-  it("REQ-ENG-09 REQ-SCR-02 the hint under the ticks gives the card's place and how to reach the next one, by touch or with a mouse and keys, and says the page goes on from the last card", () => {
-    expect(passHint(0, false)).toBe("1 of 5 · Swipe for the next pass");
-    expect(passHint(1, true)).toBe("2 of 5 · Scroll or use the arrows");
-    expect(passHint(PASSES.indexOf("final"), false)).toBe(
-      "5 of 5 · Keep scrolling",
-    );
-    expect(passHint(PASSES.indexOf("final"), true)).toBe(
-      "5 of 5 · Keep scrolling",
-    );
-    // A place out of range is held to the cards.
-    expect(passHint(-3, false)).toBe("1 of 5 · Swipe for the next pass");
-    expect(passHint(9, true)).toBe("5 of 5 · Keep scrolling");
-    expect(passHint(Number.NaN, true)).toBe(
-      "1 of 5 · Scroll or use the arrows",
-    );
-    expect(passViewer.skip).toBe("Skip to About");
+  it("REQ-ENG-09 REQ-SCR-02 the panel says what a press on a strip does, and nothing asks the visitor to scroll or swipe through the passes", () => {
+    expect(passViewer.all).toEqual({
+      label: "All five passes",
+      title: "Pick a strip to read about its pass",
+    });
+    expect(passViewer.back).toBe("Show all five");
+    expect(passViewer.still).toEqual({ strip: "Still", frame: "Stills" });
+    for (const text of strings({
+      all: passViewer.all,
+      back: passViewer.back,
+    })) {
+      expect(text).not.toMatch(/swipe|scroll|arrow/i);
+    }
   });
 
-  it("REQ-ENG-09 REQ-A11Y-05 what each picture shows is the pass on the T7 mark, the shape the field forms in the middle card and its still shows", () => {
+  it("REQ-ENG-09 REQ-A11Y-05 what each picture shows is the pass on the T7 mark, the shape the field forms in the frame and its picture shows", () => {
     const shows = PASSES.map((pass) => passViewer.passes[pass].shows);
     for (const text of shows) {
       expect(text).toContain("T7 mark");

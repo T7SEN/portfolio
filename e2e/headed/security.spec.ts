@@ -24,6 +24,7 @@ import {
   tryMenu,
   tryPalette,
   trySound,
+  expectWorkers,
   watchPolicy,
 } from "../support/policy";
 import { asTier2, CANVAS, waitForFieldShown } from "../support/tiers";
@@ -124,8 +125,8 @@ for (const setup of SETUPS) {
     expect(hydrationErrors(watch), line).toEqual([]);
     expect(ownConsoleErrors(watch), line).toEqual([]);
     // Neither three.js on either backend nor the recorder beside a live
-    // canvas starts a worker, so the policy names no worker source.
-    expect(watch.workers, line).toEqual([]);
+    // canvas starts a worker: the loader's scene is the only one.
+    expectWorkers(watch, baseURL, true, line);
     expect([...watch.outsideHosts].sort(), line).toEqual(OUTSIDE);
     // The recorder ran: a replay piece was sent, to the test.
     expect(

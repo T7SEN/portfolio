@@ -67,16 +67,17 @@ const STANDARD = "cubic-bezier(0.4, 0, 0.2, 1)";
 const SWEEP_ATTRIBUTE = "data-sweep";
 
 /**
- * Set on the html element while a menu that opened with the halftone is
+ * Set on the page's bar while a menu that opened with the halftone is
  * mounted: the menu's bar holds the page bar's place on top of the dots
  * from the open's first frame to the close's last, so the page's own bar,
- * the same controls in the same place, hides under it (globals.css).
+ * the same controls in the same place, hides under it (globals.css). Never
+ * on the html element: each open would then restyle the whole page.
  */
 export const MENU_COVER_ATTRIBUTE = "data-menu-cover";
 
 /**
- * Set on the html element for MENU_STILL_MS once such a menu unmounts: the
- * page's bar, back in place, takes the pointer's hover at once instead of
+ * Set on the page's bar for MENU_STILL_MS once such a menu unmounts: the
+ * bar, back in place, takes the pointer's hover at once instead of
  * rising 2 px into it over 0.3 s after the menu has gone (globals.css).
  */
 export const MENU_STILL_ATTRIBUTE = "data-menu-still";

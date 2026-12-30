@@ -21,7 +21,11 @@ export default function WorkPage() {
   return (
     <ViewTransition enter={PAGE_MOVES} exit={PAGE_MOVES} default="none">
       <Container className="py-12 sm:py-16">
-        <PageTitle label={pages.work.label} id={HEADING_ID}>
+        <PageTitle
+          label={pages.work.label}
+          page={seo["/work"].title}
+          id={HEADING_ID}
+        >
           {pages.work.heading}
         </PageTitle>
         <p className="mt-3.5 max-w-measure text-lead text-muted">

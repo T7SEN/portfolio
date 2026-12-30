@@ -11,7 +11,9 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <Container className="py-12 sm:py-16">
-      <h1 className="font-display text-title">Page not found</h1>
+      <h1 data-bar-page="Page not found" className="font-display text-title">
+        Page not found
+      </h1>
       <p className="mt-4 max-w-measure text-lead text-muted">
         Check the address, or go on from here.
       </p>

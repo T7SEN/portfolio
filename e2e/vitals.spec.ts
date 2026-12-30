@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { RIPPLE_MS } from "../src/components/loader/scene/ripple";
+import { EXIT_MS } from "../src/components/loader/scene/exit";
 import { fullStudies, studyHref } from "../src/content";
 import { LIFT_LIMIT_MS } from "../src/lib/loader-store";
 import { asVisitor, CARD, interceptAnalytics } from "./support/analytics";
@@ -25,10 +25,10 @@ const CLS_LIMIT = 0.05; // REQ-PERF-03
 // Time after the load event for late shifts, such as a font swap, to land.
 const SETTLE_MS = 1000;
 // The latest the hero may be uncovered on a load of the home page: the time
-// limit plus the ripple plus 500 ms (REQ-PERF-01). The 500 ms is for a first
+// limit plus the exit plus 500 ms (REQ-PERF-01). The 500 ms is for a first
 // load that puts the field's first draw at the limit on this profile (D-199),
-// with the timer and the frame the ripple ends on.
-const UNCOVERED_LIMIT_MS = LIFT_LIMIT_MS + RIPPLE_MS + 500;
+// with the timer and the frame the exit ends on.
+const UNCOVERED_LIMIT_MS = LIFT_LIMIT_MS + EXIT_MS + 500;
 
 const title = (subject: string) =>
   `REQ-PERF-01 REQ-PERF-03 ${subject} keeps LCP and CLS in budget on Slow 4G with a 4x CPU slowdown`;
@@ -38,7 +38,7 @@ const title = (subject: string) =>
 // load of it shows it, with the loader's cover (D-144). Chrome's LCP does not
 // see the cover, so that run is held to REQ-PERF-01's own words for the cover:
 // the cover paints with the first frame (first contentful paint within the 2 s
-// line) and the hero is uncovered no later than the time limit plus the ripple
+// line) and the hero is uncovered no later than the time limit plus the exit
 // plus 0.5 s (D-199), both from the first contentful paint; its LCP is
 // recorded, and it keeps the CLS line every load is held to. The home page is
 // measured once more with no cover, as calm mode, reduced motion or a blocked
@@ -60,7 +60,7 @@ const VITALS_CASES = [
     path: "/",
     label: "/ with the cover",
     title:
-      "REQ-PERF-01 REQ-PERF-03 REQ-LOAD-01 / with the loader's cover, as on every load, paints the cover within the LCP line, uncovers the hero within the time limit plus the ripple and 0.5 s and keeps CLS in budget on Slow 4G with a 4x CPU slowdown",
+      "REQ-PERF-01 REQ-PERF-03 REQ-LOAD-01 / with the loader's cover, as on every load, paints the cover within the LCP line, uncovers the hero within the time limit plus the exit and 0.5 s and keeps CLS in budget on Slow 4G with a 4x CPU slowdown",
     isTier3: false,
     hasCover: true,
     hasWidget: false,

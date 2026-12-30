@@ -23,7 +23,7 @@ export default function V1Page() {
     <ViewTransition enter={PAGE_MOVES} exit={PAGE_MOVES} default="none">
       <Container className="flex flex-col gap-16 py-12 sm:gap-18 sm:py-16">
         <div className="flex flex-col gap-5">
-          <PageTitle label={v1.label} id="page-heading">
+          <PageTitle label={v1.label} page={seo["/v1"].title} id="page-heading">
             {pages.v1.title}
           </PageTitle>
           <p className="max-w-measure text-lead text-muted">{pages.v1.intro}</p>

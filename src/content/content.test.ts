@@ -636,14 +636,14 @@ describe("recorded facts", () => {
     }
   });
 
-  it("REQ-SCR-02 REQ-PERF-01 the making-of names each constraint's exception: the home page's loader and its pass cards", () => {
+  it("REQ-SCR-02 REQ-PERF-01 the making-of names its one exception, the home page's loader, and none to the browser's own scrolling", () => {
     const { constraints } = full("making-of").problem;
     expect(constraints.find((line) => /2 s or less/.test(line))).toMatch(
       /loader is the one exception/,
     );
-    expect(constraints.find((line) => /scrolling/.test(line))).toMatch(
-      /except on the home page's pass cards/,
-    );
+    const scrolling = constraints.find((line) => /scrolling/.test(line));
+    expect(scrolling).toMatch(/scrolling at the browser's own speed\.$/);
+    expect(scrolling).not.toMatch(/except/);
   });
 
   it("REQ-CNT-03 the making-of's code excerpt is in its file as written", () => {
@@ -879,14 +879,13 @@ describe("pages", () => {
     expect(contact).not.toHaveProperty("panel");
   });
 
-  it("REQ-CNT-01 REQ-ENG-09 the making-of line says the passes come one at a time on the T7 mark, asks for no pick and claims no stirring", () => {
+  it("REQ-CNT-01 REQ-ENG-09 the making-of line says what the strips are, true on every tier: it claims no live pass, no stirring and no turn taking", () => {
     expect(pages.home.makingOf.intro).toBe(
-      "The render passes that draw this field, one at a time, each shown on the T7 mark.",
+      "Five render passes draw this field. The T7 mark is cut into five strips, one for each pass.",
     );
-    // The row brings each card to the middle as the page scrolls, and the
-    // still grid shows them all, so the line asks the visitor to pick none.
-    expect(pages.home.makingOf.intro).not.toMatch(/select|choose|pick/i);
-    expect(pages.home.makingOf.intro).not.toMatch(/stirred|you stir/i);
+    expect(pages.home.makingOf.intro).not.toMatch(
+      /one at a time|\blive\b|stirred|you stir/i,
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { PASSES, WORK_SHAPES } from "../story";
+import { EGG_SECONDS, PASSES, WORK_SHAPES } from "../story";
 import type {
   Backend,
   ChapterId,
@@ -12,7 +12,6 @@ import type {
 import {
   AUDIO_LIFT,
   EGG_CHUNK,
-  EGG_SECONDS,
   GG_CRUMBLE,
   eggFrame,
   eggLight,
@@ -37,12 +36,12 @@ import { sprinkle } from "./halftone-rules";
 import { RIPPLE_SECONDS } from "./ripple";
 import {
   DOT_SWELL,
+  MARK_LET_GO_AWAY_SECONDS,
+  MARK_LET_GO_SECONDS,
   dotSwell,
   dotTravel,
-  meanStreamShare,
   openLineClear,
   orbitAxes,
-  PASS_STREAM_SECONDS,
   FLOW_SHARE,
   STRANDS_SPEED,
 } from "./story";
@@ -82,6 +81,7 @@ const fakes = vi.hoisted(() => {
       shapeScaleFrom: { value: 1 },
       shapeScaleTo: { value: 1 },
       shapeWeight: { value: 0 },
+      shapeLoose: { value: 0 },
       sheetWeight: { value: 0 },
       strandsWeight: { value: 0 },
       skyWeight: { value: 0 },
@@ -116,8 +116,6 @@ const fakes = vi.hoisted(() => {
     light: { value: 1 },
     /** The field's draw offset, swirl, sprinkle and grids, as last set. */
     drawOffset: [0, 0] as [number, number],
-    /** The making-of's stream as last drawn: x, y and its seconds. */
-    stream: [0, 0, 0] as [number, number, number],
     swirl: 0,
     sprinkle: [0, 0] as [number, number],
     grids: [] as Array<Record<string, number>>,
@@ -617,9 +615,6 @@ vi.mock("./field", () => ({
       setDrawOffset(x: number, y: number) {
         fakes.state.drawOffset = [x, y];
       },
-      setStream(x: number, y: number, seconds: number) {
-        fakes.state.stream = [x, y, seconds];
-      },
       setSwirl(amount: number) {
         fakes.state.swirl = amount;
       },
@@ -732,7 +727,6 @@ afterEach(() => {
   state.strands.length = 0;
   state.applied.length = 0;
   state.drawOffset = [0, 0];
-  state.stream = [0, 0, 0];
   state.swirl = 0;
   state.sprinkle = [0, 0];
   state.grids.length = 0;
@@ -895,7 +889,7 @@ describe("the story", () => {
     expect(story.shapeFrom.value).toBe(2 + 2);
     expect(story.shapeMix.value).toBe(0);
 
-    // The making-of with no pass card in the middle: the ambient flow.
+    // The making-of with no frame sent: the ambient flow.
     runtime.setStory("making-of", 0.5);
     expect(story.shapeWeight.value).toBe(0);
     expect(story.sheetWeight.value).toBe(0);
@@ -1600,12 +1594,12 @@ describe("the stage", () => {
   });
 });
 
-describe("the making-of's middle card", () => {
+describe("the making-of's frame", () => {
   // At 1000 by 500 the fake view is a half frame of 2 by 1, so this face is
   // centred at (0.4, -0.1) with halves of 0.32 by 0.4 at the focus plane.
   const card = { x: 0.2, y: -0.1, halfWidth: 0.16, halfHeight: 0.4 };
 
-  test("REQ-ENG-09 REQ-SCR-01 the making-of forms the T7 mark, whole, inside the middle card's face, and is the ambient flow while no card is in the middle", async () => {
+  test("REQ-ENG-09 REQ-SCR-01 the making-of forms the T7 mark, whole, inside the pass viewer's frame, and is the ambient flow while no frame is sent", async () => {
     const { options } = mount("webgpu", 1000, 500);
     const runtime = await createRuntime(options);
     runtime.setStage({ "making-of": card });
@@ -1628,6 +1622,7 @@ describe("the making-of's middle card", () => {
 
     // The viewer leaves the screen: the mark lets go into the flow.
     runtime.setStage({});
+    for (let frame = 60; frame < 120; frame += 1) state.loop?.(16 * frame);
     expect(story.shapeWeight.value).toBe(0);
     expect(state.applied.at(-1)).toMatchObject({ shape: 0 });
     // A card reaches the middle again: the mark forms in it again.
@@ -1636,7 +1631,7 @@ describe("the making-of's middle card", () => {
     // No seat: the particles fly there with their own inertia, gathered
     // from the flow into the card, with nothing drawn ahead of them.
     expect(state.computes.filter((value) => value === 1)).toHaveLength(1);
-    state.loop?.(16 * 60);
+    state.loop?.(16 * 120);
     expect(story.shapeCentre.value.x).toBeCloseTo(0.4, 6);
     expect(Math.abs(state.drawOffset[0])).toBeLessThan(0.01);
     expect(Math.abs(state.drawOffset[1])).toBeLessThan(0.01);
@@ -1660,6 +1655,116 @@ describe("the making-of's middle card", () => {
     expect(story.shapeCentre.value.y).toBeCloseTo(-0.1, 6);
     expect(Math.abs(state.drawOffset[0])).toBeLessThan(0.01);
     expect(Math.abs(state.drawOffset[1])).toBeLessThan(0.01);
+  });
+
+  /** The mark, whole, in its frame; at is the time of the last frame run. */
+  async function standing() {
+    const { options } = mount("webgpu", 1000, 500);
+    const runtime = await createRuntime(options);
+    runtime.setStage({ "making-of": card });
+    runtime.setStory("making-of", 0.5);
+    runtime.run();
+    const clock = { at: 0 };
+    const play = (frames: number, each?: (frame: number) => void) => {
+      for (let frame = 0; frame < frames; frame += 1) {
+        each?.(frame);
+        clock.at += 16;
+        state.loop?.(clock.at);
+      }
+    };
+    play(300);
+    return { runtime, play };
+  }
+
+  test("REQ-ENG-09 REQ-SCR-05 a frame that leaves while the page scrolls takes its mark with it: the draw ahead never drops in one frame, and the mark lets go over about a second before the flow has every particle", async () => {
+    const { runtime, play } = await standing();
+    // A steady scroll, as fast as a wheel turns the page.
+    let y = card.y;
+    play(20, () => {
+      y += 0.03;
+      runtime.setStage({ "making-of": { ...card, y } });
+    });
+    const ahead = state.drawOffset[1];
+    expect(ahead).toBeGreaterThan(0.1);
+    expect(story.shapeLoose.value).toBe(0);
+
+    // It leaves: still the mark, on its frame, no particle dropped.
+    const loose: number[] = [];
+    play(20, () => {
+      y += 0.03;
+      runtime.setStage({ "making-of": { ...card, y, leaving: true } });
+      const before = state.drawOffset[1];
+      expect(story.shapeWeight.value).toBe(1);
+      expect(story.shapeCentre.value.y).toBeCloseTo(y - 0.03, 6);
+      expect(before).toBeGreaterThan(0.1);
+      loose.push(story.shapeLoose.value);
+    });
+    expect(loose.every((value, at) => at === 0 || value > loose[at - 1]!)).toBe(
+      true,
+    );
+    // Past the screen's edge with its frame, not held at it.
+    expect(y).toBeGreaterThan(1);
+    expect(story.shapeCentre.value.y).toBeCloseTo(y, 6);
+
+    const left = Math.ceil((MARK_LET_GO_SECONDS * 1000) / 16) - 20;
+    play(left - 3);
+    expect(story.shapeWeight.value).toBe(1);
+    expect(story.shapeLoose.value).toBeGreaterThan(0.9);
+    play(6);
+    expect(story.shapeWeight.value).toBe(0);
+    expect(story.shapeLoose.value).toBe(0);
+    expect(state.applied.at(-1)).toMatchObject({ shape: 0 });
+  });
+
+  test("REQ-ENG-09 the chapter the page goes on to waits for the mark to let go, then has the field; a frame gone from the screen lets go sooner", async () => {
+    const { runtime, play } = await standing();
+    runtime.setStory("about", 0.5);
+    play(10);
+    expect(story.shapeWeight.value).toBe(1);
+    expect(story.strandsWeight.value).toBe(0);
+    runtime.setStage({});
+    play(Math.ceil((MARK_LET_GO_AWAY_SECONDS * 1000) / 16));
+    expect(story.shapeWeight.value).toBe(0);
+    expect(story.strandsWeight.value).toBe(1);
+  });
+
+  test("REQ-ENG-09 a frame that comes back while its mark lets go takes it back from there, with no jump, and it is whole again", async () => {
+    const { runtime, play } = await standing();
+    runtime.setStage({ "making-of": { ...card, leaving: true } });
+    play(30);
+    const loose = story.shapeLoose.value;
+    expect(loose).toBeGreaterThan(0.3);
+    runtime.setStage({ "making-of": card });
+    play(1);
+    expect(story.shapeLoose.value).toBeLessThan(loose);
+    expect(story.shapeLoose.value).toBeGreaterThan(loose - 0.1);
+    play(30);
+    expect(story.shapeLoose.value).toBe(0);
+    expect(story.shapeWeight.value).toBe(1);
+    play(200);
+    expect(story.shapeWeight.value).toBe(1);
+  });
+
+  test("REQ-ENG-09 REQ-NAV-05 REQ-MOT-02 REQ-A11Y-03 an egg, a carry and calm each drop the mark at once, never held by a mark letting go", async () => {
+    const egg = await standing();
+    egg.runtime.playEgg("gg");
+    egg.runtime.setStage({ "making-of": { ...card, leaving: true } });
+    expect(story.shapeWeight.value).toBe(0);
+
+    for (const drop of [
+      (runtime: Awaited<ReturnType<typeof standing>>["runtime"]) =>
+        runtime.carry({ type: "scatter" }),
+      (runtime: Awaited<ReturnType<typeof standing>>["runtime"]) =>
+        void runtime.drawStill(),
+    ]) {
+      const { runtime, play } = await standing();
+      runtime.setStage({ "making-of": { ...card, leaving: true } });
+      play(10);
+      expect(story.shapeLoose.value).toBeGreaterThan(0);
+      drop(runtime);
+      expect(story.shapeLoose.value).toBe(0);
+      expect(story.shapeWeight.value).toBe(0);
+    }
   });
 
   test("REQ-ENG-09 a making-of stage aims nothing in another chapter", async () => {
@@ -1692,7 +1797,7 @@ describe("the making-of's middle card", () => {
     expect(story.shapeCentre.value.x).toBeCloseTo(0.4);
   });
 
-  test("REQ-SCR-05 REQ-ENG-09 the mark rides with its card, and the next card in the middle takes it at once, drawn ahead while its particles catch up and streaming over from the card it left", async () => {
+  test("REQ-SCR-05 REQ-ENG-09 the mark rides with its frame, and a frame that jumps, by a flick or a new layout, takes it at once too, drawn ahead by the whole move while its particles catch up", async () => {
     const { options } = mount("webgpu", 1000, 500);
     const runtime = await createRuntime(options);
     runtime.setStage({ "making-of": card });
@@ -1702,7 +1807,7 @@ describe("the making-of's middle card", () => {
     expect(story.shapeCentre.value.x).toBeCloseTo(0.4, 6);
     const applied = state.applied.length;
 
-    // The row slides by a fortieth of the screen: taken at once.
+    // The frame moves by a fortieth of the screen: taken at once.
     runtime.setStage({ "making-of": { ...card, x: 0.25 } });
     state.loop?.(4816);
     expect(story.shapeCentre.value.x).toBeCloseTo(0.5, 6);
@@ -1710,65 +1815,20 @@ describe("the making-of's middle card", () => {
     expect(state.drawOffset[0]).toBeGreaterThan(0.09);
     expect(state.drawOffset[0]).toBeLessThanOrEqual(0.1);
 
-    // A small move starts no stream.
-    expect(state.stream[0]).toBe(0);
-    expect(state.stream[2]).toBeCloseTo(PASS_STREAM_SECONDS, 6);
-
-    // The next card in the middle, about a third of the screen away: the
-    // mark forms there at once, drawn ahead while its particles catch up,
-    // and is drawn back at the card it left as the stream begins: 1.3 to the
-    // right.
+    // A fast flick, with the frame about a third of the screen away: the mark
+    // is drawn there from that frame on, ahead of its particles.
     runtime.setStage({ "making-of": { ...card, x: -0.4 } });
     state.loop?.(4832);
     expect(story.shapeCentre.value.x).toBeCloseTo(-0.8, 6);
     expect(state.drawOffset[0]).toBeLessThan(-1.1);
-    expect(state.stream[0]).toBeCloseTo(1.3, 6);
-    expect(state.stream[1]).toBeCloseTo(0, 6);
-    expect(state.stream[2]).toBeGreaterThan(0);
-    expect(state.stream[2]).toBeLessThan(0.05);
     for (let frame = 0; frame < 300; frame += 1) {
       state.loop?.(4848 + 16 * frame);
     }
     expect(story.shapeCentre.value.x).toBeCloseTo(-0.8, 6);
     expect(Math.abs(state.drawOffset[0])).toBeLessThan(0.01);
-    // The stream has ended: the mark is drawn where it forms.
-    expect(state.stream).toEqual([0, 0, PASS_STREAM_SECONDS]);
-    // A card that moves changes where the mark forms, never what forms.
+    // A frame that moves changes where the mark forms, never what forms.
     expect(state.applied).toHaveLength(applied);
     expect(story.shapeWeight.value).toBe(1);
-  });
-
-  test("REQ-ENG-09 a stream that starts while another is under way begins where the mark is drawn, and the mark coming or going ends it", async () => {
-    const { options } = mount("webgpu", 1000, 500);
-    const runtime = await createRuntime(options);
-    runtime.setStage({ "making-of": card });
-    runtime.setStory("making-of", 0.5);
-    runtime.run();
-    for (let frame = 0; frame < 300; frame += 1) state.loop?.(16 * frame);
-
-    runtime.setStage({ "making-of": { ...card, x: -0.4 } });
-    state.loop?.(4800);
-    // Half way through, on average: the next card comes, 1.2 further.
-    const half = PASS_STREAM_SECONDS / 2;
-    for (let at = 16; at <= half * 1000; at += 16) state.loop?.(4800 + at);
-    const before = state.stream[0];
-    const seconds = state.stream[2];
-    runtime.setStage({ "making-of": { ...card, x: -1 } });
-    state.loop?.(4800 + half * 1000 + 16);
-    expect(state.stream[0]).toBeCloseTo(
-      before * (1 - meanStreamShare(seconds)) + 1.2,
-      2,
-    );
-    expect(state.stream[2]).toBeLessThan(0.05);
-
-    // The viewer leaves the screen: no mark, no stream.
-    runtime.setStage({});
-    state.loop?.(4800 + half * 1000 + 32);
-    expect(state.stream).toEqual([0, 0, PASS_STREAM_SECONDS]);
-    // It comes back: the mark gathers from the flow with no stream either.
-    runtime.setStage({ "making-of": card });
-    state.loop?.(4800 + half * 1000 + 48);
-    expect(state.stream).toEqual([0, 0, PASS_STREAM_SECONDS]);
   });
 
   test("REQ-A11Y-03 REQ-ENG-09 a calm making-of is the ambient flow with no card in the middle, and is settled and drawn once when a card comes, moves or goes", async () => {

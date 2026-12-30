@@ -12,6 +12,7 @@ import { requestEggAloud } from "@/components/interface/egg-refusal";
 import { bindLongPress } from "@/lib/eggs";
 import { pageLeave } from "@/lib/page-leave";
 
+import { BarGround } from "./bar-ground";
 import { cx, LINK_HOVER } from "./class-names";
 import { Container } from "./container";
 import { Logo } from "./logo";
@@ -72,17 +73,22 @@ export function HomeLink({ egg = true, className }: HomeLinkProps) {
 // 100 px from 1024 px. Below 640 px the sound, palette and menu controls are 44
 // px squares, so the row holds beside the logo at 320 px; anything wider
 // (larger text, more spacing) wraps instead of scrolling sideways (WCAG
-// 1.4.10). Not sticky. With scripts off, sound and the palette are hidden,
+// 1.4.10). With scripts off, sound and the palette are hidden,
 // since neither can work, and Menu becomes a link to the footer's links. The
 // sound toggle's one-time hint is laid over the page under its pill, so it
 // never changes these heights.
 //
+// Once its script runs the bar holds on screen (position sticky, so it keeps
+// its place in the page and nothing shifts): slimmer than in the page, out of
+// the way while the page is read downwards and back on the first scroll up
+// (bar-session.ts, globals.css). Where larger text wraps it, or it would take
+// too much of a small screen, it scrolls away with the page instead
+// (bar-place.ts, mayHold), as it does with scripts off.
+//
 // During a move between pages the bar holds still (REQ-MOT-01), but only
-// while some of it is on screen: it scrolls with the page, so a bar named
-// off screen would fly in from above. From further down it fades in with
-// the rest of the page. globals.css names it only while a move runs: a name
-// makes the bar a stacking context, which at rest would trap the sound
-// panel's z-index under the page below it.
+// while some of it is on screen: a bar named off screen would fly in from
+// above, so one that is out of the way comes in with the new page.
+// globals.css names it only while a move runs.
 export function SiteHeader() {
   const bar = useRef<HTMLElement>(null);
 
@@ -105,6 +111,7 @@ export function SiteHeader() {
 
   return (
     <header ref={bar} data-part="site-bar">
+      <BarGround bar={bar} />
       <Container
         width="full"
         className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2 py-3 sm:gap-x-4 lg:py-7"

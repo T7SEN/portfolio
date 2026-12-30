@@ -25,10 +25,11 @@ export const PASSES = [
 export type PassId = (typeof PASSES)[number];
 
 /**
- * The passes each GPU tier draws live in their cards; the page shows a still
- * of every other pass, and tier 3 shows only stills (REQ-ENG-09: tier 2 shows
- * fewer buffers). Tier 2 leaves out velocity, which costs a second draw of
- * every particle.
+ * The passes each GPU tier draws live, each in its strip; the page shows a
+ * still of every other pass, and tier 3 shows only stills (REQ-ENG-09: tier 2
+ * shows fewer buffers). Tier 2 leaves out velocity, which costs a second draw
+ * of every particle: tried live there with the display's limit off, it took a
+ * quarter to a third of the frame rate at every size measured (D-259).
  */
 export const LIVE_PASSES: Readonly<Record<1 | 2, readonly PassId[]>> = {
   1: PASSES,
@@ -48,6 +49,17 @@ export const EGGS = ["gg", "mark", "flip"] as const;
 export type EggId = (typeof EGGS)[number];
 
 /**
+ * Each egg's length in seconds of the field's own time. The engine sends no
+ * event when one ends (REQ-ENG-03), so the page asks for the
+ * making-of's mark again by it (mark-hold.ts).
+ */
+export const EGG_SECONDS: Readonly<Record<EggId, number>> = {
+  gg: 4.8,
+  mark: 4.4,
+  flip: 4.8,
+};
+
+/**
  * How long each carry lasts (types.ts, Engine.carry; REQ-MOT-02, REQ-MOT-03),
  * in ms of the field's own time. The engine sends no event when one ends
  * (REQ-ENG-03 keeps five events), so the page times its side of the move by
@@ -61,6 +73,16 @@ export type EggId = (typeof EGGS)[number];
 export const CARRY_SCATTER_MS = 900;
 export const CARRY_REFORM_MS = 1300;
 export const CARRY_GATHER_MS = 1400;
+
+/**
+ * How long the T7 mark takes to form in the making-of's frame once the page
+ * has given it the frame's stage, in ms of the field's own time. The engine
+ * sends no event for it (REQ-ENG-03), so the page counts this before a
+ * picture stands beside the live strips (mark-hold.ts, REQ-ENG-09). Measured
+ * headed on tiers 1 and 2: the frame is within a hundredth of its settled
+ * look from 2.0 to 2.3 s on, and half formed at 1.5 s.
+ */
+export const MARK_FORM_MS = 2300;
 
 /**
  * The sound's loudness in the bands the about chapter's three strands follow
